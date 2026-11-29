@@ -315,3 +315,21 @@ export interface TriggeredEmail {
   createdAt: string;
 }
 
+export interface AdminSentEmailRecord {
+  id: string;
+  studentId?: string | null;
+  studentName?: string | null;
+  from: string;
+  replyTo: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string;
+  bodyText: string;
+  attachments: Array<{ name: string; size: number }>;
+  sentById: string;
+  sentByName: string;
+  deliveredFrom: string;
+  messageId?: string | null;
+  createdAt: string;
+}

@@ -896,3 +896,91 @@ export async function downloadProtectedFile(
     };
   }
 }
+
+export interface AdminEmailConfigStatus {
+  configured: boolean;
+  senderEmail: string;
+  fromHeader: string;
+  replyTo: string;
+  smtpSenderMatchesSupport: boolean;
+}
+
+export async function fetchAdminEmailConfigStatus(): Promise<AdminEmailConfigStatus> {
+  const res = await apiFetch('/api/admin/email-config-status', {
+    method: 'GET',
+    dedupe: false,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Failed to inspect email status (HTTP ${res.status}).`);
+  }
+  return {
+    configured: Boolean(data?.configured),
+    senderEmail: String(data?.senderEmail || 'support@university-tutors.com'),
+    fromHeader: String(data?.fromHeader || 'University Tutors <support@university-tutors.com>'),
+    replyTo: String(data?.replyTo || 'support@university-tutors.com'),
+    smtpSenderMatchesSupport: Boolean(data?.smtpSenderMatchesSupport),
+  };
+}
+
+export async function fetchAdminSentEmails(params?: {
+  studentId?: string;
+  email?: string;
+}): Promise<any[]> {
+  const query = new URLSearchParams();
+  if (params?.studentId) query.set('studentId', params.studentId);
+  if (params?.email) query.set('email', params.email);
+  const qs = query.toString();
+  const res = await apiFetch(`/api/admin/emails${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    dedupe: false,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Failed to load sent emails (HTTP ${res.status}).`);
+  }
+  return Array.isArray(data?.emails) ? data.emails : [];
+}
+
+export async function sendAdminStudentEmail(payload: {
+  studentId?: string;
+  studentName?: string;
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject: string;
+  bodyHtml: string;
+  bodyText: string;
+  attachments?: File[];
+}): Promise<{ email: any; deliveredFrom: string }> {
+  const formData = new FormData();
+  if (payload.studentId) formData.append('studentId', payload.studentId);
+  if (payload.studentName) formData.append('studentName', payload.studentName);
+  formData.append('to', JSON.stringify(payload.to));
+  if (payload.cc && payload.cc.length > 0) formData.append('cc', JSON.stringify(payload.cc));
+  if (payload.bcc && payload.bcc.length > 0) formData.append('bcc', JSON.stringify(payload.bcc));
+  formData.append('subject', payload.subject);
+  formData.append('bodyHtml', payload.bodyHtml);
+  formData.append('bodyText', payload.bodyText);
+
+  if (payload.attachments && payload.attachments.length > 0) {
+    for (const file of payload.attachments) {
+      formData.append('attachments', file, file.name);
+    }
+  }
+
+  const res = await apiFetch('/api/admin/send-email', {
+    method: 'POST',
+    body: formData,
+    timeoutMs: 45_000,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Failed to send email (HTTP ${res.status}).`);
+  }
+  return {
+    email: data.email,
+    deliveredFrom: String(data?.deliveredFrom || 'support@university-tutors.com'),
+  };
+}
+

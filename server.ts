@@ -2865,9 +2865,19 @@ export async function createApp(options: CreateAppOptions = {}) {
 
   async function sendMailViaHostingerSmtp(
     smtp: SmtpRuntimeConfig,
-    mail: { to: string; subject: string; text: string; html: string },
+    mail: {
+      to: string | string[];
+      cc?: string[];
+      bcc?: string[];
+      replyTo?: string;
+      fromOverride?: string;
+      subject: string;
+      text: string;
+      html: string;
+      attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>;
+    },
     operationLabel: string
-  ): Promise<void> {
+  ): Promise<{ fromUsed: string; messageId?: string }> {
     const transporter = nodemailer.createTransport({
       host: smtp.host,
       port: smtp.port,
@@ -2885,22 +2895,29 @@ export async function createApp(options: CreateAppOptions = {}) {
       },
     });
 
+    const preferredFrom = mail.fromOverride || smtp.from;
+
     try {
-      await withDbTimeout(
+      const info = await withDbTimeout(
         transporter.sendMail({
-          from: smtp.from,
+          from: preferredFrom,
           to: mail.to,
+          ...(mail.cc && mail.cc.length > 0 ? { cc: mail.cc } : {}),
+          ...(mail.bcc && mail.bcc.length > 0 ? { bcc: mail.bcc } : {}),
+          ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
           subject: mail.subject,
           text: mail.text,
           html: mail.html,
+          ...(mail.attachments && mail.attachments.length > 0 ? { attachments: mail.attachments } : {}),
         }),
         15000,
         operationLabel
       );
+      return { fromUsed: preferredFrom, messageId: (info as any)?.messageId };
     } catch (firstErr: any) {
       const msg = String(firstErr?.message || '');
       const isSenderMismatch =
-        smtp.from !== smtp.fallbackFrom &&
+        preferredFrom !== smtp.fallbackFrom &&
         (msg.includes('553') ||
           msg.includes('550') ||
           msg.toLowerCase().includes('sender address rejected') ||
@@ -2910,17 +2927,22 @@ export async function createApp(options: CreateAppOptions = {}) {
         throw firstErr;
       }
 
-      await withDbTimeout(
+      const fallbackInfo = await withDbTimeout(
         transporter.sendMail({
           from: smtp.fallbackFrom,
           to: mail.to,
+          ...(mail.cc && mail.cc.length > 0 ? { cc: mail.cc } : {}),
+          ...(mail.bcc && mail.bcc.length > 0 ? { bcc: mail.bcc } : {}),
+          ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
           subject: mail.subject,
           text: mail.text,
           html: mail.html,
+          ...(mail.attachments && mail.attachments.length > 0 ? { attachments: mail.attachments } : {}),
         }),
         15000,
         `${operationLabel} (authenticated sender fallback)`
       );
+      return { fromUsed: smtp.fallbackFrom, messageId: (fallbackInfo as any)?.messageId };
     }
   }
 
@@ -5193,6 +5215,55 @@ export async function createApp(options: CreateAppOptions = {}) {
   }
 
   loadPersistedPrivateFiles();
+
+  interface AdminSentEmailRecord {
+    id: string;
+    studentId?: string | null;
+    studentName?: string | null;
+    from: string;
+    replyTo: string;
+    to: string[];
+    cc: string[];
+    bcc: string[];
+    subject: string;
+    bodyText: string;
+    attachments: Array<{ name: string; size: number }>;
+    sentById: string;
+    sentByName: string;
+    deliveredFrom: string;
+    messageId?: string | null;
+    createdAt: string;
+  }
+
+  const PERSISTED_ADMIN_EMAILS_FILE = path.join(UPLOADS_DIR, 'persisted_admin_emails.json');
+  let persistedAdminEmails: AdminSentEmailRecord[] = [];
+
+  function loadPersistedAdminEmails() {
+    try {
+      if (fs.existsSync(PERSISTED_ADMIN_EMAILS_FILE)) {
+        const raw = fs.readFileSync(PERSISTED_ADMIN_EMAILS_FILE, 'utf-8');
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          persistedAdminEmails = list;
+        }
+      }
+    } catch (e: any) {
+      console.warn('[STORAGE] Notice reading persisted_admin_emails.json:', e.message);
+    }
+  }
+
+  function savePersistedAdminEmail(record: AdminSentEmailRecord) {
+    try {
+      const dir = path.dirname(PERSISTED_ADMIN_EMAILS_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      persistedAdminEmails = [record, ...persistedAdminEmails].slice(0, 500);
+      fs.writeFileSync(PERSISTED_ADMIN_EMAILS_FILE, JSON.stringify(persistedAdminEmails, null, 2), 'utf-8');
+    } catch (e: any) {
+      console.warn('[STORAGE] Notice saving persisted_admin_emails.json:', e.message);
+    }
+  }
+
+  loadPersistedAdminEmails();
 
   const parseSubjectsListServer = (raw: unknown, fallbackSubject?: string): string[] => {
     const collected: string[] = [];
@@ -8647,6 +8718,356 @@ export async function createApp(options: CreateAppOptions = {}) {
       return res.status(500).json({ error: err.message, code: 'NOTIFICATIONS_MARK_ALL_FAILED', status: 500 });
     }
   });
+
+  // ==========================================
+  // ADMIN DIRECT SUPPORT EMAIL COMPOSER (support@university-tutors.com)
+  // ==========================================
+
+  const SUPPORT_SENDER_ADDRESS =
+    readRuntimeEnv('SUPPORT_EMAIL_FROM') || 'University Tutors <support@university-tutors.com>';
+
+  const isValidEmailAddress = (raw: string): boolean => {
+    if (!raw || typeof raw !== 'string') return false;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 254 || /[\r\n]/.test(trimmed)) return false;
+    return /^[^\s@<>()[\]\\,;:\"]+@[^\s@<>()[\]\\,;:\"]+\.[^\s@<>()[\]\\,;:\"]+$/.test(trimmed);
+  };
+
+  const escapeHtmlText = (raw: string): string =>
+    raw
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const sanitizeSupportEmailHtml = (rawHtml: string): string => {
+    if (!rawHtml || typeof rawHtml !== 'string') return '';
+    return rawHtml
+      .replace(/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+      .replace(/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)[^>]*\/?\s*>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s(href|src)\s*=\s*(['"])\s*(?:javascript|vbscript|data):[\s\S]*?\2/gi, ' $1="#"')
+      .replace(/\s(href|src)\s*=\s*(?:javascript|vbscript|data):[^\s>]+/gi, ' $1="#"');
+  };
+
+  const stripHtmlToPlainText = (html: string): string => {
+    return html
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote)>/gi, '\n')
+      .replace(/<li[^>]*>/gi, '• ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  };
+
+  const renderAdminSupportEmail = (params: {
+    subject: string;
+    bodyHtml: string;
+    bodyText?: string;
+    appUrl?: string;
+  }): { html: string; text: string } => {
+    const liveDomain = params.appUrl || 'https://university-tutors.com';
+    const logoUrl =
+      'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/uni-tutors%20logo.png?alt=media&token=b2796c13-d74a-45d7-9dc7-4a9723aa9440';
+    const sanitizedBody = sanitizeSupportEmailHtml(params.bodyHtml);
+    const plainTextBody = (params.bodyText && params.bodyText.trim()) || stripHtmlToPlainText(sanitizedBody);
+    const text = `${plainTextBody}\n\n---\nUniversity Tutors Support\nEmail: support@university-tutors.com\nWebsite: ${liveDomain}`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtmlText(params.subject)}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f7f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f4f7f9; padding: 24px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 620px; background-color: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);">
+          <tr>
+            <td style="padding: 24px 32px; background-color: #ffffff; border-bottom: 1px solid #e2e8f0;">
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <img src="${logoUrl}" alt="University Tutors" style="height: 36px; width: auto; display: block;" />
+                  </td>
+                  <td align="right" valign="middle" style="font-size: 12px; color: #64748b;">
+                    Student Support Desk
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px; text-align: left; color: #1e293b; font-size: 15px; line-height: 1.65;">
+              ${sanitizedBody}
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color: #f8fafc; padding: 24px 32px; border-top: 1px solid #e2e8f0; text-align: center;">
+              <p style="margin: 0 0 8px 0; font-size: 13px; color: #334155; font-weight: 600;">
+                University Tutors Support Team
+              </p>
+              <p style="margin: 0 0 12px 0; font-size: 12px; color: #475569; line-height: 1.5;">
+                You can reply directly to this email or contact us at
+                <a href="mailto:support@university-tutors.com" style="color: #ea580c; text-decoration: none; font-weight: 600;">support@university-tutors.com</a>
+              </p>
+              <p style="margin: 0; font-size: 11px; color: #94a3b8;">
+                &copy; ${new Date().getFullYear()} university-tutors.com &bull; Academic Tutoring &amp; Mentorship
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    return { html, text };
+  };
+
+  // GET /api/admin/email-config-status - Safe SMTP readiness check for Admin Portal (no secrets)
+  app.get(
+    '/api/admin/email-config-status',
+    requireAuth,
+    requirePermission('tutors', 'orders', 'settings', 'chats'),
+    (_req, res) => {
+      const smtp = getHostingerSmtpConfig();
+      const supportAddress = 'support@university-tutors.com';
+      return res.status(200).json({
+        configured: Boolean(smtp),
+        senderEmail: supportAddress,
+        fromHeader: SUPPORT_SENDER_ADDRESS,
+        replyTo: supportAddress,
+        smtpSenderMatchesSupport: Boolean(
+          smtp && smtp.user.toLowerCase().trim() === supportAddress
+        ),
+      });
+    }
+  );
+
+  // GET /api/admin/emails - Retrieve admin-sent support emails (optionally filtered by studentId or email)
+  app.get(
+    '/api/admin/emails',
+    requireAuth,
+    requirePermission('tutors', 'orders', 'settings', 'chats'),
+    (req, res) => {
+      const studentIdQuery = String(req.query.studentId || '').trim().toLowerCase();
+      const emailQuery = String(req.query.email || '').trim().toLowerCase();
+
+      const filtered = persistedAdminEmails.filter((item) => {
+        if (!studentIdQuery && !emailQuery) return true;
+        const idMatches = studentIdQuery && String(item.studentId || '').toLowerCase() === studentIdQuery;
+        const emailMatches =
+          emailQuery &&
+          (item.to.some((addr) => addr.toLowerCase() === emailQuery) ||
+            item.cc.some((addr) => addr.toLowerCase() === emailQuery));
+        return Boolean(idMatches || emailMatches);
+      });
+
+      return res.status(200).json({
+        success: true,
+        emails: filtered.slice(0, 100),
+      });
+    }
+  );
+
+  // POST /api/admin/send-email - Send authenticated email to a student from support@university-tutors.com
+  app.post(
+    '/api/admin/send-email',
+    requireAuth,
+    requirePermission('tutors', 'orders', 'settings', 'chats'),
+    (req, res) => {
+      const handleSend = async () => {
+        try {
+          const caller = (req as any).user;
+          const smtp = getHostingerSmtpConfig();
+
+          const parseEmailField = (raw: unknown): string[] => {
+            if (!raw) return [];
+            if (Array.isArray(raw)) {
+              return raw.map((v) => String(v || '').trim()).filter(Boolean);
+            }
+            if (typeof raw === 'string') {
+              const trimmed = raw.trim();
+              if (!trimmed) return [];
+              if (trimmed.startsWith('[')) {
+                try {
+                  const parsed = JSON.parse(trimmed);
+                  if (Array.isArray(parsed)) {
+                    return parsed.map((v) => String(v || '').trim()).filter(Boolean);
+                  }
+                } catch {
+                  // fall through to comma split
+                }
+              }
+              return trimmed
+                .split(/[,;]+/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+            }
+            return [];
+          };
+
+          const toList = parseEmailField(req.body?.to);
+          const ccList = parseEmailField(req.body?.cc);
+          const bccList = parseEmailField(req.body?.bcc);
+          const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+          const rawBodyHtml = typeof req.body?.bodyHtml === 'string' ? req.body.bodyHtml : '';
+          const rawBodyText = typeof req.body?.bodyText === 'string' ? req.body.bodyText : '';
+          const studentId =
+            typeof req.body?.studentId === 'string' && req.body.studentId.trim()
+              ? req.body.studentId.trim()
+              : null;
+          const studentName =
+            typeof req.body?.studentName === 'string' && req.body.studentName.trim()
+              ? req.body.studentName.trim()
+              : null;
+
+          if (toList.length === 0) {
+            return res.status(400).json({ error: 'At least one recipient email address (To) is required.' });
+          }
+          if (toList.length > 10 || ccList.length > 10 || bccList.length > 10) {
+            return res.status(400).json({ error: 'Maximum 10 recipients per field allowed.' });
+          }
+          for (const addr of [...toList, ...ccList, ...bccList]) {
+            if (!isValidEmailAddress(addr)) {
+              return res.status(400).json({ error: `Invalid email address: ${addr}` });
+            }
+          }
+          if (!subject || /[\r\n]/.test(subject) || subject.length > 250) {
+            return res.status(400).json({ error: 'Valid subject (max 250 characters, single line) is required.' });
+          }
+
+          const effectiveBodyHtml =
+            rawBodyHtml.trim() ||
+            (rawBodyText.trim()
+              ? `<p>${escapeHtmlText(rawBodyText.trim()).replace(/\n/g, '<br>')}</p>`
+              : '');
+
+          if (!effectiveBodyHtml) {
+            return res.status(400).json({ error: 'Email message body cannot be empty.' });
+          }
+
+          const uploadedFiles = Array.isArray((req as any).files) ? (req as any).files : [];
+          if (uploadedFiles.length > 5) {
+            return res.status(400).json({ error: 'Maximum 5 attachments allowed per email.' });
+          }
+
+          const attachments: Array<{ filename: string; content: Buffer; contentType?: string }> = [];
+          let totalAttachmentBytes = 0;
+          for (const f of uploadedFiles) {
+            const buf: Buffer | null =
+              f.buffer ||
+              (f.path && fs.existsSync(f.path) ? await fs.promises.readFile(f.path) : null);
+            if (buf && buf.length > 0) {
+              totalAttachmentBytes += buf.length;
+              if (totalAttachmentBytes > 15 * 1024 * 1024) {
+                return res.status(400).json({ error: 'Total email attachment size exceeds 15MB limit.' });
+              }
+              attachments.push({
+                filename: path.basename(f.originalname || 'attachment.pdf'),
+                content: buf,
+                contentType: f.mimetype || 'application/octet-stream',
+              });
+            }
+          }
+
+          if (!smtp) {
+            return res.status(503).json({
+              error:
+                'SMTP email service is not configured on the server. Set SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASSWORD in Dokploy to send emails from support@university-tutors.com.',
+              code: 'SMTP_NOT_CONFIGURED',
+            });
+          }
+
+          const rendered = renderAdminSupportEmail({
+            subject,
+            bodyHtml: effectiveBodyHtml,
+            bodyText: rawBodyText,
+            appUrl: getRuntimeAppUrl() || 'https://university-tutors.com',
+          });
+
+          const delivery = await sendMailViaHostingerSmtp(
+            smtp,
+            {
+              to: toList,
+              cc: ccList,
+              bcc: bccList,
+              replyTo: 'support@university-tutors.com',
+              fromOverride: SUPPORT_SENDER_ADDRESS,
+              subject,
+              text: rendered.text,
+              html: rendered.html,
+              attachments,
+            },
+            'Admin student support email delivery'
+          );
+
+          const emailRecord: AdminSentEmailRecord = {
+            id: `aemail_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+            studentId,
+            studentName,
+            from: SUPPORT_SENDER_ADDRESS,
+            replyTo: 'support@university-tutors.com',
+            to: toList,
+            cc: ccList,
+            bcc: bccList,
+            subject,
+            bodyText: stripHtmlToPlainText(effectiveBodyHtml),
+            attachments: attachments.map((a) => ({ name: a.filename, size: a.content.length })),
+            sentById: caller.id,
+            sentByName: caller.name || 'Administrator',
+            deliveredFrom: delivery.fromUsed,
+            messageId: delivery.messageId || null,
+            createdAt: new Date().toISOString(),
+          };
+
+          savePersistedAdminEmail(emailRecord);
+          await logAudit(
+            'ADMIN_EMAIL_SENT',
+            `Sent support email to ${toList.join(', ')} (Subject: ${subject})`,
+            caller.id,
+            caller.name,
+            caller.role,
+            req
+          );
+
+          return res.status(200).json({
+            success: true,
+            email: emailRecord,
+            deliveredFrom: delivery.fromUsed,
+          });
+        } catch (err: any) {
+          console.error('[ADMIN-EMAIL] Delivery error:', err?.code || err?.message || 'SMTP_ERROR');
+          return res.status(502).json({
+            error: err?.message || 'Failed to deliver email via SMTP.',
+            code: err?.code || 'SMTP_DELIVERY_FAILED',
+          });
+        }
+      };
+
+      if (req.is('multipart/form-data')) {
+        privateDocumentMulterUpload.any()(req, res, (err: any) => {
+          if (err) {
+            return res.status(400).json({ error: err.message || 'Invalid attachment payload.' });
+          }
+          void handleSend();
+        });
+      } else {
+        void handleSend();
+      }
+    }
+  );
 
   // ==========================================
   // PAYMENTS & ESCROW LEDGER (Authenticated, Role-Scoped & Paginated)

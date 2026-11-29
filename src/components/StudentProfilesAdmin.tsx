@@ -22,11 +22,12 @@ import {
   Sparkles,
   Paperclip
 } from 'lucide-react';
-import { User, Assignment, Chat, Message, Invoice, UserRole, AssignmentStatus } from '../types';
+import { User, Assignment, Chat, Message, Invoice, UserRole, AssignmentStatus, AdminSentEmailRecord } from '../types';
 import { getFallbackAvatar } from './TutorsDirectoryPage';
 import { PaginationBar } from './ui/StatePanels';
 import { ResponsiveAvatar } from './ResponsiveImage';
-import { downloadProtectedFile } from '../lib/apiClient';
+import { downloadProtectedFile, fetchAdminSentEmails } from '../lib/apiClient';
+import GmailStudentComposer, { type GmailComposerStudentTarget } from './GmailStudentComposer';
 
 interface StudentProfilesAdminProps {
   users: User[];
@@ -109,6 +110,57 @@ export default function StudentProfilesAdmin({
   const [directMsgType, setDirectMsgType] = useState<'both' | 'webapp' | 'email'>('both');
   const [isSendingMsg, setIsSendingMsg] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [emailComposerState, setEmailComposerState] = useState<{
+    student: GmailComposerStudentTarget;
+    initialSubject?: string;
+    initialBodyText?: string;
+  } | null>(null);
+  const [studentSentEmails, setStudentSentEmails] = useState<AdminSentEmailRecord[]>([]);
+  const [isLoadingStudentEmails, setIsLoadingStudentEmails] = useState(false);
+  const [expandedEmailId, setExpandedEmailId] = useState<string | null>(null);
+  const [emailSuccessBanner, setEmailSuccessBanner] = useState<string | null>(null);
+
+  const openGmailComposerForStudent = (
+    student: StudentProfileData,
+    opts?: { initialSubject?: string; initialBodyText?: string }
+  ) => {
+    setEmailComposerState({
+      student: {
+        id: student.id,
+        name: student.name,
+        email: student.email,
+        latestAssignmentTitle: student.assignments[0]?.title,
+      },
+      initialSubject: opts?.initialSubject,
+      initialBodyText: opts?.initialBodyText,
+    });
+  };
+
+  React.useEffect(() => {
+    if (!selectedStudentForModal) {
+      setStudentSentEmails([]);
+      setExpandedEmailId(null);
+      return;
+    }
+    let active = true;
+    setIsLoadingStudentEmails(true);
+    fetchAdminSentEmails({
+      studentId: selectedStudentForModal.id,
+      email: selectedStudentForModal.email,
+    })
+      .then((list) => {
+        if (active) setStudentSentEmails(list);
+      })
+      .catch(() => {
+        if (active) setStudentSentEmails([]);
+      })
+      .finally(() => {
+        if (active) setIsLoadingStudentEmails(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedStudentForModal]);
 
   const tutorsList = users.filter(u => u.role === UserRole.TUTOR);
 
@@ -396,6 +448,23 @@ export default function StudentProfilesAdmin({
         </div>
       </div>
 
+      {emailSuccessBanner && !selectedStudentForModal && (
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold flex items-center justify-between gap-2 shadow-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{emailSuccessBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEmailSuccessBanner(null)}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            aria-label="Dismiss email confirmation"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Main Student Directory Content */}
       {filteredStudents.length === 0 ? (
         <div className="bg-white rounded-3xl border border-dashed border-gray-200 p-12 text-center space-y-3">
@@ -515,7 +584,7 @@ export default function StudentProfilesAdmin({
 
                 {/* Bottom Actions Toolbar */}
                 <div className="pt-2 border-t border-gray-100 space-y-2">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {/* Live Chat with Student */}
                     <button
                       type="button"
@@ -524,21 +593,32 @@ export default function StudentProfilesAdmin({
                         const subjectTopic = primaryAssign?.title || 'Academic Support';
                         onOpenChatWithStudent(student.id, targetTutorId, subjectTopic);
                       }}
-                      className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs py-2 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs whitespace-nowrap"
                       title="Open chat room with student"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Live Chat</span>
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                      <span>Chat</span>
+                    </button>
+
+                    {/* Send Email via support@university-tutors.com */}
+                    <button
+                      type="button"
+                      onClick={() => openGmailComposerForStudent(student)}
+                      className="bg-[#0B57D0] hover:bg-[#0842A0] text-white font-bold text-xs py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs whitespace-nowrap"
+                      title={`Send email to ${student.email} from support@university-tutors.com`}
+                    >
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      <span>Email</span>
                     </button>
 
                     {/* View Full Profile Modal */}
                     <button
                       type="button"
                       onClick={() => setSelectedStudentForModal(student)}
-                      className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs py-2 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer border border-gray-200"
+                      className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer border border-gray-200 whitespace-nowrap"
                     >
-                      <Eye className="w-3.5 h-3.5 text-gray-500" />
-                      <span>View Profile</span>
+                      <Eye className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                      <span>Profile</span>
                     </button>
                   </div>
 
@@ -669,6 +749,16 @@ export default function StudentProfilesAdmin({
 
                           <button
                             type="button"
+                            onClick={() => openGmailComposerForStudent(student)}
+                            className="bg-[#0B57D0] hover:bg-[#0842A0] text-white font-bold text-[11px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+                            title={`Send email to ${student.email} from support@university-tutors.com`}
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Email</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setSelectedStudentForModal(student)}
                             className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-[11px] px-2.5 py-1.5 rounded-lg transition-colors border border-gray-200 cursor-pointer"
                             title="View student profile details"
@@ -735,6 +825,15 @@ export default function StudentProfilesAdmin({
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
+                onClick={() => openGmailComposerForStudent(selectedStudentForModal)}
+                className="bg-[#0B57D0] hover:bg-[#0842A0] text-white font-bold text-xs py-2 px-4 rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Mail className="w-4 h-4" />
+                <span>Send Email (support@university-tutors.com)</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   const targetTutorId = selectedStudentForModal.assignedTutors[0]?.id || 'tutor_clara';
                   const subjectTopic = selectedStudentForModal.assignments[0]?.title || 'Academic Support';
@@ -756,9 +855,26 @@ export default function StudentProfilesAdmin({
                 className="bg-gray-900 hover:bg-black text-white font-bold text-xs py-2 px-4 rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm"
               >
                 <Send className="w-4 h-4" />
-                <span>Transmit Direct Notification</span>
+                <span>Portal Notification</span>
               </button>
             </div>
+
+            {emailSuccessBanner && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{emailSuccessBanner}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmailSuccessBanner(null)}
+                  className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Assignment Briefs Section */}
             <div className="space-y-3">
@@ -886,6 +1002,84 @@ export default function StudentProfilesAdmin({
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* Sent Support Emails Ledger */}
+            <div className="space-y-3 pt-2 border-t border-gray-100">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-bold text-sm text-gray-900 uppercase tracking-wider font-mono flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-[#0B57D0]" />
+                  <span>Sent Emails via support@university-tutors.com ({studentSentEmails.length})</span>
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => openGmailComposerForStudent(selectedStudentForModal)}
+                  className="text-xs font-semibold text-[#0B57D0] hover:underline cursor-pointer"
+                >
+                  + Compose New
+                </button>
+              </div>
+
+              {isLoadingStudentEmails ? (
+                <div className="p-3 bg-gray-50 rounded-2xl text-center text-xs text-gray-400">
+                  Loading sent email history...
+                </div>
+              ) : studentSentEmails.length === 0 ? (
+                <div className="p-3 bg-gray-50 rounded-2xl text-center text-xs text-gray-400 italic">
+                  No emails sent to this student from the admin portal yet.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {studentSentEmails.map((em) => {
+                    const isOpen = expandedEmailId === em.id;
+                    return (
+                      <div key={em.id} className="p-3 bg-gray-50 rounded-2xl border border-gray-200 text-xs space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedEmailId(isOpen ? null : em.id)}
+                            className="text-left min-w-0 flex-1 cursor-pointer"
+                          >
+                            <span className="font-bold text-gray-900 block truncate">{em.subject}</span>
+                            <span className="text-[11px] text-gray-500 block mt-0.5">
+                              From: {em.deliveredFrom || em.from} · To: {em.to.join(', ')} · {new Date(em.createdAt).toLocaleString()}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openGmailComposerForStudent(selectedStudentForModal, {
+                                initialSubject: em.subject.startsWith('Re:') ? em.subject : `Re: ${em.subject}`,
+                              })
+                            }
+                            className="px-2.5 py-1 bg-white hover:bg-blue-50 text-[#0B57D0] border border-blue-200 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0"
+                          >
+                            Follow Up
+                          </button>
+                        </div>
+                        {isOpen && (
+                          <div className="pt-2 border-t border-gray-200 text-gray-700 whitespace-pre-wrap leading-relaxed bg-white p-2.5 rounded-xl">
+                            {em.bodyText}
+                            {em.attachments && em.attachments.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-100">
+                                {em.attachments.map((att, aIdx) => (
+                                  <span
+                                    key={aIdx}
+                                    className="inline-flex items-center gap-1 text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded"
+                                  >
+                                    <Paperclip className="w-3 h-3" />
+                                    {att.name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1023,6 +1217,22 @@ export default function StudentProfilesAdmin({
             </form>
           </div>
         </div>
+      )}
+
+      {/* ============================================== */}
+      {/* MODAL 4: GMAIL-STYLE STUDENT EMAIL COMPOSER    */}
+      {/* ============================================== */}
+      {emailComposerState && (
+        <GmailStudentComposer
+          student={emailComposerState.student}
+          initialSubject={emailComposerState.initialSubject}
+          initialBodyText={emailComposerState.initialBodyText}
+          onClose={() => setEmailComposerState(null)}
+          onEmailSent={(record) => {
+            setStudentSentEmails((prev) => [record, ...prev]);
+            setEmailSuccessBanner(`Email "${record.subject}" sent to ${record.to.join(', ')} via ${record.deliveredFrom}.`);
+          }}
+        />
       )}
     </div>
   );
