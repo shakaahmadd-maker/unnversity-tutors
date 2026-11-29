@@ -20,13 +20,16 @@ import {
   ArrowUpRight,
   ShieldAlert,
   Sparkles,
-  Paperclip
+  Paperclip,
+  Ban,
+  RotateCcw,
+  Link2
 } from 'lucide-react';
 import { User, Assignment, Chat, Message, Invoice, UserRole, AssignmentStatus, AdminSentEmailRecord } from '../types';
 import { getFallbackAvatar } from './TutorsDirectoryPage';
 import { PaginationBar } from './ui/StatePanels';
 import { ResponsiveAvatar } from './ResponsiveImage';
-import { downloadProtectedFile, fetchAdminSentEmails } from '../lib/apiClient';
+import { downloadProtectedFile, fetchAdminSentEmails, resendAdminUserVerification } from '../lib/apiClient';
 import GmailStudentComposer, { type GmailComposerStudentTarget } from './GmailStudentComposer';
 
 interface StudentProfilesAdminProps {
@@ -39,7 +42,9 @@ interface StudentProfilesAdminProps {
   onAssignTutor: (assignmentId: string, tutorId: string) => Promise<boolean>;
   onSetAssignmentPrice: (assignmentId: string, price: number) => Promise<boolean>;
   onUpdateUserProfile: (userId: string, updatedData: Partial<User>) => void;
-  onDeleteUser: (userId: string) => void;
+  onToggleUserStatus?: (userId: string) => Promise<void> | void;
+  onVerifyUser?: (userId: string) => Promise<void> | void;
+  onDeleteUser: (userId: string) => Promise<void> | void;
   onSendNotification?: (title: string, message: string, targetUserId: string, type: 'email' | 'webapp' | 'both') => Promise<boolean>;
   initialSearchQuery?: string;
   initialStudentId?: string;
@@ -52,6 +57,8 @@ export interface StudentProfileData {
   avatarUrl: string;
   createdAt: string;
   verified: boolean;
+  suspended: boolean;
+  isRegisteredUser: boolean;
   country?: string;
   assignments: Assignment[];
   assignedTutors: User[];
@@ -69,6 +76,8 @@ export default function StudentProfilesAdmin({
   onAssignTutor,
   onSetAssignmentPrice,
   onUpdateUserProfile,
+  onToggleUserStatus,
+  onVerifyUser,
   onDeleteUser,
   onSendNotification,
   initialSearchQuery = '',
@@ -76,7 +85,7 @@ export default function StudentProfilesAdmin({
 }: StudentProfilesAdminProps) {
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(initialSearchQuery);
-  const [filterType, setFilterType] = useState<'all' | 'active_demands' | 'assigned' | 'unassigned' | 'verified'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'active_demands' | 'assigned' | 'unassigned' | 'verified' | 'unverified' | 'suspended'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 18;
@@ -119,6 +128,15 @@ export default function StudentProfilesAdmin({
   const [isLoadingStudentEmails, setIsLoadingStudentEmails] = useState(false);
   const [expandedEmailId, setExpandedEmailId] = useState<string | null>(null);
   const [emailSuccessBanner, setEmailSuccessBanner] = useState<string | null>(null);
+  const [pendingAccountAction, setPendingAccountAction] = useState<{
+    type: 'suspend' | 'unsuspend' | 'delete' | 'verify' | 'resend';
+    student: StudentProfileData;
+  } | null>(null);
+  const [isAccountActionBusy, setIsAccountActionBusy] = useState(false);
+  const [accountActionFeedback, setAccountActionFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const openGmailComposerForStudent = (
     student: StudentProfileData,
@@ -168,21 +186,25 @@ export default function StudentProfilesAdmin({
   const studentsMap = new Map<string, StudentProfileData>();
 
   // 1. Registered students from users list
-  users.filter(u => u.role === UserRole.STUDENT).forEach(u => {
-    studentsMap.set(u.id.toLowerCase(), {
-      id: u.id,
-      name: u.name || 'Student',
-      email: u.email || '',
-      avatarUrl: u.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-      createdAt: u.createdAt || new Date().toISOString(),
-      verified: u.verified !== false,
-      country: u.country || 'US',
-      assignments: [],
-      assignedTutors: [],
-      invoices: [],
-      chats: []
+  users
+    .filter(u => u.role === UserRole.STUDENT && (u as any).status !== 'deleted' && (u as any).deleted !== true)
+    .forEach(u => {
+      studentsMap.set(u.id.toLowerCase(), {
+        id: u.id,
+        name: u.name || 'Student',
+        email: u.email || '',
+        avatarUrl: u.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+        createdAt: u.createdAt || new Date().toISOString(),
+        verified: Boolean(u.verified),
+        suspended: Boolean(u.suspended),
+        isRegisteredUser: true,
+        country: u.country || 'US',
+        assignments: [],
+        assignedTutors: [],
+        invoices: [],
+        chats: []
+      });
     });
-  });
 
   // 2. Discover student identities from assignments / matching funnel briefs (like "ahmadd consultants")
   assignments.forEach(assign => {
@@ -191,8 +213,9 @@ export default function StudentProfilesAdmin({
 
     // Check if matched to registered student
     const matchedUser = users.find(u => 
-      u.id.toLowerCase() === rawStudentId.toLowerCase() || 
-      u.email.toLowerCase() === rawStudentId.toLowerCase()
+      (u as any).status !== 'deleted' &&
+      (u as any).deleted !== true &&
+      (u.id.toLowerCase() === rawStudentId.toLowerCase() || u.email.toLowerCase() === rawStudentId.toLowerCase())
     );
 
     const key = matchedUser ? matchedUser.id.toLowerCase() : rawStudentId.toLowerCase();
@@ -205,8 +228,10 @@ export default function StudentProfilesAdmin({
         email: matchedUser ? matchedUser.email : (isEmail ? rawStudentId : `${rawStudentId.replace(/\s+/g, '.').toLowerCase()}@universitytutors.com`),
         avatarUrl: matchedUser?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
         createdAt: assign.createdAt || new Date().toISOString(),
-        verified: true,
-        country: 'US',
+        verified: matchedUser ? Boolean(matchedUser.verified) : false,
+        suspended: matchedUser ? Boolean(matchedUser.suspended) : false,
+        isRegisteredUser: Boolean(matchedUser),
+        country: matchedUser?.country || 'US',
         assignments: [],
         assignedTutors: [],
         invoices: [],
@@ -260,6 +285,25 @@ export default function StudentProfilesAdmin({
     }
   }, [initialStudentId, allStudentProfiles.length]);
 
+  // Keep opened student modal synchronized with latest store user state
+  React.useEffect(() => {
+    if (!selectedStudentForModal) return;
+    const updated = allStudentProfiles.find(
+      (s) => s.id.toLowerCase() === selectedStudentForModal.id.toLowerCase()
+    );
+    if (!updated) {
+      setSelectedStudentForModal(null);
+      return;
+    }
+    if (
+      updated.suspended !== selectedStudentForModal.suspended ||
+      updated.verified !== selectedStudentForModal.verified ||
+      updated.assignments.length !== selectedStudentForModal.assignments.length
+    ) {
+      setSelectedStudentForModal(updated);
+    }
+  }, [users, assignments, selectedStudentForModal?.id]);
+
   // Filter students
   const filteredStudents = allStudentProfiles.filter(st => {
     const q = debouncedSearchQuery.toLowerCase().trim();
@@ -283,8 +327,70 @@ export default function StudentProfilesAdmin({
     if (filterType === 'verified') {
       return st.verified;
     }
+    if (filterType === 'unverified') {
+      return st.isRegisteredUser && !st.verified;
+    }
+    if (filterType === 'suspended') {
+      return st.suspended;
+    }
     return true;
   });
+
+  const handleConfirmAccountAction = async () => {
+    if (!pendingAccountAction || isAccountActionBusy) return;
+    const { type, student } = pendingAccountAction;
+    setIsAccountActionBusy(true);
+    setAccountActionFeedback(null);
+    try {
+      if (type === 'suspend' || type === 'unsuspend') {
+        if (onToggleUserStatus) {
+          await onToggleUserStatus(student.id);
+        } else {
+          await Promise.resolve(onUpdateUserProfile(student.id, { suspended: type === 'suspend', isActive: type !== 'suspend' } as any));
+        }
+        setAccountActionFeedback({
+          type: 'success',
+          text:
+            type === 'suspend'
+              ? `${student.name}'s account has been suspended and active sessions revoked.`
+              : `${student.name}'s account access has been restored.`,
+        });
+      } else if (type === 'delete') {
+        await onDeleteUser(student.id);
+        if (selectedStudentForModal?.id === student.id) {
+          setSelectedStudentForModal(null);
+        }
+        setAccountActionFeedback({
+          type: 'success',
+          text: `Student account "${student.name}" (${student.email}) has been deleted.`,
+        });
+      } else if (type === 'verify') {
+        if (onVerifyUser) {
+          await onVerifyUser(student.id);
+        } else {
+          await Promise.resolve(onUpdateUserProfile(student.id, { verified: true }));
+        }
+        setAccountActionFeedback({
+          type: 'success',
+          text: `${student.name}'s email has been marked verified.`,
+        });
+      } else if (type === 'resend') {
+        const res = await resendAdminUserVerification(student.id);
+        setAccountActionFeedback({
+          type: res.alreadyVerified || res.verificationEmailSent ? 'success' : 'error',
+          text: res.message,
+        });
+      }
+      setPendingAccountAction(null);
+    } catch (err: any) {
+      setAccountActionFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to complete account action. Please try again.',
+      });
+    } finally {
+      setIsAccountActionBusy(false);
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -424,7 +530,7 @@ export default function StudentProfilesAdmin({
           </div>
         </div>
 
-        {/* Filter Pills */}
+        {/* Filter Buttons */}
         <div className="flex flex-wrap gap-1.5 pt-1">
           {[
             { id: 'all', label: 'All Students' },
@@ -432,11 +538,16 @@ export default function StudentProfilesAdmin({
             { id: 'assigned', label: 'Assigned with Tutor' },
             { id: 'unassigned', label: 'Unassigned (Waiting for Tutor)' },
             { id: 'verified', label: 'Verified Only' },
+            { id: 'unverified', label: 'Unverified Email' },
+            { id: 'suspended', label: 'Suspended' },
           ].map(f => (
             <button
               key={f.id}
-              onClick={() => setFilterType(f.id as any)}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all border cursor-pointer ${
+              onClick={() => {
+                setFilterType(f.id as any);
+                setCurrentPage(1);
+              }}
+              className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all border cursor-pointer ${
                 filterType === f.id
                   ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
                   : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
@@ -447,6 +558,34 @@ export default function StudentProfilesAdmin({
           ))}
         </div>
       </div>
+
+      {accountActionFeedback && !selectedStudentForModal && (
+        <div
+          role={accountActionFeedback.type === 'error' ? 'alert' : 'status'}
+          className={`p-3.5 rounded-2xl text-xs font-semibold flex items-center justify-between gap-2 shadow-xs border ${
+            accountActionFeedback.type === 'error'
+              ? 'bg-red-50 border-red-200 text-red-700'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {accountActionFeedback.type === 'error' ? (
+              <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            )}
+            <span>{accountActionFeedback.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAccountActionFeedback(null)}
+            className="hover:opacity-75 cursor-pointer"
+            aria-label="Dismiss account notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {emailSuccessBanner && !selectedStudentForModal && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold flex items-center justify-between gap-2 shadow-xs">
@@ -509,9 +648,21 @@ export default function StudentProfilesAdmin({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-bold text-sm text-gray-950 truncate leading-tight flex items-center gap-1.5" title={student.name}>
-                          <span>{student.name}</span>
-                        </h4>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="font-bold text-sm text-gray-950 truncate leading-tight" title={student.name}>
+                            {student.name}
+                          </h4>
+                          {student.suspended && (
+                            <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 uppercase">
+                              Suspended
+                            </span>
+                          )}
+                          {student.isRegisteredUser && !student.verified && (
+                            <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                              Unverified Email
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[11px] text-gray-500 truncate block mt-0.5" title={student.email}>
                           {student.email}
                         </span>
@@ -622,6 +773,50 @@ export default function StudentProfilesAdmin({
                     </button>
                   </div>
 
+                  {/* Account Moderation & Verification Actions */}
+                  {student.isRegisteredUser && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {!student.verified && (
+                        <button
+                          type="button"
+                          onClick={() => setPendingAccountAction({ type: 'resend', student })}
+                          className="flex-1 min-w-[100px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                          title="Send a fresh short email verification link"
+                        >
+                          <Link2 className="w-3 h-3 shrink-0" />
+                          <span>Resend Link</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingAccountAction({
+                            type: student.suspended ? 'unsuspend' : 'suspend',
+                            student,
+                          })
+                        }
+                        className={`flex-1 min-w-[90px] font-bold text-[11px] py-1.5 px-2 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer border ${
+                          student.suspended
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                        }`}
+                        title={student.suspended ? 'Restore student login access' : 'Suspend student account'}
+                      >
+                        {student.suspended ? <RotateCcw className="w-3 h-3 shrink-0" /> : <Ban className="w-3 h-3 shrink-0" />}
+                        <span>{student.suspended ? 'Unsuspend' : 'Suspend'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingAccountAction({ type: 'delete', student })}
+                        className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] py-1.5 px-2.5 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                        title="Delete student account"
+                      >
+                        <Trash2 className="w-3 h-3 shrink-0" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  )}
+
                   {/* Assign Tutor / Direct Action */}
                   {primaryAssign && !primaryAssign.tutorId && (
                     <button
@@ -683,7 +878,19 @@ export default function StudentProfilesAdmin({
                             className="w-10 h-10 rounded-xl object-cover border bg-orange-50/50"
                           />
                           <div>
-                            <span className="font-bold text-gray-900 block">{student.name}</span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-bold text-gray-900">{student.name}</span>
+                              {student.suspended && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 uppercase">
+                                  Suspended
+                                </span>
+                              )}
+                              {student.isRegisteredUser && !student.verified && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                                  Unverified
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[10px] text-gray-400 block">{student.email}</span>
                             <span className="text-[9px] font-mono text-gray-400">Ref: #{student.id.slice(0, 12)}</span>
                           </div>
@@ -732,7 +939,7 @@ export default function StudentProfilesAdmin({
                       </td>
 
                       <td className="p-4 text-right">
-                        <div className="flex justify-end gap-1.5 items-center">
+                        <div className="flex justify-end gap-1.5 items-center flex-wrap">
                           <button
                             type="button"
                             onClick={() => {
@@ -765,6 +972,36 @@ export default function StudentProfilesAdmin({
                           >
                             <Eye className="w-3.5 h-3.5 text-gray-600" />
                           </button>
+
+                          {student.isRegisteredUser && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPendingAccountAction({
+                                    type: student.suspended ? 'unsuspend' : 'suspend',
+                                    student,
+                                  })
+                                }
+                                className={`font-bold text-[11px] px-2 py-1.5 rounded-lg transition-colors border cursor-pointer ${
+                                  student.suspended
+                                    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                                }`}
+                                title={student.suspended ? 'Unsuspend student account' : 'Suspend student account'}
+                              >
+                                {student.suspended ? 'Unsuspend' : 'Suspend'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingAccountAction({ type: 'delete', student })}
+                                className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] p-1.5 rounded-lg transition-colors cursor-pointer"
+                                title="Delete student account"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -810,11 +1047,22 @@ export default function StudentProfilesAdmin({
                 className="w-16 h-16 rounded-2xl object-cover border-2 border-orange-200 shadow-sm bg-orange-50/50"
               />
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-xl font-extrabold text-gray-950 font-sans">{selectedStudentForModal.name}</h3>
-                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                    Verified Student
-                  </span>
+                  {selectedStudentForModal.verified ? (
+                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      Verified Email
+                    </span>
+                  ) : (
+                    <span className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      Unverified Email
+                    </span>
+                  )}
+                  {selectedStudentForModal.suspended && (
+                    <span className="bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      Account Suspended
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">{selectedStudentForModal.email}</p>
                 <p className="text-[10px] font-mono text-gray-400 mt-0.5">Account ID: {selectedStudentForModal.id}</p>
@@ -857,7 +1105,91 @@ export default function StudentProfilesAdmin({
                 <Send className="w-4 h-4" />
                 <span>Portal Notification</span>
               </button>
+
+              {selectedStudentForModal.isRegisteredUser && !selectedStudentForModal.verified && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPendingAccountAction({ type: 'resend', student: selectedStudentForModal })}
+                    className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs py-2 px-3.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    <span>Resend Short Link</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingAccountAction({ type: 'verify', student: selectedStudentForModal })}
+                    className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs py-2 px-3.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Mark Verified</span>
+                  </button>
+                </>
+              )}
+
+              {selectedStudentForModal.isRegisteredUser && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPendingAccountAction({
+                        type: selectedStudentForModal.suspended ? 'unsuspend' : 'suspend',
+                        student: selectedStudentForModal,
+                      })
+                    }
+                    className={`font-bold text-xs py-2 px-3.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer border ${
+                      selectedStudentForModal.suspended
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                        : 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600'
+                    }`}
+                  >
+                    {selectedStudentForModal.suspended ? (
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    ) : (
+                      <Ban className="w-3.5 h-3.5" />
+                    )}
+                    <span>{selectedStudentForModal.suspended ? 'Unsuspend Account' : 'Suspend Account'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPendingAccountAction({ type: 'delete', student: selectedStudentForModal })}
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Account</span>
+                  </button>
+                </>
+              )}
             </div>
+
+            {accountActionFeedback && (
+              <div
+                role={accountActionFeedback.type === 'error' ? 'alert' : 'status'}
+                className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
+                  accountActionFeedback.type === 'error'
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {accountActionFeedback.type === 'error' ? (
+                    <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  )}
+                  <span>{accountActionFeedback.text}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAccountActionFeedback(null)}
+                  className="hover:opacity-75 cursor-pointer"
+                  aria-label="Dismiss status notice"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {emailSuccessBanner && (
               <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
@@ -1233,6 +1565,104 @@ export default function StudentProfilesAdmin({
             setEmailSuccessBanner(`Email "${record.subject}" sent to ${record.to.join(', ')} via ${record.deliveredFrom}.`);
           }}
         />
+      )}
+
+      {/* ============================================== */}
+      {/* MODAL 5: CONFIRM ACCOUNT MODERATION ACTION     */}
+      {/* ============================================== */}
+      {pendingAccountAction && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60]"
+          onClick={() => {
+            if (!isAccountActionBusy) setPendingAccountAction(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl border border-gray-200 p-6 max-w-md w-full shadow-2xl space-y-4 text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`p-2.5 rounded-2xl shrink-0 ${
+                  pendingAccountAction.type === 'delete'
+                    ? 'bg-red-100 text-red-600'
+                    : pendingAccountAction.type === 'suspend'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {pendingAccountAction.type === 'delete' ? (
+                  <Trash2 className="w-5 h-5" />
+                ) : pendingAccountAction.type === 'suspend' ? (
+                  <Ban className="w-5 h-5" />
+                ) : pendingAccountAction.type === 'resend' ? (
+                  <Link2 className="w-5 h-5" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-base text-gray-950">
+                  {pendingAccountAction.type === 'delete'
+                    ? 'Delete Student Account'
+                    : pendingAccountAction.type === 'suspend'
+                    ? 'Suspend Student Account'
+                    : pendingAccountAction.type === 'unsuspend'
+                    ? 'Unsuspend Student Account'
+                    : pendingAccountAction.type === 'verify'
+                    ? 'Manually Verify Email'
+                    : 'Send Short Verification Link'}
+                </h4>
+                <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                  {pendingAccountAction.type === 'delete'
+                    ? `Permanently delete ${pendingAccountAction.student.name} (${pendingAccountAction.student.email})? Active sessions will be invalidated and login blocked.`
+                    : pendingAccountAction.type === 'suspend'
+                    ? `Suspend ${pendingAccountAction.student.name} (${pendingAccountAction.student.email})? They will be signed out immediately and prevented from signing in.`
+                    : pendingAccountAction.type === 'unsuspend'
+                    ? `Restore portal login access for ${pendingAccountAction.student.name}?`
+                    : pendingAccountAction.type === 'verify'
+                    ? `Mark ${pendingAccountAction.student.email} as email-verified so they can sign in immediately?`
+                    : `Email a fresh short verification link to ${pendingAccountAction.student.email}?`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isAccountActionBusy}
+                onClick={() => setPendingAccountAction(null)}
+                className="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isAccountActionBusy}
+                onClick={handleConfirmAccountAction}
+                className={`px-4 py-2 text-xs font-bold text-white rounded-xl transition-colors cursor-pointer disabled:opacity-60 ${
+                  pendingAccountAction.type === 'delete'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : pendingAccountAction.type === 'suspend'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {isAccountActionBusy
+                  ? 'Processing...'
+                  : pendingAccountAction.type === 'delete'
+                  ? 'Confirm Delete'
+                  : pendingAccountAction.type === 'suspend'
+                  ? 'Confirm Suspend'
+                  : pendingAccountAction.type === 'unsuspend'
+                  ? 'Confirm Unsuspend'
+                  : pendingAccountAction.type === 'verify'
+                  ? 'Confirm Verify'
+                  : 'Send Short Link'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

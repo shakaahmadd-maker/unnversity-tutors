@@ -984,3 +984,25 @@ export async function sendAdminStudentEmail(payload: {
   };
 }
 
+export async function resendAdminUserVerification(userId: string): Promise<{
+  success: boolean;
+  alreadyVerified?: boolean;
+  verificationEmailSent?: boolean;
+  message: string;
+}> {
+  const res = await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}/resend-verification`, {
+    method: 'POST',
+    timeoutMs: 30_000,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Failed to send verification link (HTTP ${res.status}).`);
+  }
+  return {
+    success: Boolean(data?.success),
+    alreadyVerified: Boolean(data?.alreadyVerified),
+    verificationEmailSent: data?.verificationEmailSent !== false,
+    message: String(data?.message || 'Verification link dispatched.'),
+  };
+}
+

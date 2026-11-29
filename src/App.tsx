@@ -49,6 +49,7 @@ const ScienceToolsRouter = lazy(() => import('./components/tools/ScienceToolsRou
 const MathToolsRouter = lazy(() => import('./components/tools/MathToolsRouter'));
 const CsToolsRouter = lazy(() => import('./components/tools/cs/CsToolsRouter'));
 const ChatNotificationToast = lazy(() => import('./components/ChatNotificationToast'));
+const VerifyEmailPage = lazy(() => import('./components/VerifyEmailPage'));
 
 function resolveInitialViewFromWindow(): string {
   if (typeof window === 'undefined') return 'home';
@@ -104,6 +105,9 @@ function resolveInitialViewFromWindow(): string {
   if (decodedPath === '/terms' || hash === '#terms') return 'terms';
   if (decodedPath === '/google-disclosure' || decodedPath === '/google-oauth-disclosure' || hash === '#google-disclosure') {
     return 'google-disclosure';
+  }
+  if (decodedPath.startsWith('/v/') || decodedPath === '/verify-email') {
+    return 'verify-email';
   }
   if (decodedPath === '/auth' || decodedPath === '/reset-password' || hash === '#auth' || hash === '#reset-password') {
     return 'auth';
@@ -232,6 +236,13 @@ export default function App() {
       return p.replace(/^\//, '').trim() || 'assignment-guidance';
     }
     return 'assignment-guidance';
+  });
+  const [verificationCodeSlug, setVerificationCodeSlug] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const match = window.location.pathname.match(/^\/v\/([^/?#]+)/i);
+    if (match?.[1]) return decodeURIComponent(match[1]).trim();
+    const q = new URLSearchParams(window.location.search);
+    return (q.get('code') || q.get('token') || '').trim();
   });
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [subjectFilter, setSubjectFilter] = useState<string>('');
@@ -1550,6 +1561,12 @@ export default function App() {
       ) {
         setSelectedTutorProfile(null);
         setActiveView('google-disclosure');
+      } else if (decodedPath.startsWith('/v/') || decodedPath === '/verify-email') {
+        const rawMatch = rawPath.match(/^\/v\/([^/?#]+)/i);
+        const q = new URLSearchParams(window.location.search);
+        const extracted = rawMatch?.[1] ? decodeURIComponent(rawMatch[1]).trim() : (q.get('code') || q.get('token') || '').trim();
+        setVerificationCodeSlug(extracted);
+        setActiveView('verify-email');
       } else if (decodedPath === '/auth' || decodedPath === '/reset-password' || hash === '#auth' || hash === '#reset-password') {
         setActiveView('auth');
       } else if (decodedPath.startsWith('/online-tutoring-') || hash.startsWith('#online-tutoring-')) {
@@ -1904,9 +1921,13 @@ export default function App() {
     return success;
   };
 
-  const handleRegister = async (name: string, email: string, role: UserRole, extra?: any): Promise<boolean> => {
-    const success = await store.register(name, email, role, extra);
-    if (success) {
+  const handleRegister = async (name: string, email: string, role: UserRole, extra?: any) => {
+    const result = await store.register(name, email, role, extra);
+    if (result?.requiresEmailVerification) {
+      return result;
+    }
+    const succeeded = typeof result === 'boolean' ? result : Boolean(result?.ok);
+    if (succeeded) {
       const activeUser = store.currentUser;
       setStoreState((prev) => ({ ...prev, currentUser: activeUser, users: store.users }));
       const path =
@@ -1919,7 +1940,7 @@ export default function App() {
       setActiveView('dashboard');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    return success;
+    return result;
   };
 
   const handleLogout = async () => {
@@ -2187,7 +2208,21 @@ export default function App() {
               </div>
             }
           >
-            {activeView === 'auth' ? (
+            {activeView === 'verify-email' ? (
+              <VerifyEmailPage
+                code={verificationCodeSlug}
+                onVerifiedLogin={(user, redirectPath) => {
+                  setStoreState((prev) => ({ ...prev, currentUser: user, users: store.users }));
+                  const target =
+                    redirectPath ||
+                    (user?.role === UserRole.TUTOR ? '/tutor/dashboard' : isStaffUser(user) ? '/admin' : '/student/dashboard');
+                  window.history.replaceState(null, '', `${target}${target.includes('?') ? '&' : '?'}verified=true`);
+                  setActiveView('dashboard');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onNavigate={handleNavigate}
+              />
+            ) : activeView === 'auth' ? (
               <AuthPage onLogin={handleLogin} onRegister={handleRegister} onNavigate={handleNavigate} />
             ) : activeView === 'admin-login' ? (
               <AdminLoginPage onLogin={handleLogin} onNavigate={handleNavigate} />
@@ -2311,6 +2346,9 @@ export default function App() {
                 currentUser={storeState.currentUser}
                 onNavigate={handleNavigate}
                 onSelectTutorProfile={handleSelectTutorProfile}
+                onToggleUserStatus={(userId) => store.toggleUserSuspension(userId)}
+                onDeleteUser={(userId) => store.deleteUser(userId)}
+                onVerifyUser={(userId) => store.verifyUser(userId)}
               />
             ) : activeView === 'data-deletion' ? (
               <DataDeletionPage currentUser={storeState.currentUser} onNavigate={handleNavigate} />

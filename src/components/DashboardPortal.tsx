@@ -155,8 +155,8 @@ export default function DashboardPortal({
     store.tutorDeliverWork(assignId, fileUrl, fileName);
   }, []);
 
-  const handleToggleUserStatus = useCallback((userId: string) => {
-    store.toggleUserSuspension(userId);
+  const handleToggleUserStatus = useCallback(async (userId: string) => {
+    await store.toggleUserSuspension(userId);
   }, []);
 
   const handleChangeUserRole = useCallback(
@@ -268,8 +268,12 @@ export default function DashboardPortal({
     }
   }, []);
 
-  const handleDeleteUser = useCallback((userId: string) => {
-    void store.deleteUser(userId);
+  const handleDeleteUser = useCallback(async (userId: string) => {
+    await store.deleteUser(userId);
+  }, []);
+
+  const handleVerifyUser = useCallback(async (userId: string) => {
+    await store.verifyUser(userId);
   }, []);
 
   const handleUpdateUserProfile = useCallback((userId: string, updatedData: Partial<User>) => {
@@ -420,6 +424,7 @@ export default function DashboardPortal({
       onResolveDispute={handleResolveDispute}
       onGenerateProfile={handleGenerateProfile}
       onDeleteUser={handleDeleteUser}
+      onVerifyUser={handleVerifyUser}
       onUpdateUserProfile={handleUpdateUserProfile}
       onAddNewTutor={store.createTutorProfile.bind(store)}
       onDeleteChat={handleDeleteChat}

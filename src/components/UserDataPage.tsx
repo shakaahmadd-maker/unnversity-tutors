@@ -28,12 +28,17 @@ import {
   SlidersHorizontal,
   X,
   Clock,
-  Sparkles
+  Sparkles,
+  Ban,
+  RotateCcw,
+  Trash2,
+  Link2
 } from 'lucide-react';
 import { ResponsiveAvatar } from './ResponsiveImage';
 import { User, UserRole } from '../types';
 import { store } from '../lib/store';
-import { apiFetch, getFriendlyErrorMessage } from '../lib/apiClient';
+import { apiFetch, getFriendlyErrorMessage, resendAdminUserVerification } from '../lib/apiClient';
+import { isStaffUser, isSuperAdminUser } from '../lib/adminPermissions';
 import { ErrorStatePanel } from './ui/StatePanels';
 
 interface UserDataPageProps {
@@ -41,13 +46,19 @@ interface UserDataPageProps {
   currentUser?: User | null;
   onNavigate: (view: string) => void;
   onSelectTutorProfile?: (tutor: User) => void;
+  onToggleUserStatus?: (userId: string) => Promise<void> | void;
+  onDeleteUser?: (userId: string) => Promise<void> | void;
+  onVerifyUser?: (userId: string) => Promise<void> | void;
 }
 
 export default function UserDataPage({
   users: propUsers,
   currentUser,
   onNavigate,
-  onSelectTutorProfile
+  onSelectTutorProfile,
+  onToggleUserStatus,
+  onDeleteUser,
+  onVerifyUser
 }: UserDataPageProps) {
   const [usersList, setUsersList] = useState<User[]>(propUsers || store.users || []);
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,6 +75,12 @@ export default function UserDataPage({
   const [selectedUserForDetail, setSelectedUserForDetail] = useState<User | null>(null);
   const [detailTab, setDetailTab] = useState<'overview' | 'academic' | 'json'>('overview');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pendingUserAction, setPendingUserAction] = useState<{
+    type: 'suspend' | 'unsuspend' | 'delete' | 'verify' | 'resend';
+    user: User;
+  } | null>(null);
+  const [isModerationBusy, setIsModerationBusy] = useState(false);
+  const [moderationNotice, setModerationNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -184,9 +201,96 @@ export default function UserDataPage({
     }
   };
 
+  const canModerateTargetUser = (target: User): boolean => {
+    if (!isStaffUser(currentUser)) return false;
+    if (!target?.id) return false;
+    if (currentUser && target.id === currentUser.id) return false;
+    const cleanEmail = String(target.email || '').trim().toLowerCase();
+    if (cleanEmail === 'shaka.ahmadd@gmail.com') return false;
+    const targetRole = String(target.role || '').trim().toLowerCase();
+    if (targetRole === 'super_admin') return false;
+    if ((targetRole === 'admin' || targetRole === 'subadmin') && !isSuperAdminUser(currentUser)) {
+      return false;
+    }
+    return true;
+  };
+
+  const handleConfirmUserModeration = async () => {
+    if (!pendingUserAction || isModerationBusy) return;
+    const { type, user } = pendingUserAction;
+    setIsModerationBusy(true);
+    setModerationNotice(null);
+    try {
+      if (type === 'suspend' || type === 'unsuspend') {
+        const nextSuspended = type === 'suspend';
+        if (onToggleUserStatus) {
+          await onToggleUserStatus(user.id);
+        } else {
+          await store.toggleUserSuspension(user.id);
+        }
+        setUsersList((prev) =>
+          prev.map((u) => (u.id === user.id ? { ...u, suspended: nextSuspended, isActive: !nextSuspended } : u))
+        );
+        setSelectedUserForDetail((prev) =>
+          prev && prev.id === user.id ? { ...prev, suspended: nextSuspended, isActive: !nextSuspended } : prev
+        );
+        const msg = nextSuspended
+          ? `${user.name || user.email} has been suspended and signed out.`
+          : `${user.name || user.email} has been unsuspended.`;
+        setModerationNotice({ type: 'success', text: msg });
+        showToast(msg);
+      } else if (type === 'delete') {
+        if (onDeleteUser) {
+          await onDeleteUser(user.id);
+        } else {
+          await store.deleteUser(user.id);
+        }
+        setUsersList((prev) => prev.filter((u) => u.id !== user.id));
+        if (selectedUserForDetail?.id === user.id) {
+          setSelectedUserForDetail(null);
+        }
+        const msg = `Account "${user.name || user.email}" has been deleted.`;
+        setModerationNotice({ type: 'success', text: msg });
+        showToast(msg);
+      } else if (type === 'verify') {
+        if (onVerifyUser) {
+          await onVerifyUser(user.id);
+        } else {
+          await store.verifyUser(user.id);
+        }
+        setUsersList((prev) => prev.map((u) => (u.id === user.id ? { ...u, verified: true } : u)));
+        setSelectedUserForDetail((prev) => (prev && prev.id === user.id ? { ...prev, verified: true } : prev));
+        const msg = `${user.email} has been marked verified.`;
+        setModerationNotice({ type: 'success', text: msg });
+        showToast(msg);
+      } else if (type === 'resend') {
+        const res = await resendAdminUserVerification(user.id);
+        setModerationNotice({
+          type: res.alreadyVerified || res.verificationEmailSent ? 'success' : 'error',
+          text: res.message,
+        });
+        showToast(res.message);
+      }
+      setPendingUserAction(null);
+    } catch (err: any) {
+      setModerationNotice({
+        type: 'error',
+        text: getFriendlyErrorMessage(err, 'Unable to complete account action.'),
+      });
+    } finally {
+      setIsModerationBusy(false);
+    }
+  };
+
+  // Non-deleted base list
+  const activeDirectoryUsers = useMemo(
+    () => usersList.filter((u) => (u as any).status !== 'deleted' && (u as any).deleted !== true),
+    [usersList]
+  );
+
   // Filtered and Sorted users
   const filteredUsers = useMemo(() => {
-    return usersList.filter(user => {
+    return activeDirectoryUsers.filter(user => {
       // Role filter
       if (selectedRole !== 'all' && user.role !== selectedRole) {
         return false;
@@ -236,7 +340,7 @@ export default function UserDataPage({
       }
       return 0;
     });
-  }, [usersList, selectedRole, statusFilter, verificationFilter, debouncedSearchQuery, sortBy]);
+  }, [activeDirectoryUsers, selectedRole, statusFilter, verificationFilter, debouncedSearchQuery, sortBy]);
 
   // Pagination calculation
   const totalRecords = filteredUsers.length;
@@ -248,18 +352,18 @@ export default function UserDataPage({
 
   // Statistics breakdown
   const stats = useMemo(() => {
-    const total = usersList.length;
-    const students = usersList.filter(u => u.role === UserRole.STUDENT).length;
-    const tutors = usersList.filter(u => u.role === UserRole.TUTOR).length;
-    const admins = usersList.filter(u => u.role === UserRole.ADMIN || u.role === UserRole.SUBADMIN).length;
-    const verifiedTutors = usersList.filter(u => u.role === UserRole.TUTOR && u.verified).length;
-    const suspended = usersList.filter(u => u.suspended).length;
+    const total = activeDirectoryUsers.length;
+    const students = activeDirectoryUsers.filter(u => u.role === UserRole.STUDENT).length;
+    const tutors = activeDirectoryUsers.filter(u => u.role === UserRole.TUTOR).length;
+    const admins = activeDirectoryUsers.filter(u => u.role === UserRole.ADMIN || u.role === UserRole.SUBADMIN).length;
+    const verifiedTutors = activeDirectoryUsers.filter(u => u.role === UserRole.TUTOR && u.verified).length;
+    const suspended = activeDirectoryUsers.filter(u => u.suspended).length;
     const avgHourlyRate = tutors > 0 
-      ? Math.round(usersList.filter(u => u.role === UserRole.TUTOR && u.hourlyRate).reduce((acc, u) => acc + (u.hourlyRate || 0), 0) / (usersList.filter(u => u.role === UserRole.TUTOR && u.hourlyRate).length || 1))
+      ? Math.round(activeDirectoryUsers.filter(u => u.role === UserRole.TUTOR && u.hourlyRate).reduce((acc, u) => acc + (u.hourlyRate || 0), 0) / (activeDirectoryUsers.filter(u => u.role === UserRole.TUTOR && u.hourlyRate).length || 1))
       : 0;
 
     return { total, students, tutors, admins, verifiedTutors, suspended, avgHourlyRate };
-  }, [usersList]);
+  }, [activeDirectoryUsers]);
 
   return (
     <div className="min-h-screen bg-[#faf8f5] text-slate-900 pb-20" id="user-data-page-root">
@@ -413,6 +517,33 @@ export default function UserDataPage({
 
       {/* Main Filter & Table Content */}
       <section className="container mx-auto px-4 md:px-8 max-w-7xl mt-8 space-y-4">
+        {moderationNotice && (
+          <div
+            role={moderationNotice.type === 'error' ? 'alert' : 'status'}
+            className={`p-3.5 rounded-2xl text-xs font-semibold flex items-center justify-between gap-2 border shadow-xs ${
+              moderationNotice.type === 'error'
+                ? 'bg-red-50 border-red-200 text-red-700'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {moderationNotice.type === 'error' ? (
+                <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              )}
+              <span>{moderationNotice.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setModerationNotice(null)}
+              className="hover:opacity-75 cursor-pointer"
+              aria-label="Dismiss moderation notice"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         {refreshError && (
           <ErrorStatePanel
             title="Unable to refresh users"
@@ -486,6 +617,20 @@ export default function UserDataPage({
 
               {/* Secondary Filters: Verification, Status, Sort */}
               <div className="flex flex-wrap items-center gap-2">
+                <select
+                  id="user-data-status-filter"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as any);
+                    setCurrentPage(1);
+                  }}
+                  className="bg-white text-xs font-semibold text-slate-700 border border-slate-200 rounded-xl px-3 py-2 cursor-pointer focus:outline-hidden focus:border-orange-500 shadow-2xs"
+                >
+                  <option value="all">Status: All</option>
+                  <option value="active">Active Only</option>
+                  <option value="suspended">Suspended Only</option>
+                </select>
+
                 <select
                   id="user-data-verification-filter"
                   value={verificationFilter}
@@ -775,7 +920,7 @@ export default function UserDataPage({
 
                         {/* Actions */}
                         <td className="py-3.5 px-4 sm:px-6 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             <button
                               id={`inspect-user-btn-${user.id}`}
                               onClick={() => setSelectedUserForDetail(user)}
@@ -802,6 +947,51 @@ export default function UserDataPage({
                                 <ExternalLink className="w-3.5 h-3.5 text-orange-600" />
                                 <span className="hidden sm:inline">Profile</span>
                               </button>
+                            )}
+
+                            {canModerateTargetUser(user) && (
+                              <>
+                                {!user.verified && user.role === UserRole.STUDENT && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingUserAction({ type: 'resend', user })}
+                                    className="px-2 py-1 text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                                    title="Send short verification email link"
+                                  >
+                                    <Link2 className="w-3 h-3" />
+                                    <span className="hidden xl:inline">Resend Link</span>
+                                  </button>
+                                )}
+                                <button
+                                  id={`user-data-suspend-btn-${user.id}`}
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingUserAction({
+                                      type: user.suspended ? 'unsuspend' : 'suspend',
+                                      user,
+                                    })
+                                  }
+                                  className={`px-2 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer border inline-flex items-center gap-1 ${
+                                    user.suspended
+                                      ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                                      : 'text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200'
+                                  }`}
+                                  title={user.suspended ? 'Unsuspend account' : 'Suspend account'}
+                                >
+                                  {user.suspended ? <RotateCcw className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
+                                  <span>{user.suspended ? 'Unsuspend' : 'Suspend'}</span>
+                                </button>
+                                <button
+                                  id={`user-data-delete-btn-${user.id}`}
+                                  type="button"
+                                  onClick={() => setPendingUserAction({ type: 'delete', user })}
+                                  className="px-2 py-1 text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                                  title="Delete user account"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span className="hidden lg:inline">Delete</span>
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -1119,7 +1309,7 @@ export default function UserDataPage({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <button
                 onClick={() => setSelectedUserForDetail(null)}
                 className="px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
@@ -1127,7 +1317,63 @@ export default function UserDataPage({
                 Close
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {canModerateTargetUser(selectedUserForDetail) && (
+                  <>
+                    {!selectedUserForDetail.verified && (
+                      <>
+                        {selectedUserForDetail.role === UserRole.STUDENT && (
+                          <button
+                            type="button"
+                            onClick={() => setPendingUserAction({ type: 'resend', user: selectedUserForDetail })}
+                            className="px-3 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>Resend Short Link</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setPendingUserAction({ type: 'verify', user: selectedUserForDetail })}
+                          className="px-3 py-2 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Verify</span>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingUserAction({
+                          type: selectedUserForDetail.suspended ? 'unsuspend' : 'suspend',
+                          user: selectedUserForDetail,
+                        })
+                      }
+                      className={`px-3.5 py-2 text-xs font-bold text-white rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        selectedUserForDetail.suspended
+                          ? 'bg-emerald-600 hover:bg-emerald-700'
+                          : 'bg-amber-600 hover:bg-amber-700'
+                      }`}
+                    >
+                      {selectedUserForDetail.suspended ? (
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      ) : (
+                        <Ban className="w-3.5 h-3.5" />
+                      )}
+                      <span>{selectedUserForDetail.suspended ? 'Unsuspend Account' : 'Suspend Account'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingUserAction({ type: 'delete', user: selectedUserForDetail })}
+                      className="px-3.5 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Account</span>
+                    </button>
+                  </>
+                )}
+
                 {selectedUserForDetail.role === UserRole.TUTOR && onSelectTutorProfile && (
                   <button
                     onClick={() => {
@@ -1143,6 +1389,102 @@ export default function UserDataPage({
               </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Account Action Modal */}
+      {pendingUserAction && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60]"
+          onClick={() => {
+            if (!isModerationBusy) setPendingUserAction(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl border border-slate-200 p-6 max-w-md w-full shadow-2xl space-y-4 text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`p-2.5 rounded-2xl shrink-0 ${
+                  pendingUserAction.type === 'delete'
+                    ? 'bg-red-100 text-red-600'
+                    : pendingUserAction.type === 'suspend'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {pendingUserAction.type === 'delete' ? (
+                  <Trash2 className="w-5 h-5" />
+                ) : pendingUserAction.type === 'suspend' ? (
+                  <Ban className="w-5 h-5" />
+                ) : pendingUserAction.type === 'resend' ? (
+                  <Link2 className="w-5 h-5" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-base text-slate-950">
+                  {pendingUserAction.type === 'delete'
+                    ? 'Delete User Account'
+                    : pendingUserAction.type === 'suspend'
+                    ? 'Suspend User Account'
+                    : pendingUserAction.type === 'unsuspend'
+                    ? 'Unsuspend User Account'
+                    : pendingUserAction.type === 'verify'
+                    ? 'Verify User Email'
+                    : 'Send Short Verification Link'}
+                </h4>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  {pendingUserAction.type === 'delete'
+                    ? `Permanently delete ${pendingUserAction.user.name} (${pendingUserAction.user.email})? Active sessions will be revoked and login permanently blocked.`
+                    : pendingUserAction.type === 'suspend'
+                    ? `Suspend ${pendingUserAction.user.name} (${pendingUserAction.user.email})? Their active sessions will end immediately and login will be blocked.`
+                    : pendingUserAction.type === 'unsuspend'
+                    ? `Restore login access for ${pendingUserAction.user.name}?`
+                    : pendingUserAction.type === 'verify'
+                    ? `Mark ${pendingUserAction.user.email} as email-verified so they can sign in?`
+                    : `Send a fresh short verification link to ${pendingUserAction.user.email}?`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isModerationBusy}
+                onClick={() => setPendingUserAction(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isModerationBusy}
+                onClick={handleConfirmUserModeration}
+                className={`px-4 py-2 text-xs font-bold text-white rounded-xl transition-colors cursor-pointer disabled:opacity-60 ${
+                  pendingUserAction.type === 'delete'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : pendingUserAction.type === 'suspend'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {isModerationBusy
+                  ? 'Processing...'
+                  : pendingUserAction.type === 'delete'
+                  ? 'Confirm Delete'
+                  : pendingUserAction.type === 'suspend'
+                  ? 'Confirm Suspend'
+                  : pendingUserAction.type === 'unsuspend'
+                  ? 'Confirm Unsuspend'
+                  : pendingUserAction.type === 'verify'
+                  ? 'Confirm Verify'
+                  : 'Send Short Link'}
+              </button>
+            </div>
           </div>
         </div>
       )}

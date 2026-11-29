@@ -1165,7 +1165,7 @@ export class AppStore {
     return ops.login(this, email, password, options);
   }
 
-  async register(name: string, email: string, role: UserRole, extra?: any): Promise<boolean> {
+  async register(name: string, email: string, role: UserRole, extra?: any): Promise<any> {
     const ops = await this.loadOps();
     return ops.register(this, name, email, role, extra);
   }

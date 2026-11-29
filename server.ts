@@ -1254,11 +1254,17 @@ export async function createApp(options: CreateAppOptions = {}) {
     if (options.oauthUserRepo?.findById) {
       return await options.oauthUserRepo.findById(userId);
     }
+    const persistedMap = getPersistedUserUpdates();
+    const persisted = persistedMap[userId];
     if (isDbConnected() && db) {
       try {
         const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
         if (rows.length > 0) {
-          return rows[0];
+          const row = rows[0];
+          if (persisted?.deleted === true || persisted?.status === 'deleted' || row.status === 'deleted') {
+            return { ...row, ...(persisted || {}), deleted: true, status: 'deleted', suspended: true, isActive: false };
+          }
+          return row;
         }
         return null;
       } catch (dbErr: any) {
@@ -1266,7 +1272,6 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
     }
     const memUser = memoryStore.findUserById(userId);
-    const persisted = getPersistedUserUpdates()[userId];
     if (!memUser && !persisted) return null;
     const merged = { ...(memUser || {}), ...(persisted || {}), id: userId };
     if (memUser && persisted) {
@@ -1281,6 +1286,7 @@ export async function createApp(options: CreateAppOptions = {}) {
     if (options.oauthUserRepo?.findByEmail) {
       return await options.oauthUserRepo.findByEmail(cleanEmail);
     }
+    const persistedMap = getPersistedUserUpdates();
     if (isDbConnected() && db) {
       try {
         const rows = await db
@@ -1289,7 +1295,12 @@ export async function createApp(options: CreateAppOptions = {}) {
           .where(sql`lower(trim(${users.email})) = ${cleanEmail}`)
           .limit(1);
         if (rows.length > 0) {
-          return rows[0];
+          const row = rows[0];
+          const persisted = persistedMap[row.id];
+          if (persisted?.deleted === true || persisted?.status === 'deleted' || row.status === 'deleted') {
+            return { ...row, ...(persisted || {}), deleted: true, status: 'deleted', suspended: true, isActive: false };
+          }
+          return row;
         }
         return null;
       } catch (dbErr: any) {
@@ -1297,7 +1308,6 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
     }
     const memUser = memoryStore.findUserByEmail(cleanEmail);
-    const persistedMap = getPersistedUserUpdates();
     if (memUser) {
       const persisted = persistedMap[memUser.id];
       const merged = persisted ? { ...memUser, ...persisted } : memUser;
@@ -1576,7 +1586,13 @@ export async function createApp(options: CreateAppOptions = {}) {
             8000,
             'Session user lookup'
           ).catch(() => null);
-          if (authoritativeUser && !authoritativeUser.suspended && authoritativeUser.isActive !== false && authoritativeUser.deleted !== true) {
+          if (
+            authoritativeUser &&
+            !authoritativeUser.suspended &&
+            authoritativeUser.isActive !== false &&
+            authoritativeUser.deleted !== true &&
+            authoritativeUser.status !== 'deleted'
+          ) {
             (req as any).user = {
               id: authoritativeUser.id,
               email: authoritativeUser.email,
@@ -2164,7 +2180,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         return res.status(500).json({ error: 'Security error: unable to hash password.' });
       }
 
-      // 8. Default student role & record creation (never trust role or userId from frontend)
+      // 8. Default student role & record creation (never trust role, verified flag, or userId from frontend)
       const userRole = 'student';
       const newUserId = 'usr_' + crypto.randomBytes(12).toString('hex');
       const now = new Date().toISOString();
@@ -2181,7 +2197,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         createdAt: now,
         updatedAt: now,
         suspended: false,
-        verified: extra?.verified === true ? true : false,
+        verified: false,
         bio: (typeof extra?.bio === 'string' ? extra.bio : null) || 'Active student member.',
         hourlyRate: null,
         rating: null,
@@ -2216,42 +2232,9 @@ export async function createApp(options: CreateAppOptions = {}) {
         updatedAt: now,
       };
 
-      // 9. Session token generation & database session record
-      let sessionToken: string;
-      try {
-        sessionToken = createSessionToken({
-          id: newUserId,
-          email: cleanEmail,
-          role: userRole,
-          permissions: [],
-          isActive: true,
-          roleLabel: null,
-        });
-      } catch (sessionErr: any) {
-        console.error('[AUTH] Session token failure:', sessionErr.message);
-        return res.status(500).json({ error: 'Session creation failed.' });
-      }
-
-      const sessionId = 'sess_' + crypto.randomBytes(16).toString('hex');
-      const sessionTokenHash = crypto.createHash('sha256').update(sessionToken).digest('hex');
-      const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      const rawUserAgent = req.headers['user-agent'];
-      const sanitizedUserAgent = typeof rawUserAgent === 'string' ? rawUserAgent.slice(0, 500) : null;
-
-      const newSessionRecord = {
-        id: sessionId,
-        userId: newUserId,
-        sessionTokenHash,
-        ipAddress: clientIp,
-        userAgent: sanitizedUserAgent,
-        expiresAt: sessionExpiresAt,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      // 10. Generate cryptographically secure email verification token
-      const rawVerificationToken = crypto.randomBytes(32).toString('hex');
-      const verificationTokenHash = crypto.createHash('sha256').update(rawVerificationToken).digest('hex');
+      // 9. Generate short URL-safe email verification code (hashed with SHA-256 at rest)
+      const shortVerificationCode = generateShortVerificationCode();
+      const verificationTokenHash = crypto.createHash('sha256').update(shortVerificationCode).digest('hex');
       const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       const verificationTokenId = 'vtok_' + crypto.randomBytes(16).toString('hex');
 
@@ -2264,7 +2247,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         createdAt: now,
       };
 
-      // 11. Save in PostgreSQL using atomic transaction (rolls back if any step fails)
+      // 10. Save in PostgreSQL using atomic transaction (rolls back if any step fails)
       if (req.headers['x-simulate-db-failure'] === 'true') {
         const simErr = new Error('Database error: simulated database failure.');
         (simErr as any).code = 'DB_PERSISTENCE_FAILED';
@@ -2280,21 +2263,14 @@ export async function createApp(options: CreateAppOptions = {}) {
       } else if (isDbConnected() && db) {
         try {
           await db.transaction(async (tx) => {
-            // Step 1: User creation
             await tx.insert(users).values(newUserRecord);
-            // Step 2: User profile creation
             await tx.insert(userProfiles).values(newProfileRecord);
-            // Step 3: Session creation
-            await tx.insert(userSessions).values(newSessionRecord);
-            // Step 4: Email verification token creation
             await tx.insert(emailVerificationTokensTable).values(newVerificationRecord);
           });
         } catch (dbErr: any) {
-          // Log only safe diagnostics: name, code, message, table, column, constraint, detail (never secrets or passwords)
           const safeDiagnostics = formatSafeDatabaseError(dbErr);
           console.error('[AUTH DB Error]', safeDiagnostics);
 
-          // Handle duplicate email unique constraint violations gracefully -> HTTP 409
           if (dbErr.code === '23505' || dbErr.constraint?.includes('email') || safeDiagnostics.code === '23505') {
             return res.status(409).json({
               error: 'An account with this email already exists.',
@@ -2303,7 +2279,6 @@ export async function createApp(options: CreateAppOptions = {}) {
             });
           }
 
-          // Return structured JSON error with safe details
           const safeMessage = safeDiagnostics.column && safeDiagnostics.table
             ? `Database error: failed to persist ${safeDiagnostics.table} on column ${safeDiagnostics.column}.`
             : safeDiagnostics.table
@@ -2326,27 +2301,36 @@ export async function createApp(options: CreateAppOptions = {}) {
       savePersistedUserUpdate(newUserId, newUserRecord);
       savePersistedVerificationToken(verificationTokenHash, newVerificationRecord);
 
-      // Asynchronously deliver email verification
-      deliverEmailVerificationEmail(cleanEmail, rawVerificationToken, getRuntimeAppUrl(), cleanName).catch((err: any) => {
-        console.warn('[AUTH] Notice sending email verification:', err.message);
+      const requestOrigin = req.get('host') ? `${req.protocol}://${req.get('host')}` : '';
+      const resolvedAppUrl = getRuntimeAppUrl() || requestOrigin || 'https://university-tutors.com';
+
+      const verificationEmailSent = await deliverEmailVerificationEmail(
+        cleanEmail,
+        shortVerificationCode,
+        resolvedAppUrl,
+        cleanName
+      ).catch((err: any) => {
+        console.warn('[AUTH] Notice sending email verification:', err?.message || err);
+        return false;
       });
 
-      logSafeAuthEvent('user created', { userId: newUserId, role: userRole });
+      logSafeAuthEvent('user created (pending verification)', { userId: newUserId, role: userRole, verificationEmailSent });
 
-      // Set secure HTTP-only session cookie
-      setSecureSessionCookie(req, res, sessionToken);
-      logSafeAuthEvent('session created', { userId: newUserId, role: userRole });
+      // Clear any stale session cookies — student must verify email before signing in
+      clearSecureSessionCookie(req, res);
 
-      await logAudit('USER_REGISTER', `User registered: ${cleanEmail} (student)`, newUserId, cleanName, userRole, req);
+      await logAudit('USER_REGISTER', `User registered (awaiting email verification): ${cleanEmail} (student)`, newUserId, cleanName, userRole, req);
 
-      // Return HTTP 201 with safe user data only (never return passwordHash)
       return res.status(201).json({
         success: true,
         user: serializeSafeUser(newUserRecord),
-        token: sessionToken,
-        redirectUrl: '/student/dashboard',
+        redirectUrl: '/auth',
+        requiresEmailVerification: true,
         verificationRequired: true,
-        message: 'Student account created successfully! Please check your email to verify your account.'
+        verificationEmailSent: Boolean(verificationEmailSent),
+        message: verificationEmailSent
+          ? 'Account created! We sent a short verification link to your email. Please verify your email before signing in.'
+          : 'Account created! Please verify your email address before signing in. If you did not receive the email, click Resend Verification Link or contact support@university-tutors.com.',
       });
     } catch (error: any) {
       console.error('[AUTH] Registration error:', error.message);
@@ -2476,7 +2460,12 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       // Enforce active account status
-      if (foundUser.suspended || foundUser.isActive === false || foundUser.deleted === true) {
+      if (
+        foundUser.suspended ||
+        foundUser.isActive === false ||
+        foundUser.deleted === true ||
+        foundUser.status === 'deleted'
+      ) {
         if (isAdminPortalRequest || isStaffUser(foundUser)) {
           logSafeAdminLoginFailure('account_inactive', {
             email: cleanEmail,
@@ -2486,7 +2475,11 @@ export async function createApp(options: CreateAppOptions = {}) {
             ip: clientIp,
           });
         }
-        return res.status(403).json({ error: 'This account has been suspended or revoked by a Super Administrator.' });
+        const revokedMsg =
+          foundUser.deleted === true || foundUser.status === 'deleted'
+            ? 'This account has been deleted or is no longer active.'
+            : 'This account has been suspended or revoked by a Super Administrator.';
+        return res.status(403).json({ error: revokedMsg });
       }
 
       const activePasswordHash = foundUser.passwordHash;
@@ -2523,6 +2516,15 @@ export async function createApp(options: CreateAppOptions = {}) {
           });
         }
         return res.status(401).json({ error: 'Invalid email or password.' });
+      }
+
+      // Enforce verified email before allowing email/password student login (prevents fake-email signups)
+      if (!isAdminPortalRequest && foundUser.role === 'student' && foundUser.verified === false) {
+        return res.status(403).json({
+          code: 'EMAIL_NOT_VERIFIED',
+          email: cleanEmail,
+          error: 'Please verify your email address before signing in. Check your inbox for your verification link or request a new one below.',
+        });
       }
 
       const userPermissions = parsePermissions(foundUser.permissions);
@@ -2707,21 +2709,43 @@ export async function createApp(options: CreateAppOptions = {}) {
     `;
   }
 
+  const SHORT_VERIFICATION_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  function generateShortVerificationCode(length = 10): string {
+    const bytes = crypto.randomBytes(length);
+    let out = '';
+    for (let i = 0; i < length; i++) {
+      out += SHORT_VERIFICATION_ALPHABET[bytes[i] % SHORT_VERIFICATION_ALPHABET.length];
+    }
+    return out;
+  }
+
+  function escapeVerificationHtml(value: string): string {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderVerificationEmail(params: { userName?: string; emailLogoUrl?: string; verificationUrl: string; appUrl?: string }): { subject: string; text: string; html: string } {
-    const userName = params.userName || 'Student';
+    const safeName = escapeVerificationHtml(params.userName || 'Student');
+    const rawName = params.userName || 'Student';
     const liveDomain = params.appUrl || 'https://university-tutors.com';
     const logoUrl = params.emailLogoUrl || 'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/uni-tutors%20logo.png?alt=media&token=b2796c13-d74a-45d7-9dc7-4a9723aa9440';
     const verificationUrl = params.verificationUrl;
+    const safeVerificationUrl = escapeVerificationHtml(verificationUrl);
 
-    const subject = 'Verify your University Tutors email address';
-    const text = `Hello ${userName},\n\nYour University Tutors account has been created successfully.\n\nPlease verify your email address by opening the link below:\n${verificationUrl}\n\nThis verification link expires after 24 hours and can only be used once.\n\nIf you did not register for an account, you can safely ignore this email.\n\nSupport: support@university-tutors.com\nAdmin: admin@university-tutors.com`;
+    const subject = 'Verify your University Tutors email';
+    const text = `Hello ${rawName},\n\nClick this short link to verify your University Tutors email address:\n${verificationUrl}\n\nThis link expires in 24 hours and can only be used once.\n\nIf you did not create an account, you can ignore this email.\n\nSupport: support@university-tutors.com`;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Verify your University Tutors email address</title>
+<title>Verify your University Tutors email</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f4f7f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
   <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f4f7f9; padding: 20px 0;">
@@ -2730,17 +2754,17 @@ export async function createApp(options: CreateAppOptions = {}) {
         <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
           <tr>
             <td style="padding: 40px 30px 20px 30px; text-align: left; color: #334155; font-size: 15px; line-height: 1.6;">
-              <p style="margin: 0 0 16px 0;">Hello <strong>${userName}</strong>,</p>
-              <p style="margin: 0 0 20px 0;">Your University Tutors account has been created successfully. Please confirm your email address to activate your student portal access.</p>
-              <div style="text-align: center; margin: 32px 0;">
-                <a href="${verificationUrl}" target="_blank" style="background-color: #f36514; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 6px; font-size: 15px; font-weight: bold; display: inline-block; box-shadow: 0 2px 4px rgba(243, 101, 20, 0.2);">Verify my email</a>
+              <p style="margin: 0 0 16px 0;">Hello <strong>${safeName}</strong>,</p>
+              <p style="margin: 0 0 20px 0;">Welcome to University Tutors! Please confirm your email address by clicking the button or short link below:</p>
+              <div style="text-align: center; margin: 28px 0;">
+                <a href="${safeVerificationUrl}" target="_blank" style="background-color: #f36514; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 6px; font-size: 15px; font-weight: bold; display: inline-block; box-shadow: 0 2px 4px rgba(243, 101, 20, 0.2);">Verify My Email</a>
               </div>
-              <p style="margin: 0 0 12px 0; font-size: 13px; color: #64748b; text-align: center;">
-                This link expires after 24 hours and can only be used once.
+              <p style="margin: 0 0 12px 0; font-size: 13px; color: #475569; text-align: center;">
+                Or open your short verification link:<br>
+                <a href="${safeVerificationUrl}" style="color: #f36514; font-weight: 600; text-decoration: underline;">${safeVerificationUrl}</a>
               </p>
-              <p style="margin: 0 0 16px 0; font-size: 12px; color: #94a3b8; word-break: break-all; text-align: center;">
-                If the button doesn't work, copy and paste this link into your browser:<br>
-                <a href="${verificationUrl}" style="color: #f36514; text-decoration: underline;">${verificationUrl}</a>
+              <p style="margin: 0 0 16px 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                This link expires after 24 hours and can only be used once.
               </p>
             </td>
           </tr>
@@ -2993,7 +3017,7 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
   }
 
-  async function deliverEmailVerificationEmail(toEmail: string, verificationToken: string, appUrl: string, userName?: string): Promise<boolean> {
+  async function deliverEmailVerificationEmail(toEmail: string, verificationCode: string, appUrl: string, userName?: string): Promise<boolean> {
     const smtp = getHostingerSmtpConfig();
     if (!smtp) {
       console.warn('[AUTH] SMTP configuration missing: SMTP_HOST, SMTP_USER, and SMTP_PASSWORD are required to deliver email verification.');
@@ -3001,8 +3025,8 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
 
     try {
-      const liveDomain = appUrl || 'https://university-tutors.com';
-      const verificationUrl = `${liveDomain}/api/auth/verify-email?token=${encodeURIComponent(verificationToken)}&email=${encodeURIComponent(toEmail)}`;
+      const liveDomain = (appUrl || 'https://university-tutors.com').replace(/\/+$/, '');
+      const verificationUrl = `${liveDomain}/v/${encodeURIComponent(verificationCode)}`;
       const emailContent = renderVerificationEmail({ userName: userName || 'Student', verificationUrl, appUrl: liveDomain });
 
       await sendMailViaHostingerSmtp(
@@ -3254,175 +3278,225 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
   });
 
-  // GET /api/auth/verify-email
-  // Verifies the user's email address via link in email and redirects to the student dashboard
+  function renderVerificationStatusHtml(params: { title: string; message: string; accentColor: string; ctaHref: string; ctaLabel: string }): string {
+    return `<!DOCTYPE html>
+<html>
+  <head><title>${escapeVerificationHtml(params.title)} - University Tutors</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+  <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f8fafc;padding:40px 20px;text-align:center;color:#0f172a;">
+    <div style="max-width:440px;margin:auto;background:#fff;padding:32px;border-radius:24px;border:1px solid #e2e8f0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+      <img src="/logo.webp" alt="University Tutors" style="height:48px;max-width:180px;object-fit:contain;margin-bottom:16px;" />
+      <h2 style="color:${params.accentColor};margin:0 0 8px;">${escapeVerificationHtml(params.title)}</h2>
+      <p style="color:#64748b;font-size:14px;line-height:1.5;">${escapeVerificationHtml(params.message)}</p>
+      <div style="margin-top:24px;">
+        <a href="${escapeVerificationHtml(params.ctaHref)}" style="background:#ea580c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:12px;font-weight:bold;font-size:13px;display:inline-block;">${escapeVerificationHtml(params.ctaLabel)}</a>
+      </div>
+    </div>
+  </body>
+</html>`;
+  }
+
+  async function verifyEmailTokenOrCode(rawCodeOrToken: string): Promise<{
+    ok: boolean;
+    status: number;
+    code?: string;
+    error?: string;
+    alreadyVerified?: boolean;
+    user?: any;
+  }> {
+    const cleanToken = typeof rawCodeOrToken === 'string' ? rawCodeOrToken.trim() : '';
+    if (!cleanToken || cleanToken.length < 6 || cleanToken.length > 256) {
+      return { ok: false, status: 400, code: 'INVALID_LINK', error: 'Invalid or missing verification link.' };
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(cleanToken).digest('hex');
+    let tokenRecord: any = null;
+
+    if (isDbConnected() && db) {
+      try {
+        const rows = await db
+          .select()
+          .from(emailVerificationTokensTable)
+          .where(eq(emailVerificationTokensTable.tokenHash, tokenHash))
+          .limit(1);
+        if (rows.length > 0) tokenRecord = rows[0];
+      } catch (dbErr: any) {
+        console.warn('[AUTH] Notice querying verification token in DB:', dbErr.message);
+      }
+    }
+
+    if (!tokenRecord) {
+      const persisted = getPersistedVerificationTokens();
+      tokenRecord = persisted[tokenHash] || null;
+    }
+
+    if (!tokenRecord) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'LINK_NOT_FOUND',
+        error: 'This verification link is invalid or has already expired.',
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (tokenRecord.expiresAt && tokenRecord.expiresAt < nowIso) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'LINK_EXPIRED',
+        error: 'This verification link has expired. Please request a fresh verification link.',
+      };
+    }
+
+    const foundUser = await resolveAuthoritativeUserById(tokenRecord.userId);
+    if (!foundUser || foundUser.deleted === true || foundUser.status === 'deleted') {
+      return { ok: false, status: 404, code: 'USER_NOT_FOUND', error: 'Account could not be found.' };
+    }
+    if (foundUser.suspended || foundUser.isActive === false) {
+      return { ok: false, status: 403, code: 'ACCOUNT_SUSPENDED', error: 'This account has been suspended.' };
+    }
+
+    if (tokenRecord.usedAt) {
+      return { ok: true, status: 200, alreadyVerified: true, user: foundUser };
+    }
+
+    if (isDbConnected() && db) {
+      try {
+        await db
+          .update(emailVerificationTokensTable)
+          .set({ usedAt: nowIso })
+          .where(eq(emailVerificationTokensTable.tokenHash, tokenHash));
+        await db.update(users).set({ verified: true, updatedAt: nowIso }).where(eq(users.id, tokenRecord.userId));
+      } catch (dbErr: any) {
+        console.warn('[AUTH] Error updating verification status in PostgreSQL:', dbErr.message);
+      }
+    }
+
+    tokenRecord.usedAt = nowIso;
+    savePersistedVerificationToken(tokenHash, tokenRecord);
+    savePersistedUserUpdate(tokenRecord.userId, { verified: true, updatedAt: nowIso });
+    memoryStore.updateUser(tokenRecord.userId, { verified: true, updatedAt: nowIso } as any);
+
+    const updatedUser = { ...foundUser, verified: true, updatedAt: nowIso };
+    logSafeAuthEvent('email verified', { userId: tokenRecord.userId, email: tokenRecord.email });
+    await logAudit('EMAIL_VERIFIED', `Verified email address for ${tokenRecord.email}`, tokenRecord.userId, updatedUser.name, updatedUser.role);
+
+    return { ok: true, status: 200, alreadyVerified: false, user: updatedUser };
+  }
+
+  async function issueVerifiedStudentSession(req: express.Request, res: express.Response, user: any): Promise<string> {
+    const token = createSessionToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      permissions: parsePermissions(user.permissions),
+      isActive: true,
+      roleLabel: user.roleLabel || null,
+    });
+    setSecureSessionCookie(req, res, token);
+    return token;
+  }
+
+  const handleBrowserVerificationRequest = async (req: express.Request, res: express.Response, rawCodeOrToken: string) => {
+    const clientIp = getClientIp(req);
+    const appBase = (getRuntimeAppUrl() || '').replace(/\/+$/, '');
+    if (isRateLimited(`verify_email_ip:${clientIp}`, 15, 15 * 60 * 1000)) {
+      return res.status(429).send(
+        renderVerificationStatusHtml({
+          title: 'Too Many Verification Attempts',
+          message: 'Please wait a few minutes before opening another verification link.',
+          accentColor: '#d97706',
+          ctaHref: `${appBase}/auth`,
+          ctaLabel: 'Go to Sign In',
+        })
+      );
+    }
+
+    const result = await verifyEmailTokenOrCode(rawCodeOrToken);
+    if (!result.ok || !result.user) {
+      return res.status(result.status).send(
+        renderVerificationStatusHtml({
+          title: result.code === 'LINK_EXPIRED' ? 'Verification Link Expired' : 'Invalid Verification Link',
+          message: result.error || 'This verification link is missing or expired. Please sign in to request a new link.',
+          accentColor: result.code === 'LINK_EXPIRED' ? '#d97706' : '#e11d48',
+          ctaHref: `${appBase}/auth`,
+          ctaLabel: 'Go to Sign In',
+        })
+      );
+    }
+
+    await issueVerifiedStudentSession(req, res, result.user);
+    const destPath =
+      isStaffUser(result.user)
+        ? '/admin'
+        : result.user.role === 'tutor'
+          ? '/tutor/dashboard?verified=true'
+          : '/student/dashboard?verified=true';
+    return res.redirect(`${appBase}${destPath}`);
+  };
+
+  // Short browser verification route: GET /v/:code (e.g. https://university-tutors.com/v/k8mP2x9qR4)
+  app.get('/v/:code', async (req, res) => {
+    try {
+      await handleBrowserVerificationRequest(req, res, req.params.code || '');
+    } catch (err: any) {
+      console.error('[AUTH] Error during short link verification:', err.message);
+      return res.status(500).send('Unable to complete email verification.');
+    }
+  });
+
+  // GET /api/auth/verify-email (supports ?code=... or legacy ?token=...)
   app.get('/api/auth/verify-email', async (req, res) => {
     try {
-      const rawToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
-      if (!rawToken) {
-        return res.status(400).send(`
-          <!DOCTYPE html>
-          <html>
-            <head><title>Invalid Verification Link - University Tutors</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f8fafc;padding:40px 20px;text-align:center;color:#0f172a;">
-              <div style="max-width:440px;margin:auto;background:#fff;padding:32px;border-radius:24px;border:1px solid #e2e8f0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-                <img src="/logo.webp" alt="University Tutors" style="height:48px;max-width:180px;object-fit:contain;margin-bottom:16px;" />
-                <h2 style="color:#e11d48;margin:0 0 8px;">Invalid Verification Link</h2>
-                <p style="color:#64748b;font-size:14px;line-height:1.5;">This email verification link is missing or invalid. Please check the link from your email.</p>
-                <div style="margin-top:24px;">
-                  <a href="/auth" style="background:#ea580c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:12px;font-weight:bold;font-size:13px;display:inline-block;">Go to Login</a>
-                </div>
-              </div>
-            </body>
-          </html>
-        `);
-      }
-
-      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-      let tokenRecord: any = null;
-
-      if (isDbConnected() && db) {
-        try {
-          const rows = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.tokenHash, tokenHash)).limit(1);
-          if (rows.length > 0) tokenRecord = rows[0];
-        } catch (dbErr: any) {
-          console.warn('[AUTH] Notice querying verification token in DB:', dbErr.message);
-        }
-      }
-
-      if (!tokenRecord) {
-        const persisted = getPersistedVerificationTokens();
-        tokenRecord = persisted[tokenHash] || null;
-      }
-
-      if (!tokenRecord) {
-        return res.status(400).send(`
-          <!DOCTYPE html>
-          <html>
-            <head><title>Link Not Found - University Tutors</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f8fafc;padding:40px 20px;text-align:center;color:#0f172a;">
-              <div style="max-width:440px;margin:auto;background:#fff;padding:32px;border-radius:24px;border:1px solid #e2e8f0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-                <img src="/logo.webp" alt="University Tutors" style="height:48px;max-width:180px;object-fit:contain;margin-bottom:16px;" />
-                <h2 style="color:#e11d48;margin:0 0 8px;">Invalid or Expired Link</h2>
-                <p style="color:#64748b;font-size:14px;line-height:1.5;">This email verification link does not exist or has already been consumed.</p>
-                <div style="margin-top:24px;">
-                  <a href="/auth" style="background:#ea580c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:12px;font-weight:bold;font-size:13px;display:inline-block;">Sign In</a>
-                </div>
-              </div>
-            </body>
-          </html>
-        `);
-      }
-
-      const nowIso = new Date().toISOString();
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < nowIso) {
-        return res.status(400).send(`
-          <!DOCTYPE html>
-          <html>
-            <head><title>Link Expired - University Tutors</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-            <body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f8fafc;padding:40px 20px;text-align:center;color:#0f172a;">
-              <div style="max-width:440px;margin:auto;background:#fff;padding:32px;border-radius:24px;border:1px solid #e2e8f0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-                <img src="/logo.webp" alt="University Tutors" style="height:48px;max-width:180px;object-fit:contain;margin-bottom:16px;" />
-                <h2 style="color:#d97706;margin:0 0 8px;">Verification Link Expired</h2>
-                <p style="color:#64748b;font-size:14px;line-height:1.5;">This verification link has expired. Please log in to request a fresh verification link.</p>
-                <div style="margin-top:24px;">
-                  <a href="/auth" style="background:#ea580c;color:#fff;text-decoration:none;padding:12px 24px;border-radius:12px;font-weight:bold;font-size:13px;display:inline-block;">Sign In to Resend</a>
-                </div>
-              </div>
-            </body>
-          </html>
-        `);
-      }
-
-      if (tokenRecord.usedAt) {
-        return res.redirect('/student/dashboard?verified=true');
-      }
-
-      if (isDbConnected() && db) {
-        try {
-          await db.update(emailVerificationTokensTable).set({ usedAt: nowIso }).where(eq(emailVerificationTokensTable.tokenHash, tokenHash));
-          await db.update(users).set({ verified: true }).where(eq(users.id, tokenRecord.userId));
-        } catch (dbErr: any) {
-          console.warn('[AUTH] Error updating verification status in PostgreSQL:', dbErr.message);
-        }
-      }
-
-      tokenRecord.usedAt = nowIso;
-      savePersistedVerificationToken(tokenHash, tokenRecord);
-      savePersistedUserUpdate(tokenRecord.userId, { verified: true });
-      const memUser = memoryStore.findUserById(tokenRecord.userId);
-      if (memUser) memUser.verified = true;
-
-      logSafeAuthEvent('email verified', { userId: tokenRecord.userId, email: tokenRecord.email });
-
-      return res.redirect('/student/dashboard?verified=true');
+      const rawCode =
+        (typeof req.query.code === 'string' && req.query.code.trim()) ||
+        (typeof req.query.token === 'string' && req.query.token.trim()) ||
+        '';
+      await handleBrowserVerificationRequest(req, res, rawCode);
     } catch (err: any) {
       console.error('[AUTH] Error during email verification:', err.message);
       return res.status(500).send('Unable to complete email verification.');
     }
   });
 
-  // POST /api/auth/verify-email
-  // JSON endpoint to verify token
+  // POST /api/auth/verify-email (accepts { code } or { token })
   app.post('/api/auth/verify-email', async (req, res) => {
     try {
-      const { token } = req.body || {};
-      const rawToken = typeof token === 'string' ? token.trim() : '';
-
-      if (!rawToken) {
-        return res.status(400).json({ error: 'Verification token is required.' });
+      const clientIp = getClientIp(req);
+      if (isRateLimited(`verify_email_ip:${clientIp}`, 15, 15 * 60 * 1000)) {
+        return res.status(429).json({ error: 'Too many verification attempts. Please wait a few minutes and try again.' });
       }
 
-      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-      let tokenRecord: any = null;
+      const rawCode =
+        (typeof req.body?.code === 'string' && req.body.code.trim()) ||
+        (typeof req.body?.token === 'string' && req.body.token.trim()) ||
+        '';
 
-      if (isDbConnected() && db) {
-        try {
-          const rows = await db.select().from(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.tokenHash, tokenHash)).limit(1);
-          if (rows.length > 0) tokenRecord = rows[0];
-        } catch (dbErr: any) {
-          console.warn('[AUTH] Notice querying verification token in DB:', dbErr.message);
-        }
+      const result = await verifyEmailTokenOrCode(rawCode);
+      if (!result.ok || !result.user) {
+        return res.status(result.status).json({
+          code: result.code || 'VERIFICATION_FAILED',
+          error: result.error || 'Invalid or expired verification link.',
+        });
       }
 
-      if (!tokenRecord) {
-        const persisted = getPersistedVerificationTokens();
-        tokenRecord = persisted[tokenHash] || null;
-      }
-
-      if (!tokenRecord) {
-        return res.status(400).json({ error: 'Invalid or expired verification token.' });
-      }
-
-      const nowIso = new Date().toISOString();
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < nowIso) {
-        return res.status(400).json({ error: 'Verification token has expired. Please request a new one.' });
-      }
-
-      if (tokenRecord.usedAt) {
-        return res.status(200).json({ success: true, message: 'Email address has already been verified.', alreadyVerified: true });
-      }
-
-      if (isDbConnected() && db) {
-        try {
-          await db.update(emailVerificationTokensTable).set({ usedAt: nowIso }).where(eq(emailVerificationTokensTable.tokenHash, tokenHash));
-          await db.update(users).set({ verified: true }).where(eq(users.id, tokenRecord.userId));
-        } catch (dbErr: any) {
-          console.warn('[AUTH] Error updating verification status in DB:', dbErr.message);
-        }
-      }
-
-      tokenRecord.usedAt = nowIso;
-      savePersistedVerificationToken(tokenHash, tokenRecord);
-      savePersistedUserUpdate(tokenRecord.userId, { verified: true });
-      const memUser = memoryStore.findUserById(tokenRecord.userId);
-      if (memUser) memUser.verified = true;
-
-      logSafeAuthEvent('email verified', { userId: tokenRecord.userId, email: tokenRecord.email });
+      const sessionToken = await issueVerifiedStudentSession(req, res, result.user);
+      const redirectUrl =
+        isStaffUser(result.user)
+          ? '/admin'
+          : result.user.role === 'tutor'
+            ? '/tutor/dashboard'
+            : '/student/dashboard';
 
       return res.status(200).json({
         success: true,
-        message: 'Email address verified successfully!'
+        alreadyVerified: Boolean(result.alreadyVerified),
+        user: serializeSafeUser(result.user),
+        token: sessionToken,
+        redirectUrl,
+        message: result.alreadyVerified
+          ? 'Email address has already been verified.'
+          : 'Email address verified successfully!',
       });
     } catch (err: any) {
       console.error('[AUTH] Error during JSON verification:', err.message);
@@ -3430,8 +3504,55 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
   });
 
+  async function issueAndDeliverShortVerification(
+    user: any,
+    appUrl: string
+  ): Promise<{ sent: boolean }> {
+    const now = new Date().toISOString();
+    const shortCode = generateShortVerificationCode();
+    const tokenHash = crypto.createHash('sha256').update(shortCode).digest('hex');
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    const newRecord = {
+      id: 'vtok_' + crypto.randomBytes(16).toString('hex'),
+      userId: user.id,
+      email: user.email.toLowerCase().trim(),
+      tokenHash,
+      expiresAt,
+      createdAt: now,
+    };
+
+    if (isDbConnected() && db) {
+      try {
+        await db
+          .update(emailVerificationTokensTable)
+          .set({ usedAt: now })
+          .where(and(eq(emailVerificationTokensTable.userId, user.id), isNull(emailVerificationTokensTable.usedAt)));
+        await db.insert(emailVerificationTokensTable).values(newRecord);
+      } catch (dbErr: any) {
+        console.warn('[AUTH] Notice inserting verification token in DB:', dbErr.message);
+      }
+    }
+
+    const persistedTokens = getPersistedVerificationTokens();
+    for (const [k, rec] of Object.entries(persistedTokens)) {
+      if (rec && rec.userId === user.id && !rec.usedAt) {
+        savePersistedVerificationToken(k, { ...rec, usedAt: now });
+      }
+    }
+    savePersistedVerificationToken(tokenHash, newRecord);
+
+    const sent = await deliverEmailVerificationEmail(
+      user.email.toLowerCase().trim(),
+      shortCode,
+      appUrl,
+      user.name
+    );
+    return { sent };
+  }
+
   // POST /api/auth/resend-verification
-  // Allows students to request a fresh verification link
+  // Allows students to request a fresh short verification link
   app.post('/api/auth/resend-verification', async (req, res) => {
     try {
       const clientIp = getClientIp(req);
@@ -3440,68 +3561,84 @@ export async function createApp(options: CreateAppOptions = {}) {
       const targetEmail = requestedEmail || sessionUser?.email;
 
       if (!targetEmail) {
-        return res.status(400).json({ error: 'Please supply your registered email address or sign in.' });
+        return res.status(400).json({ error: 'Please supply your registered email address.' });
       }
 
       logSafeAuthEvent('email verification requested', { email: targetEmail });
 
-      // Rate limit: max 3 per 15 min per email/IP
       if (
-        isRateLimited(`resend_verif_email:${targetEmail}`, 3, 15 * 60 * 1000) ||
-        isRateLimited(`resend_verif_ip:${clientIp}`, 10, 15 * 60 * 1000)
+        isRateLimited(`resend_verif_email:${targetEmail}`, 4, 15 * 60 * 1000) ||
+        isRateLimited(`resend_verif_ip:${clientIp}`, 12, 15 * 60 * 1000)
       ) {
         return res.status(429).json({ error: 'Too many verification requests. Please wait 15 minutes before requesting again.' });
       }
 
       const user = await resolveAuthoritativeUserByEmail(targetEmail);
-      if (!user) {
+      if (!user || user.deleted === true || user.status === 'deleted') {
         return res.status(200).json({
           success: true,
-          message: 'If an account is registered with this email, a verification link has been sent.'
+          message: 'If an account is registered with this email, a verification link has been sent.',
         });
+      }
+
+      if (user.suspended || user.isActive === false) {
+        return res.status(403).json({ error: 'This account has been suspended.' });
       }
 
       if (user.verified) {
         return res.status(200).json({
           success: true,
-          message: 'Your email address is already verified.',
+          message: 'Your email address is already verified. You can sign in normally.',
           alreadyVerified: true,
         });
       }
 
-      const now = new Date().toISOString();
-      const rawToken = crypto.randomBytes(32).toString('hex');
-      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
-      const newRecord = {
-        id: 'vtok_' + crypto.randomBytes(16).toString('hex'),
-        userId: user.id,
-        email: targetEmail,
-        tokenHash,
-        expiresAt,
-        createdAt: now,
-      };
-
-      if (isDbConnected() && db) {
-        try {
-          await db.insert(emailVerificationTokensTable).values(newRecord);
-        } catch (dbErr: any) {
-          console.warn('[AUTH] Notice inserting verification token in DB:', dbErr.message);
-        }
-      }
-
-      savePersistedVerificationToken(tokenHash, newRecord);
-
-      await deliverEmailVerificationEmail(targetEmail, rawToken, getRuntimeAppUrl());
+      const requestOrigin = req.get('host') ? `${req.protocol}://${req.get('host')}` : '';
+      const resolvedAppUrl = getRuntimeAppUrl() || requestOrigin || 'https://university-tutors.com';
+      const { sent } = await issueAndDeliverShortVerification(user, resolvedAppUrl);
 
       return res.status(200).json({
         success: true,
-        message: 'A fresh verification link has been dispatched to your email address.'
+        verificationEmailSent: sent,
+        message: sent
+          ? 'A fresh short verification link has been sent to your email address.'
+          : 'Could not dispatch email via SMTP right now. Please contact support@university-tutors.com.',
       });
     } catch (err: any) {
       console.error('[AUTH] Resend verification error:', err.message);
       return res.status(500).json({ error: 'Unable to send verification email. Please try again later.' });
+    }
+  });
+
+  // POST /api/admin/users/:id/resend-verification
+  // Allows Admin / Tutors manager to trigger a fresh short verification link for an unverified student
+  app.post('/api/admin/users/:id/resend-verification', requirePermission('tutors'), async (req, res) => {
+    try {
+      const targetUser = await resolveAuthoritativeUserById(req.params.id);
+      if (!targetUser || targetUser.deleted === true || targetUser.status === 'deleted') {
+        return res.status(404).json({ error: 'User account not found.' });
+      }
+      if (targetUser.verified) {
+        return res.status(200).json({
+          success: true,
+          alreadyVerified: true,
+          message: `${targetUser.email} is already verified.`,
+        });
+      }
+      const requestOrigin = req.get('host') ? `${req.protocol}://${req.get('host')}` : '';
+      const resolvedAppUrl = getRuntimeAppUrl() || requestOrigin || 'https://university-tutors.com';
+      const { sent } = await issueAndDeliverShortVerification(targetUser, resolvedAppUrl);
+      await logAudit('ADMIN_RESEND_VERIFICATION', `Resent verification link to ${targetUser.email}`, targetUser.id, targetUser.name, targetUser.role, req);
+      return res.status(200).json({
+        success: true,
+        verificationEmailSent: sent,
+        message: sent
+          ? `Verification link sent to ${targetUser.email}.`
+          : `SMTP email server is not configured to deliver to ${targetUser.email}.`,
+      });
+    } catch (err: any) {
+      console.error('[ADMIN] Resend verification error:', err.message);
+      return res.status(500).json({ error: 'Unable to resend verification link.' });
     }
   });
 
@@ -6795,12 +6932,20 @@ export async function createApp(options: CreateAppOptions = {}) {
         delete updates.permissions;
         delete updates.isActive;
         delete updates.roleLabel;
-        if (updates.suspended !== undefined) {
-          // Staff without Super Admin cannot suspend staff accounts
-          const targetCheck = await resolveAuthoritativeUserById(id);
-          if (targetCheck && isStaffUser(targetCheck)) {
-            delete updates.suspended;
-          }
+      }
+
+      if (updates.suspended !== undefined || updates.isActive !== undefined) {
+        const targetCheck = await resolveAuthoritativeUserById(id);
+        const wantsDisable = updates.suspended === true || updates.isActive === false;
+        if (caller.id === id && wantsDisable) {
+          return res.status(400).json({ error: 'Cannot suspend your own active administrator account.' });
+        }
+        if (targetCheck && isSuperAdminUser(targetCheck) && wantsDisable) {
+          return res.status(403).json({ error: 'Forbidden: Super Administrator account cannot be suspended.' });
+        }
+        if (!callerIsSuperAdmin && targetCheck && isStaffUser(targetCheck)) {
+          delete updates.suspended;
+          delete updates.isActive;
         }
       }
 
@@ -6811,7 +6956,8 @@ export async function createApp(options: CreateAppOptions = {}) {
         updates.isActive = Boolean(updates.isActive);
         updates.suspended = !updates.isActive;
       } else if (updates.suspended !== undefined) {
-        updates.isActive = !Boolean(updates.suspended);
+        updates.suspended = Boolean(updates.suspended);
+        updates.isActive = !updates.suspended;
       }
 
       if (updates.subjects && Array.isArray(updates.subjects)) {
@@ -6979,24 +7125,45 @@ export async function createApp(options: CreateAppOptions = {}) {
         return res.status(400).json({ error: 'Cannot delete your own active administrator account.' });
       }
       const targetUser = await resolveAuthoritativeUserById(id);
+      if (targetUser && isSuperAdminUser(targetUser)) {
+        return res.status(403).json({ error: 'Forbidden: Super Administrator account cannot be deleted.' });
+      }
       if (targetUser && isStaffUser(targetUser) && !isSuperAdminUser(caller)) {
         return res.status(403).json({ error: 'Forbidden: Only a Super Administrator may delete staff accounts.' });
       }
       revokeAllSessionsForUser(id);
 
+      const nowIso = new Date().toISOString();
       savePersistedUserUpdate(id, {
         deleted: true,
         status: 'deleted',
         suspended: true,
+        isActive: false,
         isApproved: false,
+        updatedAt: nowIso,
       });
       memoryStore.updateUser(id, {
+        deleted: true,
         status: 'deleted',
         suspended: true,
+        isActive: false,
         isApproved: false,
+        updatedAt: nowIso,
       } as any);
 
       if (isDbConnected() && db) {
+        try {
+          await db.delete(emailVerificationTokensTable).where(eq(emailVerificationTokensTable.userId, id));
+        } catch {}
+        try {
+          await db.delete(userSessions).where(eq(userSessions.userId, id));
+        } catch {}
+        try {
+          await db.delete(userProfiles).where(eq(userProfiles.userId, id));
+        } catch {}
+        try {
+          await db.delete(passwordResetTokensTable).where(eq(passwordResetTokensTable.userId, id));
+        } catch {}
         try {
           await db.delete(tutors).where(eq(tutors.id, id));
         } catch (tErr: any) {
@@ -7005,12 +7172,25 @@ export async function createApp(options: CreateAppOptions = {}) {
         try {
           await db.delete(users).where(eq(users.id, id));
         } catch (uErr: any) {
-          console.warn('[DB] Notice deleting from users table:', uErr.message);
+          // If historical orders/messages prevent physical row deletion via FK, mark permanently deleted in PostgreSQL
+          try {
+            await db
+              .update(users)
+              .set({
+                status: 'deleted',
+                suspended: true,
+                isActive: false,
+                isApproved: false,
+                updatedAt: nowIso,
+              })
+              .where(eq(users.id, id));
+          } catch {}
+          console.warn('[DB] User marked deleted in PostgreSQL (historical references retained):', uErr.message);
         }
       }
 
       invalidateSitemapCache();
-      await logAudit('USER_DELETE', `Deleted user/tutor profile ${id}`, id, undefined, 'admin', req);
+      await logAudit('USER_DELETE', `Deleted user/tutor profile ${id}`, id, targetUser?.name, targetUser?.role || 'admin', req);
       return res.status(200).json({ success: true, deletedId: id });
     } catch (err: any) {
       return res.status(500).json({ error: err.message || 'Failed to delete user profile' });

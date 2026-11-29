@@ -429,13 +429,21 @@ export async function login(
   }
 }
 
+export interface RegisterOutcome {
+  ok: boolean;
+  requiresEmailVerification?: boolean;
+  verificationEmailSent?: boolean;
+  email?: string;
+  message?: string;
+}
+
 export async function register(
   store: AppStore,
   name: string,
   email: string,
   _role: UserRole,
   extra?: any
-): Promise<boolean> {
+): Promise<RegisterOutcome> {
   const cleanEmail = email.toLowerCase().trim();
   if (!extra?.password || typeof extra.password !== 'string') {
     throw new Error('Password is required to register an account.');
@@ -469,7 +477,19 @@ export async function register(
       throw regErr;
     }
     if (!data?.user?.id) {
-      throw new Error('Backend session could not be established.');
+      throw new Error('Account could not be created on the server.');
+    }
+
+    if (data.requiresEmailVerification || !data.token) {
+      store.currentUser = null;
+      store.notify();
+      return {
+        ok: true,
+        requiresEmailVerification: true,
+        verificationEmailSent: data.verificationEmailSent !== false,
+        email: data.user.email || cleanEmail,
+        message: data.message,
+      };
     }
 
     store.currentUser = data.user;
@@ -492,7 +512,7 @@ export async function register(
     store.ensureBackgroundTimersStarted();
     store.fetchData(true).catch(() => {});
     store.notify();
-    return true;
+    return { ok: true, requiresEmailVerification: false, email: data.user.email || cleanEmail };
   } catch (err: any) {
     if (!err?.status || err.status >= 500) {
       console.error('[AUTH] Register error:', err.message);
@@ -566,30 +586,56 @@ export async function createTutorProfile(store: AppStore, tutorData: any): Promi
   return true;
 }
 
-export async function verifyUser(store: AppStore, userId: string) {
+export async function verifyUser(store: AppStore, userId: string): Promise<void> {
   const user = store.users.find((u) => u.id === userId);
+  const prevVerified = user ? Boolean(user.verified) : false;
   if (user) {
     user.verified = true;
     store.notify();
-    apiFetch(`/api/users/${userId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verified: true }),
-    }).catch(() => {});
+  }
+  const res = await apiFetch(`/api/users/${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ verified: true }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (user) {
+      user.verified = prevVerified;
+      store.notify();
+    }
+    throw new Error(data?.error || 'Failed to verify user account');
   }
 }
 
-export async function toggleUserStatus(store: AppStore, userId: string) {
+export async function toggleUserStatus(store: AppStore, userId: string): Promise<boolean> {
   const user = store.users.find((u) => u.id === userId);
+  const prevSuspended = Boolean(user?.suspended);
+  const nextSuspended = !prevSuspended;
   if (user) {
-    user.suspended = !user.suspended;
+    user.suspended = nextSuspended;
+    user.isActive = !nextSuspended;
     store.notify();
-    apiFetch(`/api/users/${userId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ suspended: user.suspended }),
-    }).catch(() => {});
   }
+  const res = await apiFetch(`/api/users/${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ suspended: nextSuspended, isActive: !nextSuspended }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (user) {
+      user.suspended = prevSuspended;
+      user.isActive = !prevSuspended;
+      store.notify();
+    }
+    throw new Error(data?.error || 'Failed to update account suspension status');
+  }
+  if (user && data?.user) {
+    Object.assign(user, data.user);
+    store.notify();
+  }
+  return nextSuspended;
 }
 
 export async function updateUserRole(store: AppStore, userId: string, targetRole: UserRole) {
@@ -605,7 +651,14 @@ export async function updateUserRole(store: AppStore, userId: string, targetRole
   }
 }
 
-export async function deleteUser(store: AppStore, userId: string) {
+export async function deleteUser(store: AppStore, userId: string): Promise<void> {
+  const res = await apiFetch(`/api/users/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to delete user account');
+  }
   store.users = store.users.filter((u) => u.id !== userId);
   store.notify();
 }

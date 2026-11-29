@@ -21,9 +21,17 @@ import { UserRole } from '../types';
 import { store } from '../lib/store';
 import { apiFetch, getFriendlyErrorMessage, isAbortError } from '../lib/apiClient';
 
+interface RegisterOutcomeLike {
+  ok?: boolean;
+  requiresEmailVerification?: boolean;
+  verificationEmailSent?: boolean;
+  email?: string;
+  message?: string;
+}
+
 interface AuthPageProps {
   onLogin: (email: string, password?: string) => Promise<boolean>;
-  onRegister: (name: string, email: string, role: UserRole, extra?: any) => Promise<boolean>;
+  onRegister: (name: string, email: string, role: UserRole, extra?: any) => Promise<boolean | RegisterOutcomeLike>;
   onNavigate: (view: string) => void;
 }
 
@@ -107,6 +115,11 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
   const [resetEmail, setResetEmail] = useState('');
   const [resetTokenInput, setResetTokenInput] = useState('');
   const [newPasswordInput, setNewPasswordInput] = useState('');
+
+  // Pending email verification state after signup
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [verificationEmailDispatched, setVerificationEmailDispatched] = useState<boolean>(true);
+  const [isResendingVerification, setIsResendingVerification] = useState<boolean>(false);
 
   // Read any server OAuth callback error (?oauth_error=...) or email reset link (?reset_token=...&email=...)
   useEffect(() => {
@@ -227,9 +240,45 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
     setErrorMsg('');
     setErrorCode('');
     setSuccessMsg('');
+    setPendingVerificationEmail(null);
     setIsForgotPasswordView(false);
     setIsResetPasswordView(false);
     setActiveTab(mode);
+  };
+
+  const handleResendVerification = async (targetEmail: string) => {
+    const clean = targetEmail.trim().toLowerCase();
+    if (!clean || isResendingVerification) return;
+    setIsResendingVerification(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await apiFetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean }),
+        skipAuthEvent: true,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data?.error || 'Could not resend verification link right now.');
+        return;
+      }
+      if (data?.alreadyVerified) {
+        setPendingVerificationEmail(null);
+        setErrorCode('');
+        setActiveTab('signin');
+        setSuccessMsg('Your email is already verified! You can sign in now.');
+        return;
+      }
+      setVerificationEmailDispatched(data?.verificationEmailSent !== false);
+      setSuccessMsg(data?.message || `A fresh short verification link has been sent to ${clean}.`);
+      showToast('Verification link sent to your inbox');
+    } catch (err: any) {
+      setErrorMsg(getFriendlyErrorMessage(err));
+    } finally {
+      setIsResendingVerification(false);
+    }
   };
 
   const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
@@ -363,7 +412,7 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
     authRequestLockRef.current = true;
     setIsSubmitting(true);
     try {
-      const success = await onRegister(
+      const result = await onRegister(
         name.trim(),
         email.trim(),
         UserRole.STUDENT,
@@ -375,7 +424,18 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
         }
       );
 
-      if (success) {
+      if (typeof result === 'object' && result !== null && result.requiresEmailVerification) {
+        const cleanRegEmail = result.email || email.trim().toLowerCase();
+        setPendingVerificationEmail(cleanRegEmail);
+        setVerificationEmailDispatched(result.verificationEmailSent !== false);
+        setSuccessMsg(
+          result.message ||
+            `We sent a short verification link to ${cleanRegEmail}. Please click it to activate your student account.`
+        );
+        setPassword('');
+        setConfirmPassword('');
+        showToast('Verification email sent! Check your inbox.');
+      } else if (result === true || (typeof result === 'object' && result?.ok)) {
         showToast('Student account created successfully! Welcome to your dashboard.');
         onNavigate('student/dashboard');
       } else {
@@ -510,7 +570,7 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
         </div>
 
         {/* Minimal Tab Switcher */}
-        {!isForgotPasswordView && !isResetPasswordView && (
+        {!isForgotPasswordView && !isResetPasswordView && !pendingVerificationEmail && (
           <div className="flex p-1 bg-slate-100 rounded-xl mb-6 border border-slate-200">
             <button 
               id="tab-btn-signin"
@@ -546,6 +606,19 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
               <span className="shrink-0 text-amber-600 text-sm font-bold">⚠️</span>
               <p className="font-semibold leading-relaxed">{errorMsg}</p>
             </div>
+            {errorCode === 'EMAIL_NOT_VERIFIED' && email.trim() && (
+              <div className="flex flex-wrap gap-2 pl-6">
+                <button
+                  type="button"
+                  disabled={isResendingVerification}
+                  onClick={() => handleResendVerification(email.trim())}
+                  className="inline-flex items-center gap-1.5 bg-white hover:bg-orange-50 text-orange-700 border border-orange-200 font-bold text-[11px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>{isResendingVerification ? 'Sending link...' : 'Resend Short Verification Link'}</span>
+                </button>
+              </div>
+            )}
             {errorCode !== 'ADMIN_AUTH_NOT_CONFIGURED' &&
               (errorCode === 'PASSWORD_RESET_REQUIRED' ||
                 errorCode === 'PASSWORD_NOT_SET' ||
@@ -581,17 +654,63 @@ export default function AuthPage({ onLogin, onRegister, onNavigate }: AuthPagePr
           </div>
         )}
 
-        {successMsg && (
+        {successMsg && !pendingVerificationEmail && (
           <div id="auth-success-msg" className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs p-3 rounded-xl mb-5 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="font-semibold">{successMsg}</span>
           </div>
         )}
 
-        {/* ============================================== */}
-        {/* VIEW: FORGOT PASSWORD FLOW                     */}
-        {/* ============================================== */}
-        {isForgotPasswordView ? (
+        {pendingVerificationEmail ? (
+          <div id="verify-email-pending-view" className="space-y-4 text-center py-2">
+            <div className="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center mx-auto">
+              <Mail className="w-6 h-6 text-orange-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Verify Your Email Address</h2>
+              <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                {verificationEmailDispatched
+                  ? 'We sent a short verification link to:'
+                  : 'Your account is saved. Verify your email address to sign in:'}
+              </p>
+              <p className="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200/80 rounded-lg px-3 py-1.5 mt-2 inline-block">
+                {pendingVerificationEmail}
+              </p>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Open the email and click the short link to activate your student portal. Checking prevents fake-email accounts and unlocks your dashboard.
+            </p>
+            {successMsg && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-2.5 rounded-xl font-medium">
+                {successMsg}
+              </div>
+            )}
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                disabled={isResendingVerification}
+                onClick={() => handleResendVerification(pendingVerificationEmail)}
+                className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-60"
+              >
+                {isResendingVerification ? 'Sending Verification Link...' : 'Resend Short Verification Link'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const verifiedEmailTarget = pendingVerificationEmail;
+                  setPendingVerificationEmail(null);
+                  setSuccessMsg('');
+                  setErrorMsg('');
+                  setEmail(verifiedEmailTarget);
+                  setActiveTab('signin');
+                }}
+                className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+              >
+                Already Verified? Sign In
+              </button>
+            </div>
+          </div>
+        ) : isForgotPasswordView ? (
           <div className="space-y-4">
             <div className="mb-4">
               <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">

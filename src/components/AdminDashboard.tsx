@@ -136,7 +136,7 @@ interface AdminDashboardProps {
   assignmentReports: AssignmentReport[];
   agreements: Agreement[];
   emails?: TriggeredEmail[];
-  onToggleUserStatus: (userId: string) => void;
+  onToggleUserStatus: (userId: string) => Promise<void> | void;
   onChangeUserRole: (userId: string, targetRole: UserRole) => void;
   onAddBlog: (b: Partial<Blog> & { title: string; content: string }) => Promise<void> | void;
   onDeleteBlog: (blogId: string) => void;
@@ -147,7 +147,8 @@ interface AdminDashboardProps {
   onResolveDispute: (paymentId: string, action: 'release' | 'refund') => void;
   onAddSubjectTopic?: (topic: string) => void;
   onGenerateProfile?: (name: string, email: string, role: UserRole, extra?: any) => Promise<boolean>;
-  onDeleteUser: (userId: string) => void;
+  onDeleteUser: (userId: string) => Promise<void> | void;
+  onVerifyUser?: (userId: string) => Promise<void> | void;
   onUpdateUserProfile: (userId: string, updatedData: Partial<User>) => void;
   onAddNewTutor?: (tutorData: any) => Promise<boolean>;
   onDeleteChat: (chatId: string) => void;
@@ -234,6 +235,7 @@ export default function AdminDashboard({
   onAddSubjectTopic,
   onGenerateProfile,
   onDeleteUser,
+  onVerifyUser,
   onUpdateUserProfile,
   onAddNewTutor,
   onDeleteChat,
@@ -281,6 +283,15 @@ export default function AdminDashboard({
   const [auditError, setAuditError] = useState<string | null>(null);
   const [lastAuditTime, setLastAuditTime] = useState<string | null>(null);
   const [forceMerged, setForceMerged] = useState(false);
+  const [actionBusyUserId, setActionBusyUserId] = useState<string | null>(null);
+  const [pendingLedgerAction, setPendingLedgerAction] = useState<{
+    type: 'delete' | 'suspend' | 'unsuspend';
+    user: User;
+  } | null>(null);
+  const [adminActionBanner, setAdminActionBanner] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Chat Connection Test States
   const [testingChatConnectionId, setTestingChatConnectionId] = useState<string | null>(null);
@@ -1388,6 +1399,8 @@ export default function AdminDashboard({
               onAssignTutor={onAssignTutor}
               onSetAssignmentPrice={onSetAssignmentPrice}
               onUpdateUserProfile={onUpdateUserProfile}
+              onToggleUserStatus={onToggleUserStatus}
+              onVerifyUser={onVerifyUser}
               onDeleteUser={onDeleteUser}
               onSendNotification={onSendNotification}
             />
@@ -1415,6 +1428,9 @@ export default function AdminDashboard({
               <UserDataPage
                 users={users}
                 currentUser={currentUser}
+                onToggleUserStatus={onToggleUserStatus}
+                onDeleteUser={onDeleteUser}
+                onVerifyUser={onVerifyUser}
                 onNavigate={(v) => {
                   if (v === 'tutors') setActiveTab('tutors_list');
                   else if (v === 'admin') setActiveTab('users');
@@ -1758,6 +1774,27 @@ export default function AdminDashboard({
                   )}
                 </div>
 
+                {adminActionBanner && (
+                  <div
+                    role={adminActionBanner.type === 'error' ? 'alert' : 'status'}
+                    className={`mx-4 mt-4 p-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
+                      adminActionBanner.type === 'error'
+                        ? 'bg-red-50 border-red-200 text-red-700'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
+                    <span>{adminActionBanner.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAdminActionBanner(null)}
+                      className="text-current hover:opacity-75 cursor-pointer"
+                      aria-label="Dismiss user action notice"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
@@ -1771,7 +1808,8 @@ export default function AdminDashboard({
                     </thead>
                     <tbody className="divide-y divide-gray-100 text-xs font-sans">
                       {(() => {
-                        const baseUsers = [...users, ...unsyncedUsers.filter(u => !users.some(pu => pu.id === u.id || pu.email.toLowerCase().trim() === u.email.toLowerCase().trim()))];
+                        const baseUsers = [...users, ...unsyncedUsers.filter(u => !users.some(pu => pu.id === u.id || pu.email.toLowerCase().trim() === u.email.toLowerCase().trim()))]
+                          .filter(u => (u as any).status !== 'deleted' && (u as any).deleted !== true);
                         const qLower = debouncedUserSearchQuery.toLowerCase().trim();
                         const filteredUsers = baseUsers.filter(u => {
                           const matchesQuery = !qLower ||
@@ -1813,15 +1851,19 @@ export default function AdminDashboard({
                                   <div className="flex items-center gap-3">
                                     <div className="relative">
                                       <ResponsiveAvatar src={u.avatarUrl} alt="" sizePx={40} width={36} height={36} className="w-9 h-9 rounded-full object-cover border shadow-xs" />
-                                      {/* Simulated green live indicator for all accounts who registered */}
-                                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-white" title="Active Account Access" />
+                                      <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${u.suspended ? 'bg-red-500' : 'bg-emerald-500'}`} title={u.suspended ? 'Account Suspended' : 'Active Account Access'} />
                                     </div>
                                     <div>
-                                      <div className="flex items-center gap-1.5">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
                                         <span className="font-bold text-gray-950 block leading-none">{u.name}</span>
-                                        {u.verified && (
-                                          <span className="text-[9px] bg-sky-50 text-sky-600 font-bold px-1 py-0.2 rounded border border-sky-100 font-sans">Verified</span>
+                                        {u.suspended && (
+                                          <span className="text-[9px] bg-red-50 text-red-700 font-bold px-1.5 py-0.2 rounded border border-red-200 font-sans">Suspended</span>
                                         )}
+                                        {u.verified ? (
+                                          <span className="text-[9px] bg-sky-50 text-sky-600 font-bold px-1 py-0.2 rounded border border-sky-100 font-sans">Verified</span>
+                                        ) : u.role === UserRole.STUDENT ? (
+                                          <span className="text-[9px] bg-amber-50 text-amber-700 font-bold px-1 py-0.2 rounded border border-amber-200 font-sans">Unverified</span>
+                                        ) : null}
                                       </div>
                                       <span className="text-[10px] text-gray-400 font-mono mt-1 block">{u.email}</span>
                                     </div>
@@ -1915,32 +1957,40 @@ export default function AdminDashboard({
                                 <td className="p-4 text-right">
                                   {u.email.toLowerCase().trim() === 'shaka.ahmadd@gmail.com' ? (
                                     <span className="text-[11px] text-amber-750 font-bold italic mr-4 font-sans">Superior Protection</span>
+                                  ) : u.id === currentUser.id ? (
+                                    <span className="text-[11px] text-gray-400 font-semibold italic mr-2 font-sans">Current Session</span>
+                                  ) : ((u.role === UserRole.ADMIN || u.role === UserRole.SUBADMIN) && !isSuperAdmin) ? (
+                                    <span className="text-[11px] text-gray-400 font-semibold italic mr-2 font-sans">Admin Protected</span>
                                   ) : (
                                     <div className="flex items-center justify-end gap-1.5 text-xs font-sans">
                                       <button
                                         onClick={() => handleStartEditUser(u)}
-                                        className="p-1.5 text-orange-600 hover:bg-orange-50 rounded-lg transition-all cursor-pointer"
+                                        disabled={actionBusyUserId === u.id}
+                                        className="p-1.5 text-orange-600 hover:bg-orange-50 rounded-lg transition-all cursor-pointer disabled:opacity-50"
                                         title="Edit user details"
                                       >
                                         <Edit3 className="w-3.5 h-3.5" />
                                       </button>
                                       <button
-                                        onClick={() => {
-                                          if (confirm(`Are you absolutely sure you want to permanently delete user ${u.name}? This action is irreversible.`)) {
-                                            onDeleteUser(u.id);
-                                          }
-                                        }}
-                                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                                        onClick={() => setPendingLedgerAction({ type: 'delete', user: u })}
+                                        disabled={actionBusyUserId === u.id}
+                                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer disabled:opacity-50"
                                         title="Permanently remove user"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
                                       <button
                                         id={`admin-toggle-status-${u.id}`}
-                                        onClick={() => onToggleUserStatus(u.id)}
-                                        className={`font-bold text-[9.5px] px-2 py-1 rounded-lg transition-colors cursor-pointer ${u.suspended ? 'bg-emerald-500 hover:bg-emerald-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}
+                                        disabled={actionBusyUserId === u.id}
+                                        onClick={() =>
+                                          setPendingLedgerAction({
+                                            type: u.suspended ? 'unsuspend' : 'suspend',
+                                            user: u,
+                                          })
+                                        }
+                                        className={`font-bold text-[9.5px] px-2 py-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${u.suspended ? 'bg-emerald-500 hover:bg-emerald-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}
                                       >
-                                        {u.suspended ? 'Unsuspend' : 'Suspend'}
+                                        {actionBusyUserId === u.id ? '...' : u.suspended ? 'Unsuspend' : 'Suspend'}
                                       </button>
                                     </div>
                                   )}
@@ -4687,6 +4737,96 @@ export default function AdminDashboard({
                 className="px-5 py-2 hover:bg-gray-55 border rounded-xl transition-colors text-xs font-bold font-sans cursor-pointer text-gray-650"
               >
                 Close Gateway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* INLINE CONFIRMATION MODAL FOR USER LEDGER SUSPEND / DELETE */}
+      {pendingLedgerAction && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={() => {
+            if (!actionBusyUserId) setPendingLedgerAction(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl border border-gray-200 p-6 max-w-md w-full shadow-2xl space-y-4 text-left font-sans"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="font-bold text-base text-gray-950">
+              {pendingLedgerAction.type === 'delete'
+                ? 'Delete User Account'
+                : pendingLedgerAction.type === 'suspend'
+                ? 'Suspend User Account'
+                : 'Unsuspend User Account'}
+            </h4>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              {pendingLedgerAction.type === 'delete'
+                ? `Permanently delete ${pendingLedgerAction.user.name} (${pendingLedgerAction.user.email})? Active sessions will be revoked and login blocked.`
+                : pendingLedgerAction.type === 'suspend'
+                ? `Suspend ${pendingLedgerAction.user.name} (${pendingLedgerAction.user.email})? Their active sessions will be ended and login disabled.`
+                : `Restore active portal login access for ${pendingLedgerAction.user.name}?`}
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={Boolean(actionBusyUserId)}
+                onClick={() => setPendingLedgerAction(null)}
+                className="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(actionBusyUserId)}
+                onClick={async () => {
+                  const target = pendingLedgerAction;
+                  setActionBusyUserId(target.user.id);
+                  setAdminActionBanner(null);
+                  try {
+                    if (target.type === 'delete') {
+                      await onDeleteUser(target.user.id);
+                      setAdminActionBanner({
+                        type: 'success',
+                        text: `Deleted user account "${target.user.name}" (${target.user.email}).`,
+                      });
+                    } else {
+                      await onToggleUserStatus(target.user.id);
+                      setAdminActionBanner({
+                        type: 'success',
+                        text:
+                          target.type === 'suspend'
+                            ? `Suspended "${target.user.name}" and revoked active sessions.`
+                            : `Restored access for "${target.user.name}".`,
+                      });
+                    }
+                    setPendingLedgerAction(null);
+                  } catch (err: any) {
+                    setAdminActionBanner({
+                      type: 'error',
+                      text: getFriendlyErrorMessage(err, 'Unable to update user account.'),
+                    });
+                  } finally {
+                    setActionBusyUserId(null);
+                  }
+                }}
+                className={`px-4 py-2 text-xs font-bold text-white rounded-xl transition-colors cursor-pointer disabled:opacity-60 ${
+                  pendingLedgerAction.type === 'delete'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : pendingLedgerAction.type === 'suspend'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {actionBusyUserId
+                  ? 'Processing...'
+                  : pendingLedgerAction.type === 'delete'
+                  ? 'Confirm Delete'
+                  : pendingLedgerAction.type === 'suspend'
+                  ? 'Confirm Suspend'
+                  : 'Confirm Unsuspend'}
               </button>
             </div>
           </div>
