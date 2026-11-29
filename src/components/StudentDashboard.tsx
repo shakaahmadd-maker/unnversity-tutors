@@ -4537,9 +4537,9 @@ export default function StudentDashboard({
           </ErrorBoundary>
         </div>
 
-        {/* ==================== MOBILE FLOATING CHAT BUTTONS (ABOVE BOTTOM NAV) ==================== */}
+        {/* ==================== MOBILE FLOATING WHATSAPP BUTTON (BOTTOM LEFT, ABOVE NAV) ==================== */}
         {showFloatingMobileWidgets && (
-          <div className="lg:hidden fixed bottom-20 left-0 right-0 px-4 flex items-center justify-between pointer-events-none z-30">
+          <div className="lg:hidden fixed bottom-20 left-0 px-4 flex items-center pointer-events-none z-30">
             <button
               type="button"
               onClick={() => onOpenWhatsApp?.()}
@@ -4550,15 +4550,6 @@ export default function StudentDashboard({
                 <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.758.459 3.473 1.331 4.986L2 22l5.188-1.361a9.934 9.934 0 0 0 4.843 1.258h.004c5.515 0 9.968-4.453 9.968-9.969 0-2.663-1.037-5.166-2.92-7.049A9.903 9.903 0 0 0 12.031 2zm5.818 14.273c-.246.693-1.432 1.325-1.992 1.409-.511.076-1.158.108-1.869-.118-.431-.137-.984-.32-1.693-.626-2.98-1.287-4.926-4.287-5.075-4.485-.148-.198-1.212-1.612-1.212-3.075 0-1.463.767-2.182 1.039-2.48.273-.297.595-.372.793-.372.198 0 .397.002.57.01.183.009.428-.069.669.511.248.595.842 2.058.916 2.207.074.149.124.322.025.52-.099.198-.149.322-.297.496-.149.173-.313.387-.446.52-.149.148-.304.309-.13.606.173.297.77 1.27 1.653 2.057 1.136 1.013 2.094 1.327 2.391 1.476.297.148.471.124.644-.074.174-.198.743-.867.942-1.165.198-.297.396-.248.669-.149.272.099 1.734.818 2.031.967.297.148.495.223.569.347.075.124.075.718-.171 1.411z" />
               </svg>
               <span>INSTANT CHAT</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openWorkspaceChat('admin_shaka')}
-              aria-label="In-System Chat"
-              className="pointer-events-auto w-11 h-11 rounded-full bg-gradient-to-tr from-[#FF7A00] to-[#FF9900] hover:from-[#E86E00] hover:to-[#FF8A00] text-white shadow-lg shadow-orange-500/35 flex items-center justify-center active:scale-95 transition cursor-pointer"
-            >
-              <MessageSquare className="w-5 h-5" />
             </button>
           </div>
         )}
@@ -4626,24 +4617,7 @@ export default function StudentDashboard({
           </nav>
         )}
 
-        {/* ======================================================== */}
-        {/* DESKTOP FLOATING DIRECT LIVE CHAT ASSISTANCE WIDGET      */}
-        {/* ======================================================== */}
-        {showFloatingMobileWidgets && (
-          <button
-            type="button"
-            onClick={() => {
-              openWorkspaceChat('admin_shaka');
-            }}
-            className="hidden lg:flex fixed bottom-6 right-6 bg-[#FF8A00] hover:bg-[#E05216] text-white p-4 rounded-full shadow-2xl z-40 transition-all cursor-pointer items-center justify-center gap-2 font-bold font-sans tracking-wide text-xs group"
-            id="floating-live-chat"
-          >
-            <MessageCircle className="w-5 h-5 shrink-0" />
-            <span className="max-w-0 overflow-hidden group-hover:max-w-[100px] transition-all duration-300 ease-out whitespace-nowrap">
-              Live Chat
-            </span>
-          </button>
-        )}
+        {/* Bottom-right floating chat bubble removed so Coordinator Studio (Sara) mounts cleanly without overlap */}
 
       </main>
 

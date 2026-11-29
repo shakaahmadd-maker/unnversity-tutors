@@ -41,7 +41,7 @@ export default function CookieBanner() {
 
   return (
     <aside 
-      className="fixed bottom-0 left-0 right-0 sm:bottom-4 sm:right-4 sm:left-auto sm:max-w-md bg-white/95 backdrop-blur-md border-t sm:border border-gray-200 shadow-2xl sm:rounded-2xl p-3 sm:p-4 z-40 flex flex-col gap-2 transition-opacity duration-300 animate-fade-in-up"
+      className="fixed bottom-0 left-0 right-0 sm:bottom-4 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto sm:w-full sm:max-w-md bg-white/95 backdrop-blur-md border-t sm:border border-gray-200 shadow-2xl sm:rounded-2xl p-3 sm:p-4 z-40 flex flex-col gap-2 transition-opacity duration-300 animate-fade-in-up"
       id="cookie-consent-container"
       aria-label="Cookie consent banner"
     >

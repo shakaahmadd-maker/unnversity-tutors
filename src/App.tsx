@@ -20,6 +20,7 @@ import { store } from './lib/store';
 import { hasModulePermission, isStaffUser } from './lib/adminPermissions';
 import { UserRole, Chat, User } from './types';
 import { AlertCircle, X } from 'lucide-react';
+import CoordinatorStudioWidget from './components/CoordinatorStudioWidget';
 
 // Route-based code splitting so non-initial routes & widgets never bloat initial homepage JS
 const Footer = lazy(() => import('./components/Footer'));
@@ -2364,6 +2365,12 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
+
+      {/* External Coordinator Studio Live Chat Widget (Sara — bottom-right, loads once globally) */}
+      <CoordinatorStudioWidget
+        currentUser={storeState.currentUser}
+        isSessionInitialized={storeState.isSessionInitialized}
+      />
 
       {/* Floating WhatsApp Instant Chat Trigger (Bottom Left) — deferred until post-load idle or user interaction */}
       {isIdleWidgetsReady &&
