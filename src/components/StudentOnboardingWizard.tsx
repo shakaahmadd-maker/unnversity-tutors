@@ -21,6 +21,7 @@ import {
 import { Assignment, Chat, User } from '../types';
 import ServiceAvatarSvg from './ServiceAvatarSvg';
 import { ResponsiveAvatar } from './ResponsiveImage';
+import { uploadPrivateDocument } from '../lib/apiClient';
 
 export type OnboardingPathwayId =
   | '1-1-lesson'
@@ -349,7 +350,17 @@ export default function StudentOnboardingWizard({
   });
   const [goalNote, setGoalNote] = useState<string>('');
   const [selectedDeliverables, setSelectedDeliverables] = useState<string[]>([]);
-  const [attachedFiles, setAttachedFiles] = useState<Array<{ id: string; name: string; size: string }>>([]);
+  const [attachedFiles, setAttachedFiles] = useState<
+    Array<{
+      id: string;
+      name: string;
+      size: string;
+      file?: File;
+      downloadUrl?: string;
+      uploading?: boolean;
+      error?: string;
+    }>
+  >([]);
   const [studentName, setStudentName] = useState<string>(currentUser.name || '');
   const [studentEmail, setStudentEmail] = useState<string>(currentUser.email || '');
   const [selectedTutorId, setSelectedTutorId] = useState<string | null>(null);
@@ -532,15 +543,54 @@ export default function StudentOnboardingWizard({
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
     const files = Array.from(e.target.files) as File[];
-    const mapped = files.map((file, i) => ({
-      id: `upload-${Date.now()}-${i}`,
+    e.target.value = '';
+    setValidationError('');
+
+    const entries = files.map((file, i) => ({
+      id: `upload-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
       name: file.name,
       size: `${Math.max(0.1, file.size / (1024 * 1024)).toFixed(2)} MB`,
+      file,
+      uploading: true,
     }));
-    setAttachedFiles((prev) => [...prev, ...mapped]);
+
+    setAttachedFiles((prev) => [...prev, ...entries.map(({ file: _f, ...rest }) => ({ ...rest, file: _f }))]);
+
+    await Promise.all(
+      entries.map(async (entry) => {
+        try {
+          const uploaded = await uploadPrivateDocument(entry.file, {
+            fileType: 'student_document',
+          });
+          setAttachedFiles((prev) =>
+            prev.map((item) =>
+              item.id === entry.id
+                ? {
+                    ...item,
+                    name: uploaded.fileName || item.name,
+                    downloadUrl: uploaded.downloadUrl,
+                    uploading: false,
+                    error: undefined,
+                  }
+                : item
+            )
+          );
+        } catch (err: any) {
+          const errText = err?.message || `Failed to upload ${entry.name}`;
+          setAttachedFiles((prev) =>
+            prev.map((item) =>
+              item.id === entry.id
+                ? { ...item, uploading: false, error: errText }
+                : item
+            )
+          );
+          setValidationError(errText);
+        }
+      })
+    );
   };
 
   const handleNextStep = () => {
@@ -610,6 +660,27 @@ export default function StudentOnboardingWizard({
     ].join('\n');
 
     try {
+      if (attachedFiles.some((f) => f.uploading)) {
+        setValidationError('Please wait for your attached documents to finish uploading.');
+        setIsLaunching(false);
+        return;
+      }
+
+      const resolvedFileUrls: string[] = [];
+      const resolvedFileNames: string[] = [];
+      for (const f of attachedFiles) {
+        if (f.downloadUrl) {
+          resolvedFileUrls.push(f.downloadUrl);
+          resolvedFileNames.push(f.name);
+        } else if (f.file) {
+          const retried = await uploadPrivateDocument(f.file, { fileType: 'student_document' });
+          resolvedFileUrls.push(retried.downloadUrl);
+          resolvedFileNames.push(retried.fileName || f.name);
+        } else {
+          throw new Error(`Attachment "${f.name}" failed to upload. Please remove and re-attach it.`);
+        }
+      }
+
       await onSubmitAssignment({
         studentId: currentUser.id,
         title: `${focusLabel} — ${activePathway.title}`,
@@ -620,8 +691,8 @@ export default function StudentOnboardingWizard({
         sourcesCount: 3,
         instructions: instructionsSummary,
         tutorId: matchedTutor?.id,
-        fileUrls: attachedFiles.map((f) => `https://university-tutors.com/uploads/${encodeURIComponent(f.name)}`),
-        fileNames: attachedFiles.map((f) => f.name),
+        fileUrls: resolvedFileUrls,
+        fileNames: resolvedFileNames,
       });
 
       const tutorIdToChat = matchedTutor?.id || 'admin_shaka';
@@ -1061,12 +1132,31 @@ export default function StudentOnboardingWizard({
                     {attachedFiles.map((file) => (
                       <div
                         key={file.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                          file.error
+                            ? 'border-red-200 bg-red-50'
+                            : 'border-slate-200 bg-slate-50'
+                        }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <Paperclip className="w-3.5 h-3.5 text-orange-500 shrink-0" />
                           <span className="font-semibold text-slate-800 truncate">{file.name}</span>
                           <span className="text-[11px] text-slate-400 shrink-0">{file.size}</span>
+                          {file.uploading && (
+                            <span className="text-[10px] font-semibold text-orange-600 shrink-0">
+                              Uploading...
+                            </span>
+                          )}
+                          {!file.uploading && file.downloadUrl && (
+                            <span className="text-[10px] font-semibold text-emerald-600 shrink-0">
+                              Uploaded
+                            </span>
+                          )}
+                          {file.error && (
+                            <span className="text-[10px] font-semibold text-red-600 truncate">
+                              {file.error}
+                            </span>
+                          )}
                         </div>
                         <button
                           type="button"

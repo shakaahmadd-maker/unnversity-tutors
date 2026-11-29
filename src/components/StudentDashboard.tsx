@@ -66,7 +66,7 @@ import {
   Minimize2,
   Users
 } from 'lucide-react';
-import { apiFetch } from '../lib/apiClient';
+import { apiFetch, uploadPrivateDocument, downloadProtectedFile } from '../lib/apiClient';
 import type { TabLoadState } from '../lib/store';
 import ErrorBoundary from './ErrorBoundary';
 import { TabLoadingSkeleton, ErrorStatePanel, PaginationBar } from './ui/StatePanels';
@@ -288,6 +288,8 @@ export default function StudentDashboard({
   const [isChatExpanded, setIsChatExpanded] = useState(false);
   const [isQuoteDrawerOpen, setIsQuoteDrawerOpen] = useState(false);
   const [chatAttachedFileName, setChatAttachedFileName] = useState('');
+  const [chatAttachedFileUrl, setChatAttachedFileUrl] = useState('');
+  const [isUploadingChatFile, setIsUploadingChatFile] = useState(false);
   const [showSafetyBanner, setShowSafetyBanner] = useState(true);
   const [isMobileChannelsOpen, setIsMobileChannelsOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
@@ -2222,15 +2224,17 @@ export default function StudentDashboard({
                                 <span>CSR</span>
                               </button>
                               {a.tutorWorkFileUrl && (
-                                <a
-                                  href={a.tutorWorkFileUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px] flex items-center gap-1"
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await downloadProtectedFile(a.tutorWorkFileUrl, a.tutorWorkFileName || 'Solution.pdf');
+                                    if (!res.ok) triggerToast(res.error || 'Unable to download solution file.');
+                                  }}
+                                  className="bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-xl text-[11px] flex items-center gap-1 cursor-pointer"
                                 >
                                   <Download className="w-3 h-3" />
                                   <span>Solution</span>
-                                </a>
+                                </button>
                               )}
                               {a.status === AssignmentStatus.COMPLETED && !a.reviewed && (
                                 <>
@@ -2353,15 +2357,17 @@ export default function StudentDashboard({
 
                                 <div className="flex gap-1.5 justify-end">
                                   {a.tutorWorkFileUrl && (
-                                    <a
-                                      href={a.tutorWorkFileUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const res = await downloadProtectedFile(a.tutorWorkFileUrl, a.tutorWorkFileName || 'Solution.pdf');
+                                        if (!res.ok) triggerToast(res.error || 'Unable to download solution file.');
+                                      }}
                                       className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1.5 rounded-xl text-[10px] flex items-center gap-1 cursor-pointer shadow-sm shadow-emerald-500/10"
                                     >
                                       <Download className="w-3.5 h-3.5" />
                                       <span>Download Solution</span>
-                                    </a>
+                                    </button>
                                   )}
 
                                   {a.status === AssignmentStatus.COMPLETED && !a.reviewed && (
@@ -3765,16 +3771,18 @@ export default function StudentDashboard({
                                               />
                                               <span className="truncate font-mono">{m.fileName || 'Attachment'}</span>
                                             </div>
-                                            <a
-                                              href={m.fileUrl}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className={`hover:underline font-bold shrink-0 ml-2 ${
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                const res = await downloadProtectedFile(m.fileUrl, m.fileName || 'Attachment');
+                                                if (!res.ok) triggerToast(res.error || 'Unable to download attachment.');
+                                              }}
+                                              className={`hover:underline font-bold shrink-0 ml-2 cursor-pointer ${
                                                 isSelf ? 'text-white' : 'text-[#EA580C]'
                                               }`}
                                             >
                                               Download
-                                            </a>
+                                            </button>
                                           </div>
                                         )}
 
@@ -3842,18 +3850,23 @@ export default function StudentDashboard({
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
-                            if (!studentReply.trim() && !chatAttachedFileName) return;
+                            if (isUploadingChatFile) {
+                              triggerToast('Please wait for the file upload to finish.');
+                              return;
+                            }
+                            if (!studentReply.trim() && !chatAttachedFileUrl) return;
                             if (onSendMessage) {
                               onSendMessage(
                                 selectedChat.id,
                                 currentUser.id,
-                                studentReply.trim(),
-                                chatAttachedFileName ? `https://example.com/uploads/${chatAttachedFileName}` : undefined,
+                                studentReply.trim() || `Shared file: ${chatAttachedFileName}`,
+                                chatAttachedFileUrl || undefined,
                                 chatAttachedFileName || undefined
                               );
                             }
                             setStudentReply('');
                             setChatAttachedFileName('');
+                            setChatAttachedFileUrl('');
                           }}
                           className="flex items-center gap-2 w-full min-w-0"
                         >
@@ -3866,9 +3879,26 @@ export default function StudentDashboard({
                             <input
                               type="file"
                               className="hidden"
-                              onChange={(e) => {
-                                if (e.target.files && e.target.files[0]) {
-                                  setChatAttachedFileName(e.target.files[0].name);
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                setIsUploadingChatFile(true);
+                                setChatAttachedFileName(file.name);
+                                setChatAttachedFileUrl('');
+                                try {
+                                  const uploaded = await uploadPrivateDocument(file, {
+                                    roomId: selectedChat.id,
+                                    fileType: 'chat_attachment',
+                                  });
+                                  setChatAttachedFileName(uploaded.fileName || file.name);
+                                  setChatAttachedFileUrl(uploaded.downloadUrl);
+                                } catch (err: any) {
+                                  triggerToast(err?.message || `Failed to upload ${file.name}`);
+                                  setChatAttachedFileName('');
+                                  setChatAttachedFileUrl('');
+                                } finally {
+                                  setIsUploadingChatFile(false);
                                 }
                               }}
                             />
@@ -3876,11 +3906,16 @@ export default function StudentDashboard({
 
                           <div className="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-2xl px-3.5 py-1.5 flex items-center gap-2 focus-within:bg-white focus-within:border-[#F97316] focus-within:ring-2 focus-within:ring-orange-500/20 transition-all">
                             {chatAttachedFileName && (
-                              <span className="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-mono font-bold truncate max-w-[110px] flex items-center gap-1 shrink-0">
-                                <span className="truncate">{chatAttachedFileName}</span>
+                              <span className="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-mono font-bold truncate max-w-[140px] flex items-center gap-1 shrink-0">
+                                <span className="truncate">
+                                  {isUploadingChatFile ? `Uploading ${chatAttachedFileName}...` : chatAttachedFileName}
+                                </span>
                                 <button
                                   type="button"
-                                  onClick={() => setChatAttachedFileName('')}
+                                  onClick={() => {
+                                    setChatAttachedFileName('');
+                                    setChatAttachedFileUrl('');
+                                  }}
                                   className="text-orange-600 hover:text-red-600 font-bold ml-0.5 cursor-pointer shrink-0"
                                   title="Remove attachment"
                                 >
@@ -3907,9 +3942,9 @@ export default function StudentDashboard({
 
                           <button
                             type="submit"
-                            disabled={!studentReply.trim() && !chatAttachedFileName}
+                            disabled={isUploadingChatFile || (!studentReply.trim() && !chatAttachedFileUrl)}
                             className={`p-2.5 sm:px-4 sm:py-2.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 ${
-                              !studentReply.trim() && !chatAttachedFileName
+                              isUploadingChatFile || (!studentReply.trim() && !chatAttachedFileUrl)
                                 ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-70'
                                 : 'bg-[#F97316] hover:bg-[#EA580C] text-white'
                             }`}
@@ -4026,14 +4061,17 @@ export default function StudentDashboard({
                                         </p>
                                       </div>
                                     </div>
-                                    <a
-                                      href={m.fileUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="p-1.5 text-slate-400 hover:text-slate-700"
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const res = await downloadProtectedFile(m.fileUrl, m.fileName || 'Attachment');
+                                        if (!res.ok) triggerToast(res.error || 'Unable to download attachment.');
+                                      }}
+                                      className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                      title={`Download ${m.fileName || 'Attachment'}`}
                                     >
                                       <Download className="w-3.5 h-3.5" />
-                                    </a>
+                                    </button>
                                   </div>
                                 ))}
                               {activeChatMessages.filter((m) => m.fileUrl).length === 0 && (
@@ -4151,7 +4189,17 @@ export default function StudentDashboard({
 
                           {rep.attachmentUrl && (
                             <div className="flex items-center gap-1.5 text-[10px] font-mono text-orange-600">
-                              📎 Supplement: <a href={`https://example.com/downloads/${rep.attachmentUrl}`} target="_blank" rel="noopener noreferrer" className="underline font-bold hover:text-orange-700">{rep.attachmentUrl}</a>
+                              <span>📎 Supplement:</span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await downloadProtectedFile(rep.attachmentUrl, `Report_${rep.id}.pdf`);
+                                  if (!res.ok) triggerToast(res.error || 'Unable to download report attachment.');
+                                }}
+                                className="underline font-bold hover:text-orange-700 cursor-pointer"
+                              >
+                                Download Attachment
+                              </button>
                             </div>
                           )}
                         </div>

@@ -21,6 +21,7 @@ import type { TabLoadState } from '../lib/store';
 import ErrorBoundary from './ErrorBoundary';
 import { TabLoadingSkeleton, ErrorStatePanel, PaginationBar } from './ui/StatePanels';
 import { ResponsiveAvatar } from './ResponsiveImage';
+import { uploadPrivateDocument } from '../lib/apiClient';
 
 interface TutorDashboardProps {
   currentUser: User;
@@ -60,6 +61,9 @@ export default function TutorDashboard({
 
   const [activeTab, setActiveTab] = useState<'assignments' | 'chats' | 'reports' | 'calendar' | 'reviews'>('assignments');
   const [deliveryFile, setDeliveryFile] = useState<string>('');
+  const [deliveryFileUrl, setDeliveryFileUrl] = useState<string>('');
+  const [isUploadingDelivery, setIsUploadingDelivery] = useState<boolean>(false);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [deliverySuccess, setDeliverySuccess] = useState<string | null>(null);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportNotice, setReportNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -125,18 +129,48 @@ export default function TutorDashboard({
     } as User;
   };
 
+  const handleDeliveryFilePicked = async (e: React.ChangeEvent<HTMLInputElement>, assignId: string) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setDeliveryError(null);
+    setIsUploadingDelivery(true);
+    setDeliveryFile(file.name);
+    setDeliveryFileUrl('');
+    try {
+      const uploaded = await uploadPrivateDocument(file, {
+        orderId: assignId,
+        fileType: 'tutor_deliverable',
+      });
+      setDeliveryFile(uploaded.fileName || file.name);
+      setDeliveryFileUrl(uploaded.downloadUrl);
+    } catch (err: any) {
+      setDeliveryError(err?.message || `Failed to upload ${file.name}`);
+      setDeliveryFile('');
+      setDeliveryFileUrl('');
+    } finally {
+      setIsUploadingDelivery(false);
+    }
+  };
+
   const handleDeliverSubmit = (e: React.FormEvent, assignId: string) => {
     e.preventDefault();
-    if (!deliveryFile) return;
+    if (!deliveryFile || isUploadingDelivery) return;
+    if (!deliveryFileUrl) {
+      setDeliveryError('Please attach and upload a valid deliverable file before submitting.');
+      return;
+    }
 
     onTutorDeliver(
       assignId,
-      `https://example.com/downloads/completed_${deliveryFile}`,
+      deliveryFileUrl,
       deliveryFile
     );
 
     setDeliverySuccess(assignId);
     setDeliveryFile('');
+    setDeliveryFileUrl('');
+    setDeliveryError(null);
     
     setTimeout(() => {
       setDeliverySuccess(null);
@@ -309,21 +343,25 @@ export default function TutorDashboard({
                             >
                               <div className="flex-1 space-y-1 w-full">
                                 <span className="font-bold text-[11px] text-gray-850 block">Upload Complete Reference Document</span>
-                                <p className="text-[10px] text-gray-400">PDF, DOCX, ZIP tutorials up to 25MB.</p>
+                                <p className="text-[10px] text-gray-400">PDF, DOCX, ZIP tutorials up to 50MB.</p>
+                                {deliveryError && <p className="text-[10px] text-red-600 font-semibold">{deliveryError}</p>}
                               </div>
-                              <div className="flex gap-2 w-full sm:w-auto relative cursor-pointer">
-                                <input 
-                                  type="text" 
-                                  required 
-                                  placeholder="completed_Frankenstein.pdf"
-                                  value={deliveryFile}
-                                  onChange={(e) => setDeliveryFile(e.target.value)}
-                                  className="bg-white border rounded-lg px-2.5 py-1 text-xs font-mono"
-                                />
+                              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto relative">
+                                <label className="bg-white hover:bg-orange-50 border border-orange-200 text-orange-700 font-bold px-3 py-2 rounded-xl text-[10px] cursor-pointer flex items-center gap-1.5">
+                                  <Upload className="w-3.5 h-3.5" />
+                                  <span>{isUploadingDelivery ? 'Uploading...' : deliveryFile ? deliveryFile : 'Choose File'}</span>
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.doc,.docx,.zip,.rar,.ppt,.pptx,image/*"
+                                    onChange={(e) => handleDeliveryFilePicked(e, a.id)}
+                                    className="hidden"
+                                  />
+                                </label>
                                 <button
                                   type="submit"
+                                  disabled={isUploadingDelivery || !deliveryFileUrl}
                                   id={`tutor-submit-delivery-${a.id}`}
-                                  className="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2.5 rounded-xl text-[10px] shrink-0 cursor-pointer"
+                                  className="bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold px-4 py-2.5 rounded-xl text-[10px] shrink-0 cursor-pointer"
                                 >
                                   Submit Delivery
                                 </button>

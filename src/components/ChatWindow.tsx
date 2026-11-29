@@ -20,6 +20,7 @@ import { Chat, Message, User, UserRole, Quote } from '../types';
 import { audioNotifier } from '../utils/audioNotification';
 import { TabLoadingSkeleton, ErrorStatePanel } from './ui/StatePanels';
 import { ResponsiveAvatar } from './ResponsiveImage';
+import { uploadPrivateDocument, downloadProtectedFile } from '../lib/apiClient';
 
 interface ChatWindowProps {
   chat: Chat;
@@ -76,6 +77,8 @@ export default function ChatWindow({
   const [quoteAdvancePct, setQuoteAdvancePct] = useState<number>(50); // Default of 50% split advance
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [attachedFile, setAttachedFile] = useState<string>('');
+  const [attachedFileUrl, setAttachedFileUrl] = useState<string>('');
+  const [isUploadingFile, setIsUploadingFile] = useState<boolean>(false);
   const [isLocalTyping, setIsLocalTyping] = useState(false);
   
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
@@ -205,6 +208,11 @@ export default function ChatWindow({
       onSetTypingStatus(chat.id, currentUser.role, false);
     }
 
+    if (isUploadingFile) {
+      setSendError('Please wait for the file upload to complete.');
+      return;
+    }
+
     setIsSending(true);
     setSendError(null);
 
@@ -212,13 +220,14 @@ export default function ChatWindow({
       await onSendMessage(
         chat.id,
         effectiveSenderId,
-        trimmed,
-        attachedFile ? `https://example.com/uploads/${attachedFile}` : undefined,
-        attachedFile ? attachedFile : undefined
+        trimmed || `Shared file: ${attachedFile}`,
+        attachedFileUrl || undefined,
+        attachedFile || undefined
       );
       audioNotifier.playSentSound();
       setInputMsg('');
       setAttachedFile('');
+      setAttachedFileUrl('');
     } catch (err: any) {
       setSendError(err.message || 'Failed to send message. Please try again.');
     } finally {
@@ -226,9 +235,28 @@ export default function ChatWindow({
     }
   };
 
-  const handleSuggestFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setAttachedFile(e.target.files[0].name);
+  const handleSuggestFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setSendError(null);
+    setIsUploadingFile(true);
+    setAttachedFile(file.name);
+    setAttachedFileUrl('');
+    try {
+      const uploaded = await uploadPrivateDocument(file, {
+        roomId: chat.id,
+        fileType: 'chat_attachment',
+      });
+      setAttachedFile(uploaded.fileName || file.name);
+      setAttachedFileUrl(uploaded.downloadUrl);
+    } catch (err: any) {
+      setSendError(err?.message || `Failed to upload ${file.name}`);
+      setAttachedFile('');
+      setAttachedFileUrl('');
+    } finally {
+      setIsUploadingFile(false);
     }
   };
 
@@ -428,15 +456,19 @@ export default function ChatWindow({
                           <FileText className={`w-4 h-4 shrink-0 ${isSelf ? 'text-white' : 'text-orange-500'}`} />
                           <span className="truncate font-mono font-medium">{msg.fileName}</span>
                         </div>
-                        <a 
+                        <button
+                          type="button"
                           id={`download-chat-file-${msg.id}`}
-                          href={msg.fileUrl} 
-                          target="_blank" 
-                          rel="noreferrer" 
-                          className={`hover:underline font-bold shrink-0 ml-2 ${isSelf ? 'text-white' : 'text-orange-600'}`}
+                          onClick={async () => {
+                            const res = await downloadProtectedFile(msg.fileUrl, msg.fileName || 'attachment');
+                            if (!res.ok) {
+                              setSendError(res.error || 'Unable to download attachment.');
+                            }
+                          }}
+                          className={`hover:underline font-bold shrink-0 ml-2 cursor-pointer ${isSelf ? 'text-white' : 'text-orange-600'}`}
                         >
-                          Open
-                        </a>
+                          Download
+                        </button>
                       </div>
                     )}
 
@@ -823,15 +855,15 @@ export default function ChatWindow({
           />
 
           {attachedFile && (
-            <span className="text-[10px] bg-orange-100 text-orange-700 px-2 py-1.5 rounded-lg max-w-[90px] truncate block font-mono font-bold shrink-0">
-              ✓ {attachedFile}
+            <span className="text-[10px] bg-orange-100 text-orange-700 px-2 py-1.5 rounded-lg max-w-[120px] truncate block font-mono font-bold shrink-0">
+              {isUploadingFile ? `Uploading ${attachedFile}...` : `✓ ${attachedFile}`}
             </span>
           )}
 
           <button 
             type="submit" 
             id="chat-submit-btn"
-            disabled={isSending || (!inputMsg.trim() && !attachedFile)}
+            disabled={isSending || isUploadingFile || (!inputMsg.trim() && !attachedFile)}
             className="shrink-0 bg-[#F97316] hover:bg-[#EA580C] disabled:bg-gray-200 disabled:text-gray-400 text-white p-2.5 sm:px-3.5 rounded-xl transition-all cursor-pointer shadow-sm flex items-center justify-center gap-1.5"
             aria-label="Send message"
           >

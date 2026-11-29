@@ -35,6 +35,7 @@ import {
 import { audioNotifier } from '../utils/audioNotification';
 import { ErrorStatePanel, TabLoadingSkeleton } from './ui/StatePanels';
 import { ResponsiveAvatar } from './ResponsiveImage';
+import { uploadPrivateDocument, downloadProtectedFile } from '../lib/apiClient';
 
 export interface ChatConnectionDiagnosticsResult {
   chatId: string;
@@ -128,6 +129,7 @@ export default function OperationalChatDesk({
   const [replyText, setReplyText] = useState('');
   const [attachedFileName, setAttachedFileName] = useState('');
   const [attachedFileUrl, setAttachedFileUrl] = useState('');
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [purgeTargetChatId, setPurgeTargetChatId] = useState<string | null>(null);
 
@@ -139,6 +141,15 @@ export default function OperationalChatDesk({
     setToastMessage(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  const handleProtectedDownload = async (url?: string | null, fileName?: string) => {
+    const res = await downloadProtectedFile(url, fileName);
+    if (res.ok) {
+      showToast(`Downloaded ${res.fileName || fileName || 'document'}.`);
+    } else {
+      showToast(res.error || 'Unable to download document.');
+    }
   };
 
   useEffect(() => {
@@ -1229,15 +1240,13 @@ export default function OperationalChatDesk({
                                   <span className="truncate font-mono">
                                     {msg.fileName || 'Attachment'}
                                   </span>
-                                  <a
-                                    href={msg.fileUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    download
-                                    className="px-2 py-1 bg-white text-orange-700 rounded-lg text-[10px] font-bold shrink-0"
+                                  <button
+                                    type="button"
+                                    onClick={() => handleProtectedDownload(msg.fileUrl, msg.fileName || 'Attachment')}
+                                    className="px-2 py-1 bg-white text-orange-700 rounded-lg text-[10px] font-bold shrink-0 cursor-pointer"
                                   >
                                     Download
-                                  </a>
+                                  </button>
                                 </div>
                               )}
                             </div>
@@ -1269,15 +1278,13 @@ export default function OperationalChatDesk({
                                   <span className="truncate font-mono text-slate-700">
                                     {msg.fileName || 'Attachment'}
                                   </span>
-                                  <a
-                                    href={msg.fileUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    download
-                                    className="px-2 py-1 bg-orange-500 text-white rounded-lg text-[10px] font-bold shrink-0"
+                                  <button
+                                    type="button"
+                                    onClick={() => handleProtectedDownload(msg.fileUrl, msg.fileName || 'Attachment')}
+                                    className="px-2 py-1 bg-orange-500 text-white rounded-lg text-[10px] font-bold shrink-0 cursor-pointer"
                                   >
                                     Download
-                                  </a>
+                                  </button>
                                 </div>
                               )}
                             </div>
@@ -1309,15 +1316,13 @@ export default function OperationalChatDesk({
                                 <span className="truncate font-mono">
                                   {msg.fileName || 'Attachment'}
                                 </span>
-                                <a
-                                  href={msg.fileUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  download
-                                  className="px-2 py-1 bg-emerald-500 text-white rounded-lg text-[10px] font-bold shrink-0"
+                                <button
+                                  type="button"
+                                  onClick={() => handleProtectedDownload(msg.fileUrl, msg.fileName || 'Attachment')}
+                                  className="px-2 py-1 bg-emerald-500 text-white rounded-lg text-[10px] font-bold shrink-0 cursor-pointer"
                                 >
                                   Download
-                                </a>
+                                </button>
                               </div>
                             )}
                           </div>
@@ -1437,11 +1442,30 @@ export default function OperationalChatDesk({
                         ref={fileInputRef}
                         type="file"
                         className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files && e.target.files[0]) {
-                            const f = e.target.files[0];
-                            setAttachedFileName(f.name);
-                            setAttachedFileUrl(URL.createObjectURL(f));
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f) return;
+                          setIsUploadingAttachment(true);
+                          setAttachedFileName(f.name);
+                          setAttachedFileUrl('');
+                          try {
+                            const targetRoom =
+                              activeChannel === 'csr'
+                                ? activeEntry?.csrRoom?.id || activeEntry?.id
+                                : activeEntry?.tutorRoom?.id || activeEntry?.id;
+                            const uploaded = await uploadPrivateDocument(f, {
+                              roomId: targetRoom,
+                              fileType: 'chat_attachment',
+                            });
+                            setAttachedFileName(uploaded.fileName || f.name);
+                            setAttachedFileUrl(uploaded.downloadUrl);
+                          } catch (err: any) {
+                            showToast(err?.message || `Failed to upload ${f.name}`);
+                            setAttachedFileName('');
+                            setAttachedFileUrl('');
+                          } finally {
+                            setIsUploadingAttachment(false);
                           }
                         }}
                       />
@@ -1472,7 +1496,7 @@ export default function OperationalChatDesk({
 
                       <button
                         type="submit"
-                        disabled={!replyText.trim() && !attachedFileName}
+                        disabled={isUploadingAttachment || (!replyText.trim() && !attachedFileUrl)}
                         className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-xs transition active:scale-95 shrink-0 cursor-pointer disabled:opacity-50 ${
                           senderIdentity === 'csr'
                             ? 'bg-orange-600 hover:bg-orange-700'
@@ -1601,16 +1625,19 @@ export default function OperationalChatDesk({
                               {sub.title}
                             </p>
                             {sub.fileUrls && sub.fileUrls.length > 0 && (
-                              <a
-                                href={sub.fileUrls[0]}
-                                target="_blank"
-                                rel="noreferrer"
-                                download
-                                className="p-1.5 rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100 shrink-0 transition"
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleProtectedDownload(
+                                    sub.fileUrls[0],
+                                    (sub.fileNames && sub.fileNames[0]) || 'Assignment_Brief.pdf'
+                                  )
+                                }
+                                className="p-1.5 rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100 shrink-0 transition cursor-pointer"
                                 title="Download brief"
                               >
                                 <Download className="w-3.5 h-3.5" />
-                              </a>
+                              </button>
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
@@ -1684,16 +1711,14 @@ export default function OperationalChatDesk({
                             </p>
                           </div>
                         </div>
-                        <a
-                          href={doc.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          download
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-orange-600 hover:bg-orange-50 shrink-0 transition"
+                        <button
+                          type="button"
+                          onClick={() => handleProtectedDownload(doc.url, doc.name)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-orange-600 hover:bg-orange-50 shrink-0 transition cursor-pointer"
                           title={`Download ${doc.name}`}
                         >
                           <Download className="w-4 h-4" />
-                        </a>
+                        </button>
                       </div>
                     ))}
                   </div>

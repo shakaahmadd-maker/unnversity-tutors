@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Upload, Check, FileText, AlertCircle } from 'lucide-react';
 import { Assignment, User, AssignmentStatus } from '../types';
+import { uploadPrivateDocument } from '../lib/apiClient';
 
 interface AssignmentFormModalProps {
   isOpen: boolean;
@@ -28,7 +29,7 @@ export default function AssignmentFormModal({
   const [sourcesCount, setSourcesCount] = useState(3);
   const [instructions, setInstructions] = useState('');
   const [tutorId, setTutorId] = useState(prefilledTutorId || '');
-  const [files, setFiles] = useState<string[]>([]);
+  const [files, setFiles] = useState<Array<{ name: string; downloadUrl?: string; uploading?: boolean; error?: string }>>([]);
   const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
@@ -44,22 +45,63 @@ export default function AssignmentFormModal({
 
   const citationStyles = ['APA Style', 'MLA Style', 'Harvard Referencing', 'Chicago Manual', 'IEEE Convention'];
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const fileList = Array.from(e.target.files) as File[];
-      if (fileList.length + files.length > 5) {
-        setErrorMsg('Maximum limit is 5 documents.');
-        return;
-      }
-      setFiles(prev => [...prev, ...fileList.map((f: File) => f.name)]);
-      setErrorMsg('');
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    const fileList = Array.from(e.target.files) as File[];
+    e.target.value = '';
+    if (fileList.length + files.length > 5) {
+      setErrorMsg('Maximum limit is 5 documents.');
+      return;
     }
+
+    setErrorMsg('');
+    const entries = fileList.map((f) => ({
+      file: f,
+      name: f.name,
+      uploading: true,
+    }));
+    setFiles((prev) => [...prev, ...entries.map((item) => ({ name: item.name, uploading: true }))]);
+
+    await Promise.all(
+      entries.map(async (entry) => {
+        try {
+          const uploaded = await uploadPrivateDocument(entry.file, {
+            fileType: 'student_document',
+          });
+          setFiles((prev) =>
+            prev.map((item) =>
+              item.name === entry.name && item.uploading
+                ? { name: uploaded.fileName || item.name, downloadUrl: uploaded.downloadUrl, uploading: false }
+                : item
+            )
+          );
+        } catch (err: any) {
+          const msg = err?.message || `Failed to upload ${entry.name}`;
+          setFiles((prev) =>
+            prev.map((item) =>
+              item.name === entry.name && item.uploading
+                ? { ...item, uploading: false, error: msg }
+                : item
+            )
+          );
+          setErrorMsg(msg);
+        }
+      })
+    );
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !subject || !deadline || !instructions || files.length === 0) {
       setErrorMsg('Please complete all mandatory fields, including brief files upload.');
+      return;
+    }
+    if (files.some((f) => f.uploading)) {
+      setErrorMsg('Please wait for all documents to finish uploading.');
+      return;
+    }
+    if (files.some((f) => !f.downloadUrl || f.error)) {
+      setErrorMsg('One or more files failed to upload. Please remove and re-attach them.');
       return;
     }
 
@@ -73,8 +115,8 @@ export default function AssignmentFormModal({
       referenceStyle,
       sourcesCount,
       instructions,
-      fileUrls: files.map(name => `https://example.com/uploads/${name}`),
-      fileNames: files
+      fileUrls: files.map((f) => f.downloadUrl!),
+      fileNames: files.map((f) => f.name)
     });
 
     onClose();
@@ -245,11 +287,13 @@ export default function AssignmentFormModal({
               <div className="mt-3.5 space-y-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Attached Documents Checklist:</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {files.map((name, i) => (
+                  {files.map((item, i) => (
                     <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-gray-50 border text-xs">
                       <div className="flex items-center gap-1.5 truncate max-w-[85%]">
-                        <FileText className="w-3.5 h-3.5 text-orange-500" />
-                        <span className="truncate font-mono font-medium text-gray-705">{name}</span>
+                        <FileText className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                        <span className="truncate font-mono font-medium text-gray-705">{item.name}</span>
+                        {item.uploading && <span className="text-[10px] text-orange-600 shrink-0">Uploading...</span>}
+                        {item.error && <span className="text-[10px] text-red-600 shrink-0">Failed</span>}
                       </div>
                       <button
                         type="button"

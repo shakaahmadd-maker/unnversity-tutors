@@ -26,6 +26,7 @@ import { User, Assignment, Chat, Message, Invoice, UserRole, AssignmentStatus } 
 import { getFallbackAvatar } from './TutorsDirectoryPage';
 import { PaginationBar } from './ui/StatePanels';
 import { ResponsiveAvatar } from './ResponsiveImage';
+import { downloadProtectedFile } from '../lib/apiClient';
 
 interface StudentProfilesAdminProps {
   users: User[];
@@ -107,6 +108,7 @@ export default function StudentProfilesAdmin({
   const [directMsgBody, setDirectMsgBody] = useState('');
   const [directMsgType, setDirectMsgType] = useState<'both' | 'webapp' | 'email'>('both');
   const [isSendingMsg, setIsSendingMsg] = useState(false);
+  const [downloadNotice, setDownloadNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   const tutorsList = users.filter(u => u.role === UserRole.TUTOR);
 
@@ -798,26 +800,43 @@ export default function StudentProfilesAdmin({
 
                         {/* Files */}
                         {assign.fileNames && assign.fileNames.length > 0 && (
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">Attached Documents:</span>
                             <div className="flex flex-wrap gap-1.5">
                               {assign.fileNames.map((fn, idx) => {
-                                const url = (assign.fileUrls && assign.fileUrls[idx]) ? assign.fileUrls[idx] : `https://universitytutors.com/uploads/${encodeURIComponent(fn)}`;
+                                const url = (assign.fileUrls && assign.fileUrls[idx]) ? assign.fileUrls[idx] : `/api/documents/download/${encodeURIComponent(fn)}`;
                                 return (
-                                  <a
+                                  <button
                                     key={idx}
-                                    href={url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    download
-                                    className="inline-flex items-center gap-1.5 text-xs text-orange-600 hover:text-orange-800 font-bold bg-white border border-orange-200 px-2.5 py-1 rounded-xl shadow-2xs transition-colors"
+                                    type="button"
+                                    onClick={async () => {
+                                      setDownloadNotice(null);
+                                      const res = await downloadProtectedFile(url, fn);
+                                      if (res.ok) {
+                                        setDownloadNotice({ type: 'success', text: `Downloaded ${res.fileName || fn}` });
+                                      } else {
+                                        setDownloadNotice({ type: 'error', text: res.error || `Unable to download ${fn}` });
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 text-xs text-orange-600 hover:text-orange-800 hover:bg-orange-50 font-bold bg-white border border-orange-200 px-2.5 py-1 rounded-xl shadow-2xs transition-colors cursor-pointer"
                                   >
                                     <Download className="w-3.5 h-3.5 text-orange-500" />
                                     <span>{fn}</span>
-                                  </a>
+                                  </button>
                                 );
                               })}
                             </div>
+                            {downloadNotice && (
+                              <p
+                                className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border ${
+                                  downloadNotice.type === 'error'
+                                    ? 'bg-red-50 text-red-700 border-red-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                }`}
+                              >
+                                {downloadNotice.text}
+                              </p>
+                            )}
                           </div>
                         )}
 

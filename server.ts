@@ -593,6 +593,12 @@ export const blogMediaMulterUpload = multer({
   }
 });
 
+// Multer Memory Storage Configuration for Authenticated Private Document Uploads
+export const privateDocumentMulterUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
+});
+
 // Secure Password Hashing using Bcrypt (10 rounds) with Scrypt fallback support
 export function hashPassword(password: string): string {
   return bcrypt.hashSync(password, 10);
@@ -1032,6 +1038,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       'Access-Control-Allow-Headers',
       'Content-Type, Authorization, X-Requested-With, X-Auth-Token, Cache-Control, Pragma, Expires'
     );
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
     res.setHeader('Vary', 'Origin');
 
     if (req.method === 'OPTIONS') {
@@ -1720,30 +1727,56 @@ export async function createApp(options: CreateAppOptions = {}) {
     const userId = currentUser.id;
     const userRole = currentUser.role;
 
-    const cleanName = path.basename(identifier).trim();
+    const rawIdentifier = String(identifier || '').split('?')[0].split('#')[0];
+    let decodedIdentifier = rawIdentifier;
+    try {
+      decodedIdentifier = decodeURIComponent(rawIdentifier);
+    } catch {
+      decodedIdentifier = rawIdentifier;
+    }
+    const cleanName = path.basename(decodedIdentifier).trim();
     if (!cleanName || cleanName === '.' || cleanName === '..') {
       return res.status(400).json({ error: 'Invalid document identifier.' });
     }
 
-    const fileRecord = memoryStore.getPrivateFile(cleanName) || memoryStore.getPrivateFileByStoredName(cleanName);
-    const storedDiskName = fileRecord ? fileRecord.storedName : cleanName;
-    const originalDisplayName = fileRecord ? fileRecord.fileName : cleanName;
+    let fileRecord =
+      memoryStore.getPrivateFile(cleanName) ||
+      memoryStore.getPrivateFileByStoredName(cleanName);
+
+    if (!fileRecord) {
+      const allRecords = memoryStore.getAllPrivateFiles();
+      const matchedByDisplayName = allRecords
+        .filter((f) => f.fileName === cleanName)
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())[0];
+      if (matchedByDisplayName) {
+        fileRecord = matchedByDisplayName;
+      }
+    }
+
+    const storedDiskName = fileRecord ? path.basename(fileRecord.storedName) : cleanName;
+    const originalDisplayName = fileRecord ? path.basename(fileRecord.fileName) : cleanName;
 
     const documentsDir = path.resolve(UPLOADS_DIR, 'documents');
+    const generalDir = path.resolve(UPLOADS_DIR, 'general');
+    const reportsDir = path.resolve(UPLOADS_DIR, 'reports');
     let targetFilePath = path.resolve(documentsDir, storedDiskName);
 
-    // Prevent directory traversal
-    if (!targetFilePath.startsWith(documentsDir)) {
+    // Prevent directory traversal (must remain strictly inside directory + path.sep)
+    if (!targetFilePath.startsWith(documentsDir + path.sep)) {
       return res.status(403).json({ error: 'Access denied: Directory traversal detected.' });
     }
 
     if (!fs.existsSync(targetFilePath)) {
-      const generalDir = path.resolve(UPLOADS_DIR, 'general');
-      const altPath = path.resolve(generalDir, storedDiskName);
-      if (altPath.startsWith(generalDir) && fs.existsSync(altPath)) {
-        targetFilePath = altPath;
+      const altGeneralPath = path.resolve(generalDir, storedDiskName);
+      const altReportsPath = path.resolve(reportsDir, storedDiskName);
+      if (altGeneralPath.startsWith(generalDir + path.sep) && fs.existsSync(altGeneralPath)) {
+        targetFilePath = altGeneralPath;
+      } else if (altReportsPath.startsWith(reportsDir + path.sep) && fs.existsSync(altReportsPath)) {
+        targetFilePath = altReportsPath;
       } else {
-        return res.status(404).json({ error: 'Document not found on storage disk.' });
+        return res.status(404).json({
+          error: 'Document not found on storage disk. It may not have been uploaded or was removed.',
+        });
       }
     }
 
@@ -6981,97 +7014,143 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
 
   // POST /api/upload-document - Authenticated upload endpoint for private student and tutor documents
-  // Strictly derives uploaderId and role from the authenticated session (never trusts frontend)
-  app.post('/api/upload-document', requireAuth, async (req, res) => {
-    try {
-      const currentUser = (req as any).user;
-      const uploaderId = currentUser.id;
-      const uploaderRole = currentUser.role;
+  // Supports BOTH multipart/form-data (recommended for zero base64 bloat up to 50MB) and JSON base64 payloads.
+  // Strictly derives uploaderId and role from the authenticated session (never trusts frontend).
+  app.post('/api/upload-document', requireAuth, (req, res) => {
+    const processDocumentUpload = async () => {
+      try {
+        const currentUser = (req as any).user;
+        const uploaderId = currentUser.id;
+        const uploaderRole = currentUser.role;
 
-      const { file, fileName, orderId, roomId, fileType = 'student_document' } = req.body;
-      if (!file || typeof file !== 'string') {
-        return res.status(400).json({ error: 'file (data URI or base64) is required.' });
-      }
+        const orderId = typeof req.body?.orderId === 'string' && req.body.orderId.trim() ? req.body.orderId.trim() : undefined;
+        const roomId = typeof req.body?.roomId === 'string' && req.body.roomId.trim() ? req.body.roomId.trim() : undefined;
+        const fileType = typeof req.body?.fileType === 'string' && req.body.fileType.trim() ? req.body.fileType.trim() : 'student_document';
 
-      // If associated with an order, verify the authenticated user has permission for that order
-      if (orderId && typeof orderId === 'string') {
-        const order = await findOrderById(orderId);
-        if (order && !hasModulePermission(currentUser, 'orders') && !hasModulePermission(currentUser, 'chats') && order.studentId !== uploaderId && order.tutorId !== uploaderId) {
-          return res.status(403).json({ error: 'Forbidden: You are not authorized to attach documents to this order.' });
-        }
-      }
-
-      // If associated with a chat room, verify the authenticated user is an active member
-      if (roomId && typeof roomId === 'string') {
-        const isMember = await canUserAccessRoom(currentUser, uploaderRole, roomId);
-        if (!isMember) {
-          return res.status(403).json({ error: 'Forbidden: You are not authorized to attach files to this chat room.' });
-        }
-      }
-
-      let rawBase64 = file;
-      let mimeType = 'application/octet-stream';
-      let ext = 'pdf';
-
-      if (file.startsWith('data:')) {
-        const match = file.match(/^data:([a-zA-Z0-9/+-]+);base64,(.+)$/);
-        if (match) {
-          mimeType = match[1];
-          rawBase64 = match[2];
-          const rawExt = mimeType.split('/')[1];
-          if (rawExt) {
-            ext = rawExt.toLowerCase()
-              .replace('vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx')
-              .replace('msword', 'doc')
-              .replace('plain', 'txt')
-              .replace('jpeg', 'jpg');
+        // If associated with an order, verify the authenticated user has permission for that order
+        if (orderId) {
+          const order = await findOrderById(orderId);
+          if (order && !hasModulePermission(currentUser, 'orders') && !hasModulePermission(currentUser, 'chats') && order.studentId !== uploaderId && order.tutorId !== uploaderId) {
+            return res.status(403).json({ error: 'Forbidden: You are not authorized to attach documents to this order.' });
           }
         }
+
+        // If associated with a chat room, verify the authenticated user is an active member
+        if (roomId) {
+          const isMember = await canUserAccessRoom(currentUser, uploaderRole, roomId);
+          if (!isMember) {
+            return res.status(403).json({ error: 'Forbidden: You are not authorized to attach files to this chat room.' });
+          }
+        }
+
+        const uploadedFiles = Array.isArray((req as any).files) ? (req as any).files : [];
+        const uploadedFile = (req as any).file || uploadedFiles[0] || null;
+
+        let buffer: Buffer | null = null;
+        let mimeType = 'application/octet-stream';
+        let ext = 'pdf';
+        let resolvedFileName = typeof req.body?.fileName === 'string' ? req.body.fileName.trim() : '';
+
+        if (uploadedFile) {
+          buffer = uploadedFile.buffer || (uploadedFile.path && fs.existsSync(uploadedFile.path)
+            ? await fs.promises.readFile(uploadedFile.path)
+            : null);
+          mimeType = uploadedFile.mimetype || mimeType;
+          if (!resolvedFileName && uploadedFile.originalname) {
+            resolvedFileName = uploadedFile.originalname;
+          }
+        } else {
+          const file = req.body?.file;
+          if (!file || typeof file !== 'string') {
+            return res.status(400).json({ error: 'file (multipart file or data URI) is required.' });
+          }
+          let rawBase64 = file;
+          if (file.startsWith('data:')) {
+            const match = file.match(/^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$/);
+            if (match) {
+              mimeType = match[1].trim();
+              rawBase64 = match[2];
+            }
+          }
+          buffer = Buffer.from(rawBase64, 'base64');
+        }
+
+        if (!buffer || buffer.length === 0) {
+          return res.status(400).json({ error: 'Uploaded document file is empty.' });
+        }
+        if (buffer.length > 50 * 1024 * 1024) {
+          return res.status(400).json({ error: 'File size exceeds maximum 50MB limit.' });
+        }
+
+        const rawExt = mimeType.split('/')[1];
+        if (rawExt) {
+          ext = rawExt.toLowerCase()
+            .replace('vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx')
+            .replace('vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx')
+            .replace('vnd.openxmlformats-officedocument.presentationml.presentation', 'pptx')
+            .replace('msword', 'doc')
+            .replace('plain', 'txt')
+            .replace('jpeg', 'jpg')
+            .replace(/[^a-z0-9]/g, '') || 'bin';
+        }
+
+        if (resolvedFileName && resolvedFileName.includes('.')) {
+          const cleanExt = path.extname(resolvedFileName).toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (cleanExt) ext = cleanExt;
+        }
+
+        const storedName = `doc_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
+        const documentsDir = path.resolve(UPLOADS_DIR, 'documents');
+        if (!fs.existsSync(documentsDir)) {
+          fs.mkdirSync(documentsDir, { recursive: true });
+        }
+        const targetFilePath = path.resolve(documentsDir, storedName);
+        if (!targetFilePath.startsWith(documentsDir + path.sep)) {
+          return res.status(403).json({ error: 'Access denied: Invalid destination path.' });
+        }
+
+        fs.writeFileSync(targetFilePath, buffer);
+
+        const fileId = `file_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        const fileRecord: PrivateFileRecord = {
+          id: fileId,
+          fileName: resolvedFileName ? path.basename(resolvedFileName) : storedName,
+          storedName,
+          fileSize: buffer.length,
+          mimeType,
+          uploaderId,
+          uploaderRole,
+          orderId: orderId || null,
+          roomId: roomId || null,
+          fileType,
+          createdAt: new Date().toISOString(),
+        };
+
+        savePersistedPrivateFile(fileRecord);
+
+        await logAudit('FILE_UPLOAD_PRIVATE', `Uploaded private file: ${fileRecord.fileName} (${fileId})`, uploaderId, undefined, uploaderRole, req);
+
+        return res.status(200).json({
+          success: true,
+          fileId,
+          fileName: fileRecord.fileName,
+          fileSize: fileRecord.fileSize,
+          downloadUrl: `/api/files/download/${fileId}`,
+        });
+      } catch (err: any) {
+        return res.status(500).json({ error: err.message || 'Failed to upload document.' });
       }
+    };
 
-      if (fileName && typeof fileName === 'string' && fileName.includes('.')) {
-        const cleanExt = path.extname(fileName).toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (cleanExt) ext = cleanExt;
-      }
-
-      const buffer = Buffer.from(rawBase64, 'base64');
-      if (buffer.length > 50 * 1024 * 1024) {
-        return res.status(400).json({ error: 'File size exceeds maximum 50MB limit.' });
-      }
-
-      const storedName = `doc_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
-      const documentsDir = path.resolve(UPLOADS_DIR, 'documents');
-      const targetFilePath = path.join(documentsDir, storedName);
-
-      fs.writeFileSync(targetFilePath, buffer);
-
-      const fileId = `file_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-      const fileRecord: PrivateFileRecord = {
-        id: fileId,
-        fileName: fileName ? path.basename(fileName) : storedName,
-        storedName,
-        fileSize: buffer.length,
-        mimeType,
-        uploaderId,
-        uploaderRole,
-        orderId: orderId || null,
-        roomId: roomId || null,
-        fileType,
-        createdAt: new Date().toISOString(),
-      };
-
-      savePersistedPrivateFile(fileRecord);
-
-      await logAudit('FILE_UPLOAD_PRIVATE', `Uploaded private file: ${fileRecord.fileName} (${fileId})`, uploaderId, undefined, uploaderRole, req);
-
-      return res.status(200).json({
-        success: true,
-        fileId,
-        fileName: fileRecord.fileName,
-        downloadUrl: `/api/files/download/${fileId}`,
+    if (req.is('multipart/form-data')) {
+      privateDocumentMulterUpload.any()(req, res, (err: any) => {
+        if (err) {
+          return res.status(400).json({ error: err.message || 'Invalid document upload.' });
+        }
+        void processDocumentUpload();
       });
-    } catch (err: any) {
-      return res.status(500).json({ error: err.message });
+    } else {
+      void processDocumentUpload();
     }
   });
 
@@ -7381,6 +7460,26 @@ export async function createApp(options: CreateAppOptions = {}) {
       };
 
       memoryStore.setOrder(newOrder);
+
+      // Link any previously uploaded private file records referenced in fileUrls back to this orderId
+      try {
+        const urlsList: string[] = Array.isArray(data.fileUrls)
+          ? data.fileUrls
+          : typeof data.fileUrls === 'string' && data.fileUrls.startsWith('[')
+          ? JSON.parse(data.fileUrls)
+          : [];
+        for (const u of urlsList) {
+          const match = String(u || '').match(/\/api\/files\/(?:download\/)?(file_[a-zA-Z0-9_]+)(?:\/download)?/i);
+          if (match && match[1]) {
+            const rec = memoryStore.getPrivateFile(match[1]);
+            if (rec && !rec.orderId) {
+              savePersistedPrivateFile({ ...rec, orderId });
+            }
+          }
+        }
+      } catch {
+        // non-fatal linkage check
+      }
 
       if (isDbConnected() && db) {
         try {
@@ -8014,14 +8113,20 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const { content, fileUrl, fileName, isSystem } = req.body;
+      const effectiveContent =
+        typeof content === 'string' && content.trim().length > 0
+          ? content.trim()
+          : fileUrl
+          ? `Shared file: ${typeof fileName === 'string' && fileName.trim() ? fileName.trim() : 'Attachment'}`
+          : '';
 
-      // Validation 1: Reject empty or whitespace-only messages
-      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+      // Validation 1: Reject empty messages without an attachment
+      if (!effectiveContent) {
         return res.status(400).json({ error: 'Message content cannot be empty.', code: 'VALIDATION_ERROR', status: 400 });
       }
 
       // Validation 2: Enforce 5,000 character limit
-      if (content.length > 5000) {
+      if (effectiveContent.length > 5000) {
         return res.status(400).json({ error: 'Message length exceeds the 5,000 character limit.', code: 'VALIDATION_ERROR', status: 400 });
       }
 
@@ -8040,7 +8145,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         orderId: req.body.orderId || null,
         senderId,
         receiverId: req.body.receiverId || null,
-        content: content.trim(),
+        content: effectiveContent,
         fileUrl: fileUrl || null,
         fileName: fileName || null,
         isSystem: Boolean(isSystem),
@@ -8151,7 +8256,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       const data = req.body;
       const targetRoomId = data.roomId || data.chatId;
 
-      if (!targetRoomId || !data.content) {
+      if (!targetRoomId || (!data.content && !data.fileUrl)) {
         return res.status(400).json({ error: 'Missing required parameters (chatId/roomId, content).', code: 'VALIDATION_ERROR', status: 400 });
       }
 
@@ -8160,11 +8265,16 @@ export async function createApp(options: CreateAppOptions = {}) {
         return res.status(403).json({ error: 'Forbidden: You are not authorized to post to this conversation.', code: 'FORBIDDEN', status: 403 });
       }
 
-      const trimmedContent = String(data.content).trim();
+      const trimmedContent =
+        typeof data.content === 'string' && data.content.trim().length > 0
+          ? data.content.trim()
+          : data.fileUrl
+          ? `Shared file: ${typeof data.fileName === 'string' && data.fileName.trim() ? data.fileName.trim() : 'Attachment'}`
+          : '';
       if (trimmedContent.length === 0) {
         return res.status(400).json({ error: 'Message content cannot be empty.', code: 'VALIDATION_ERROR', status: 400 });
       }
-      if (data.content.length > 5000) {
+      if (trimmedContent.length > 5000) {
         return res.status(400).json({ error: 'Message length exceeds the 5,000 character limit.', code: 'VALIDATION_ERROR', status: 400 });
       }
 

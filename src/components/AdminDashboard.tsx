@@ -64,6 +64,7 @@ import {
 import { store, TabLoadState } from '../lib/store';
 import {
   apiFetch,
+  downloadProtectedFile,
   getApiDiagnostics,
   subscribeApiDiagnostics,
   clearApiDiagnostics,
@@ -848,6 +849,7 @@ export default function AdminDashboard({
   };
 
   const [selectedActionSuccess, setSelectedActionSuccess] = useState<string | null>(null);
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
   const [isPageExpanded, setIsPageExpanded] = useState(false);
 
   const ADMIN_TAB_META: { id: AdminTab; group: string; label: string }[] = [
@@ -1077,6 +1079,28 @@ export default function AdminDashboard({
         >
           <Check className="w-4 h-4 text-emerald-600" />
           <span>{selectedActionSuccess}</span>
+        </div>
+      )}
+
+      {adminActionError && (
+        <div
+          id="admin-error-toast"
+          className={`bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl text-xs flex items-center justify-between gap-2 font-semibold shadow-xs ${
+            isPageExpanded ? 'mx-4 sm:mx-6 mt-4 shrink-0' : 'mb-6'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{adminActionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAdminActionError(null)}
+            className="p-1 text-red-500 hover:text-red-700 cursor-pointer"
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -2220,6 +2244,16 @@ export default function AdminDashboard({
                         })
                     : [];
 
+                  const rawFileUrls = Array.isArray(a.fileUrls) ? a.fileUrls.filter(Boolean) : [];
+                  const rawFileNames = Array.isArray(a.fileNames) ? a.fileNames.filter(Boolean) : [];
+                  const totalFileCount = Math.max(rawFileUrls.length, rawFileNames.length);
+                  const mappedFiles = Array.from({ length: totalFileCount }, (_, idx) => {
+                    const url = rawFileUrls[idx] || '';
+                    const fallbackFromUrl = url ? decodeURIComponent(url.split('/').pop()?.split('?')[0] || '') : '';
+                    const name = rawFileNames[idx] || fallbackFromUrl || `Assignment_Brief_${idx + 1}.pdf`;
+                    return { name, url, size: 'Attached' };
+                  });
+
                   return {
                     id: a.id,
                     studentName: sName,
@@ -2233,9 +2267,10 @@ export default function AdminDashboard({
                     title: a.title,
                     pattern: a.instructions ? a.instructions : "Coursework Guidance",
                     fullDescription: a.instructions || "Comprehensive academic tutoring and guidance requested by student.",
-                    documentName: (a.fileNames && a.fileNames[0]) ? a.fileNames[0] : "Assignment_Brief.pdf",
-                    documentSize: "2.4 MB",
-                    documentUrl: (a.fileUrls && a.fileUrls[0]) ? a.fileUrls[0] : "",
+                    documentName: mappedFiles[0]?.name || "No document attached",
+                    documentSize: mappedFiles.length > 0 ? `${mappedFiles.length} file${mappedFiles.length > 1 ? 's' : ''}` : "—",
+                    documentUrl: mappedFiles[0]?.url || "",
+                    files: mappedFiles,
                     status: toLedgerStatus(a.status),
                     deadline: a.deadline,
                     price: a.quoteAmount ? Number(a.quoteAmount) : null,
@@ -3106,16 +3141,20 @@ export default function AdminDashboard({
                               <FileText className="w-4 h-4 text-orange-600 shrink-0" />
                               <span className="truncate font-mono">Tutor Submitted Solution Document File</span>
                             </div>
-                            <a 
-                              href={rep.attachmentUrl} 
-                              target="_blank" 
-                              rel="noreferrer" 
-                              download 
-                              className="px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white text-[10.5px] font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shrink-0 no-underline"
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setAdminActionError(null);
+                                const res = await downloadProtectedFile(rep.attachmentUrl, `Solution_${rep.id}.pdf`);
+                                if (!res.ok) {
+                                  setAdminActionError(res.error || 'Unable to download solution document.');
+                                }
+                              }}
+                              className="px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white text-[10.5px] font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer shrink-0"
                             >
                               <Download className="w-3.5 h-3.5" />
                               <span>Download Solution Doc</span>
-                            </a>
+                            </button>
                           </div>
                         )}
 

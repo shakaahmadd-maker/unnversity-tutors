@@ -98,7 +98,12 @@ function isDisallowedApiBaseUrl(rawUrl: string): boolean {
       return true;
     }
     // Never call /api on the frontend-only domain; production API lives on api.university-tutors.com
-    if (host === 'university-tutors.com' || host === 'www.university-tutors.com') {
+    if (
+      host === 'university-tutors.com' ||
+      host === 'www.university-tutors.com' ||
+      host === 'universitytutors.com' ||
+      host === 'www.universitytutors.com'
+    ) {
       return true;
     }
     // Never allow insecure HTTP for api.university-tutors.com or when page is served over HTTPS
@@ -187,8 +192,9 @@ export function resolveApiUrl(url: string): string {
 }
 
 /**
- * Resolves uploaded media URLs (`/uploads/...` or frontend-domain `/uploads/...`)
- * to the live backend origin (`https://api.university-tutors.com/uploads/...` in production)
+ * Resolves uploaded media and protected download URLs (`/uploads/...`, `/api/files/download/...`,
+ * `/api/documents/download/...`, or frontend-domain `/uploads/...`)
+ * to the live backend origin (`https://api.university-tutors.com/...` in production)
  * while leaving external CDN URLs, `data:`, and `blob:` URLs untouched.
  */
 export function resolveMediaUrl(url: string | undefined | null): string {
@@ -196,19 +202,88 @@ export function resolveMediaUrl(url: string | undefined | null): string {
   const trimmed = url.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
-  if (trimmed.startsWith('/uploads/')) {
+  if (
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/api/files/') ||
+    trimmed.startsWith('/api/documents/')
+  ) {
     return resolveApiUrl(trimmed);
   }
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const parsed = new URL(trimmed);
-      if (parsed.pathname.startsWith('/uploads/') && isDisallowedApiBaseUrl(trimmed)) {
+      const isUploadOrFilePath =
+        parsed.pathname.startsWith('/uploads/') ||
+        parsed.pathname.startsWith('/api/files/') ||
+        parsed.pathname.startsWith('/api/documents/');
+      if (isUploadOrFilePath && isDisallowedApiBaseUrl(trimmed)) {
         return resolveApiUrl(`${parsed.pathname}${parsed.search}`);
       }
     } catch {
       return trimmed;
     }
   }
+  return trimmed;
+}
+
+export function isPlaceholderAttachmentUrl(url: string | undefined | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim().toLowerCase();
+  if (!trimmed) return false;
+  return (
+    trimmed.startsWith('https://example.com/') ||
+    trimmed.startsWith('http://example.com/') ||
+    trimmed === '#download'
+  );
+}
+
+export function resolveProtectedFileUrl(url: string | undefined | null): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+
+  // Map legacy bare `/uploads/<filename>` links (without avatars/blogs/documents/general/reports subfolder)
+  // to the authenticated `/api/documents/download/<filename>` route on the API host.
+  const normalizeLegacyUploadPath = (pathname: string, search = ''): string => {
+    if (
+      pathname.startsWith('/uploads/') &&
+      !pathname.startsWith('/uploads/avatars/') &&
+      !pathname.startsWith('/uploads/blogs/') &&
+      !pathname.startsWith('/uploads/documents/') &&
+      !pathname.startsWith('/uploads/general/') &&
+      !pathname.startsWith('/uploads/reports/')
+    ) {
+      const bareName = pathname.slice('/uploads/'.length);
+      if (bareName && !bareName.includes('/')) {
+        return `/api/documents/download/${bareName}${search}`;
+      }
+    }
+    return `${pathname}${search}`;
+  };
+
+  if (trimmed.startsWith('/')) {
+    return resolveApiUrl(normalizeLegacyUploadPath(trimmed));
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (isDisallowedApiBaseUrl(trimmed) || parsed.hostname.toLowerCase() === 'api.university-tutors.com') {
+        const mappedPath = normalizeLegacyUploadPath(parsed.pathname, parsed.search);
+        if (
+          mappedPath.startsWith('/api/files/') ||
+          mappedPath.startsWith('/api/documents/') ||
+          mappedPath.startsWith('/uploads/')
+        ) {
+          return resolveApiUrl(mappedPath);
+        }
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+
   return trimmed;
 }
 
@@ -657,4 +732,167 @@ export function getFriendlyErrorMessage(err: unknown, fallback = 'Unable to load
   if (err instanceof Error) return err.message || fallback;
   if (typeof err === 'string') return err;
   return fallback;
+}
+
+export interface UploadedPrivateDocumentResult {
+  fileId: string;
+  fileName: string;
+  fileSize: number;
+  downloadUrl: string;
+}
+
+export async function uploadPrivateDocument(
+  file: File,
+  opts?: { orderId?: string; roomId?: string; fileType?: string }
+): Promise<UploadedPrivateDocumentResult> {
+  if (!file) {
+    throw new Error('Please choose a file to upload.');
+  }
+  if (file.size === 0) {
+    throw new Error(`"${file.name}" is empty (0 bytes).`);
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    throw new Error(`"${file.name}" exceeds the 50MB maximum file size.`);
+  }
+
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  formData.append('fileName', file.name);
+  if (opts?.orderId) formData.append('orderId', opts.orderId);
+  if (opts?.roomId) formData.append('roomId', opts.roomId);
+  if (opts?.fileType) formData.append('fileType', opts.fileType);
+
+  const res = await apiFetch('/api/upload-document', {
+    method: 'POST',
+    body: formData,
+    timeoutMs: 60_000,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.downloadUrl) {
+    throw new Error(data?.error || `Failed to upload "${file.name}" (HTTP ${res.status}).`);
+  }
+
+  return {
+    fileId: String(data.fileId || ''),
+    fileName: String(data.fileName || file.name),
+    fileSize: Number(data.fileSize || file.size),
+    downloadUrl: String(data.downloadUrl),
+  };
+}
+
+function parseFilenameFromContentDisposition(headerVal: string | null): string | null {
+  if (!headerVal) return null;
+  const utf8Match = headerVal.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (utf8Match && utf8Match[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''));
+    } catch {
+      return utf8Match[1].trim().replace(/^["']|["']$/g, '');
+    }
+  }
+  const plainMatch = headerVal.match(/filename\s*=\s*"?([^";]+)"?/i);
+  if (plainMatch && plainMatch[1]) {
+    return plainMatch[1].trim();
+  }
+  return null;
+}
+
+export async function downloadProtectedFile(
+  url: string | undefined | null,
+  fallbackFileName?: string
+): Promise<{ ok: boolean; error?: string; fileName?: string }> {
+  const cleanName = (fallbackFileName || 'document').trim() || 'document';
+  if (!url || !url.trim()) {
+    return {
+      ok: false,
+      error: 'No file URL is attached to this assignment. Ask the student to re-upload their brief.',
+    };
+  }
+
+  if (isPlaceholderAttachmentUrl(url)) {
+    return {
+      ok: false,
+      error: `The attachment "${cleanName}" used a legacy placeholder link and was never uploaded to server storage. Ask the student to upload the file again.`,
+    };
+  }
+
+  const trimmed = url.trim();
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+    if (typeof document !== 'undefined') {
+      const a = document.createElement('a');
+      a.href = trimmed;
+      a.download = cleanName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+    return { ok: true, fileName: cleanName };
+  }
+
+  const resolvedUrl = resolveProtectedFileUrl(trimmed);
+
+  try {
+    const res = await apiFetch(resolvedUrl, {
+      method: 'GET',
+      dedupe: false,
+      headers: { Accept: '*/*' },
+      timeoutMs: 60_000,
+    });
+
+    if (!res.ok) {
+      let errMsg = `Unable to download "${cleanName}" (HTTP ${res.status}).`;
+      try {
+        const text = await res.text();
+        if (text) {
+          const parsed = JSON.parse(text);
+          if (parsed?.error) errMsg = parsed.error;
+        }
+      } catch {
+        // keep default errMsg
+      }
+      if (res.status === 404) {
+        errMsg = `File "${cleanName}" was not found on backend storage. If it was submitted before the upload fix, please ask the student to re-upload it.`;
+      }
+      return { ok: false, error: errMsg };
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('application/json')) {
+      const jsonErr = await res.json().catch(() => null);
+      return {
+        ok: false,
+        error: jsonErr?.error || `Unable to download "${cleanName}".`,
+      };
+    }
+
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) {
+      return { ok: false, error: `Downloaded file "${cleanName}" is empty.` };
+    }
+
+    const resolvedName =
+      parseFilenameFromContentDisposition(res.headers.get('content-disposition')) || cleanName;
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = resolvedName;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => {
+        window.URL.revokeObjectURL(objectUrl);
+      }, 1500);
+    }
+
+    return { ok: true, fileName: resolvedName };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: getFriendlyErrorMessage(err, `Failed to download "${cleanName}".`),
+    };
+  }
 }

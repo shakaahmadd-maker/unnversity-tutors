@@ -30,6 +30,7 @@ import {
 import { User, Chat, AssignmentStatus } from '../types';
 import { audioNotifier } from '../utils/audioNotification';
 import { store } from '../lib/store';
+import { downloadProtectedFile } from '../lib/apiClient';
 import { PaginationBar } from './ui/StatePanels';
 
 export interface SubmissionItem {
@@ -48,6 +49,7 @@ export interface SubmissionItem {
   documentName: string;
   documentSize: string;
   documentUrl?: string;
+  files?: Array<{ name: string; url: string; size?: string }>;
   status: string;
   deadline: string;
   price: number | null;
@@ -1326,24 +1328,50 @@ export default function AssignmentLedgerView({
 
                           {/* Attached File & Student Contact Strip */}
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                            <a
-                              href={sub.documentUrl || '#download'}
-                              onClick={e => {
-                                if (!sub.documentUrl) {
-                                  e.preventDefault();
-                                  showNotification(`Downloading ${sub.documentName}`);
-                                }
-                              }}
-                              target={sub.documentUrl ? '_blank' : undefined}
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 px-3.5 py-2 rounded-xl border border-indigo-200/70 transition-colors"
-                            >
-                              <Download className="w-4 h-4 text-indigo-600 shrink-0" />
-                              <span className="truncate max-w-[240px]">{sub.documentName}</span>
-                              <span className="text-[11px] text-indigo-500 font-normal shrink-0">
-                                ({sub.documentSize})
-                              </span>
-                            </a>
+                            {(() => {
+                              const attachedList =
+                                sub.files && sub.files.length > 0
+                                  ? sub.files
+                                  : sub.documentUrl || (sub.documentName && sub.documentName !== 'No document attached')
+                                  ? [{ name: sub.documentName, url: sub.documentUrl || '', size: sub.documentSize }]
+                                  : [];
+                              if (attachedList.length === 0) {
+                                return (
+                                  <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 bg-slate-100 px-3.5 py-2 rounded-xl border border-slate-200">
+                                    <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                                    <span>No brief document attached</span>
+                                  </span>
+                                );
+                              }
+                              return (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {attachedList.map((fileItem, fIdx) => (
+                                    <button
+                                      key={`${sub.id}-file-${fIdx}`}
+                                      type="button"
+                                      onClick={async () => {
+                                        showNotification(`Downloading ${fileItem.name}...`);
+                                        const res = await downloadProtectedFile(fileItem.url, fileItem.name);
+                                        if (res.ok) {
+                                          showNotification(`Downloaded ${res.fileName || fileItem.name}`);
+                                        } else {
+                                          showNotification(res.error || `Failed to download ${fileItem.name}`);
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 px-3.5 py-2 rounded-xl border border-indigo-200/70 transition-colors cursor-pointer"
+                                    >
+                                      <Download className="w-4 h-4 text-indigo-600 shrink-0" />
+                                      <span className="truncate max-w-[240px]">{fileItem.name}</span>
+                                      {fileItem.size && (
+                                        <span className="text-[11px] text-indigo-500 font-normal shrink-0">
+                                          ({fileItem.size})
+                                        </span>
+                                      )}
+                                    </button>
+                                  ))}
+                                </div>
+                              );
+                            })()}
 
                             <div className="text-xs text-slate-500 flex items-center gap-2">
                               <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -1725,15 +1753,55 @@ export default function AssignmentLedgerView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-xs text-slate-400 block font-semibold">Submitted Document</span>
-                    <div className="flex items-center space-x-2.5 mt-2">
-                      <FileText className="w-5 h-5 text-indigo-600 shrink-0" />
-                      <div className="min-w-0">
-                        <span className="font-semibold text-slate-800 text-xs block truncate">
-                          {selectedSubmissionDetail.documentName}
-                        </span>
-                        <span className="text-[11px] text-slate-400">{selectedSubmissionDetail.documentSize}</span>
-                      </div>
+                    <span className="text-xs text-slate-400 block font-semibold">Submitted Document(s)</span>
+                    <div className="space-y-2 mt-2">
+                      {(() => {
+                        const modalFiles =
+                          selectedSubmissionDetail.files && selectedSubmissionDetail.files.length > 0
+                            ? selectedSubmissionDetail.files
+                            : selectedSubmissionDetail.documentUrl
+                            ? [
+                                {
+                                  name: selectedSubmissionDetail.documentName,
+                                  url: selectedSubmissionDetail.documentUrl,
+                                  size: selectedSubmissionDetail.documentSize,
+                                },
+                              ]
+                            : [];
+                        if (modalFiles.length === 0) {
+                          return (
+                            <span className="text-xs text-slate-500 italic block">
+                              No document attached
+                            </span>
+                          );
+                        }
+                        return modalFiles.map((fileItem, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-2">
+                            <div className="flex items-center space-x-2 min-w-0">
+                              <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                              <span className="font-semibold text-slate-800 text-xs truncate">
+                                {fileItem.name}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                showNotification(`Downloading ${fileItem.name}...`);
+                                const res = await downloadProtectedFile(fileItem.url, fileItem.name);
+                                if (res.ok) {
+                                  showNotification(`Downloaded ${res.fileName || fileItem.name}`);
+                                } else {
+                                  showNotification(res.error || `Failed to download ${fileItem.name}`);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Download</span>
+                            </button>
+                          </div>
+                        ));
+                      })()}
                     </div>
                   </div>
 
