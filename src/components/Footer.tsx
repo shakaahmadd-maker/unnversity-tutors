@@ -242,16 +242,7 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
                   Essay &amp; Reference Checks
                 </a>
               </li>
-              <li>
-                <a
-                  href="/whatsapp"
-                  rel="nofollow"
-                  onClick={(e) => handleLinkClick(e, 'whatsapp')}
-                  className="touch-target-expand inline-block hover:text-terracotta-700 transition-colors cursor-pointer"
-                >
-                  WhatsApp Academic Hotline
-                </a>
-              </li>
+
               <li>
                 <button
                   type="button"

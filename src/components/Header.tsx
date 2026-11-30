@@ -6,7 +6,6 @@ import {
   User as UserIcon,
   LogOut,
   ChevronDown,
-  MessageCircle,
 } from 'lucide-react';
 import { User, UserRole } from '../types';
 import { resolveDedicatedServiceRoute, isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
@@ -176,22 +175,6 @@ export default function Header({
                 العربية
               </a>
             </div>
-
-            <a
-              id="header-whatsapp-fast-track-btn"
-              href="/whatsapp"
-              rel="nofollow"
-              onClick={(e) => {
-                if (!isModifiedAnchorClick(e)) {
-                  e.preventDefault();
-                  handleLinkClick('whatsapp');
-                }
-              }}
-              className="touch-target-expand flex items-center gap-1.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 hover:text-white px-2.5 py-0.5 rounded border border-emerald-700/60 transition-colors font-sans font-semibold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <MessageCircle className="w-3 h-3 text-emerald-400 shrink-0" />
-              <span>WhatsApp (24/7)</span>
-            </a>
           </div>
         </div>
       </div>

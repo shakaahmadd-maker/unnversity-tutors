@@ -46,7 +46,7 @@ import OfflineIndicator from './components/OfflineIndicator';
 const Footer = lazy(() => import('./components/Footer'));
 const FooterLocationsSubjects = lazy(() => import('./components/FooterLocationsSubjects'));
 const CookieBanner = lazy(() => import('./components/CookieBanner'));
-const FloatingWhatsAppButton = lazy(() => import('./components/FloatingWhatsAppButton'));
+
 const SopModal = lazy(() => import('./components/SopModal'));
 const AuthPage = lazy(() => import('./components/AuthPage'));
 const AdminLoginPage = lazy(() => import('./components/AdminLoginPage'));
@@ -58,7 +58,7 @@ const ChatWindow = lazy(() => import('./components/ChatWindow'));
 const GetQuotePage = lazy(() => import('./components/GetQuotePage'));
 const TutorProfilePage = lazy(() => import('./components/TutorProfilePage'));
 const TutorsDirectoryPage = lazy(() => import('./components/TutorsDirectoryPage'));
-const WhatsAppChatModal = lazy(() => import('./components/WhatsAppChatModal'));
+
 const CountryOnlineTutoringPage = lazy(() => import('./components/CountryOnlineTutoringPage'));
 const SpecializedServicePage = lazy(() => import('./components/SpecializedServicePage'));
 const WhatsAppPage = lazy(() => import('./components/WhatsAppPage'));
@@ -2749,15 +2749,7 @@ export default function App() {
         isSessionInitialized={storeState.isSessionInitialized}
       />
 
-      {/* Floating WhatsApp Instant Chat Trigger (Bottom Left) — deferred until post-load idle or user interaction */}
-      {isIdleWidgetsReady &&
-        !isWhatsAppModalOpen &&
-        !liveChat &&
-        !(activeView === 'dashboard' && hideGlobalWhatsAppForStudentUi) && (
-        <Suspense fallback={null}>
-          <FloatingWhatsAppButton onOpen={() => setIsWhatsAppModalOpen(true)} />
-        </Suspense>
-      )}
+
 
       {/* 2. Footer (lazy-loaded & viewport-gated below the fold) */}
       {activeView !== 'dashboard' &&
@@ -2820,14 +2812,7 @@ export default function App() {
 
         {isSopModalOpen && <SopModal isOpen={isSopModalOpen} onClose={() => setIsSopModalOpen(false)} />}
 
-        {isWhatsAppModalOpen && (
-          <WhatsAppChatModal
-            isOpen={isWhatsAppModalOpen}
-            onClose={() => setIsWhatsAppModalOpen(false)}
-            currentUser={storeState.currentUser}
-            whatsappNumber="19178094906"
-          />
-        )}
+
 
         {isAssignModalOpen && storeState.currentUser && (
           <AssignmentFormModal
