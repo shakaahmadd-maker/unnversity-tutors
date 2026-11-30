@@ -21,6 +21,7 @@ import {
 } from '../data/dedicatedServiceRoutes';
 import { STUDENT_TOOLS_COUNT, matchCsRouteView } from '../data/toolRouteMatchers';
 import { getResponsiveAvatarProps } from '../utils/imageOptimization';
+import PWAInstallButton from './PWAInstallButton';
 
 interface ServicesDropdownPanelProps {
   activeView: string;
@@ -274,6 +275,10 @@ export function MobileNavigationDrawer({
   return (
     <div className="lg:hidden border-t border-gray-150 bg-white shadow-xl animate-fade-in" id="mobile-navigation-drawer">
       <div className="space-y-1.5 px-4 py-4 max-h-[80vh] overflow-y-auto">
+        <div className="p-2 bg-orange-50/70 rounded-xl border border-orange-200/60 flex items-center justify-between mb-2">
+          <span className="text-xs font-bold text-orange-900">Install University Tutors App</span>
+          <PWAInstallButton />
+        </div>
         <button
           id="mob-nav-home"
           onClick={() => onLinkClick('home')}

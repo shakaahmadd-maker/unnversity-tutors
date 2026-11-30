@@ -16,6 +16,7 @@ import {
   ToolsDropdownPanel,
   MobileNavigationDrawer,
 } from './HeaderMenus';
+import PWAInstallButton from './PWAInstallButton';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -411,6 +412,7 @@ export default function Header({
                     <GraduationCap className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                     <span>Become a Tutor</span>
                   </button>
+                  <PWAInstallButton />
                 </div>
               )}
             </div>
@@ -419,6 +421,7 @@ export default function Header({
           {/* Mobile Hamburger toggle */}
           {!isLgUp && (
             <div className="flex lg:hidden items-center gap-2">
+              <PWAInstallButton />
               {currentUser && (
                 <button
                   id="mob-nav-dash"

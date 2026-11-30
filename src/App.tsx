@@ -40,6 +40,7 @@ import LocalizedHubPage from './components/LocalizedHubPage';
 import LanguageSuggestionBanner from './components/LanguageSuggestionBanner';
 import LocalizedAllServicesPage from './pages/LocalizedAllServicesPage';
 import LocalizedCoreServicePage from './pages/LocalizedCoreServicePage';
+import OfflineIndicator from './components/OfflineIndicator';
 
 // Route-based code splitting so non-initial routes & widgets never bloat initial homepage JS
 const Footer = lazy(() => import('./components/Footer'));
@@ -2889,6 +2890,9 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Offline Status Connectivity Indicator */}
+      <OfflineIndicator />
     </div>
   );
 }
