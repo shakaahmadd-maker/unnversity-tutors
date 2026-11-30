@@ -74,15 +74,27 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
       ],
     },
     comparison: {
-      badge: isAr ? 'المميزات' : 'Vorteile',
-      title: isAr ? 'لماذا يختارنا الطلاب' : 'Warum Studierende uns vertrauen',
+      badge: isAr ? 'المميزات' : config.lang === 'de' ? 'Vorteile' : config.lang === 'fr' ? 'Avantages' : config.lang === 'es' ? 'Ventajas' : config.lang === 'it' ? 'Vantaggi' : 'Advantages',
+      title: isAr ? 'لماذا يختارنا الطلاب' : config.lang === 'de' ? 'Warum Studierende uns vertrauen' : config.lang === 'fr' ? 'Pourquoi les étudiants nous font confiance' : config.lang === 'es' ? 'Por qué los estudiantes confían en nosotros' : config.lang === 'it' ? 'Perché gli studenti si fidano di noi' : 'Why Students Trust Us',
       intro: config.currencyCode,
-      leftColumnTitle: isAr ? 'الطرق التقليدية' : 'Traditionelle Agenturen',
+      leftColumnTitle: isAr ? 'الطرق التقليدية' : config.lang === 'de' ? 'Traditionelle Agenturen' : config.lang === 'fr' ? 'Agences traditionnelles' : config.lang === 'es' ? 'Agencias tradicionales' : config.lang === 'it' ? 'Agenzie tradizionali' : 'Traditional Agencies',
       rightColumnTitle: isAr ? 'منصة University Tutors' : 'University Tutors',
       rows: [
-        { dimension: isAr ? 'التخصص الدقيق' : 'Fachexpertise', generic: 'أساتذة عموميون', ours: 'أساتذة بخبرة جامعية عليا' },
-        { dimension: isAr ? 'التوافق مع المعايير' : 'Curriculumpassung', generic: 'مواد عامة', ours: 'مواءمة مع معايير الجامعات الدولية' },
-        { dimension: isAr ? 'النزاهة الأكاديمية' : 'Akademische Integrität', generic: 'مخاطر عالية', ours: 'إشراف توجيهي متوافق 100%' },
+        {
+          dimension: isAr ? 'التخصص الدقيق' : config.lang === 'de' ? 'Fachexpertise' : config.lang === 'fr' ? 'Expertise spécialisée' : config.lang === 'es' ? 'Experiencia especializada' : config.lang === 'it' ? 'Competenza specializzata' : 'Subject Expertise',
+          generic: isAr ? 'أساتذة عموميون' : config.lang === 'de' ? 'Zufällige Tutoren' : config.lang === 'fr' ? 'Tuteurs aléatoires' : config.lang === 'es' ? 'Tutores genéricos' : config.lang === 'it' ? 'Tutor generici' : 'Generic tutors',
+          ours: isAr ? 'أساتذة بخبرة جامعية عليا' : config.lang === 'de' ? 'Promovierte Universitätsdozenten' : config.lang === 'fr' ? 'Experts universitaires diplômés' : config.lang === 'es' ? 'Expertos universitarios verificados' : config.lang === 'it' ? 'Esperti universitari verificati' : 'Verified university experts'
+        },
+        {
+          dimension: isAr ? 'التوافق مع المعايير' : config.lang === 'de' ? 'Curriculumpassung' : config.lang === 'fr' ? 'Adéquation au cursus' : config.lang === 'es' ? 'Alineación curricular' : config.lang === 'it' ? 'Allineamento curriculare' : 'Curriculum Alignment',
+          generic: isAr ? 'مواد عامة' : config.lang === 'de' ? 'Allgemeine Skripte' : config.lang === 'fr' ? 'Supports génériques' : config.lang === 'es' ? 'Materiales genéricos' : config.lang === 'it' ? 'Materiali generici' : 'Generic materials',
+          ours: isAr ? 'مواءمة مع معايير الجامعات الدولية' : config.lang === 'de' ? 'Abgestimmt auf internationale Standards' : config.lang === 'fr' ? 'Conforme aux standards universitaires' : config.lang === 'es' ? 'Alineado con estándares universitarios' : config.lang === 'it' ? 'Allineato agli standard universitari' : 'Aligned with university standards'
+        },
+        {
+          dimension: isAr ? 'النزاهة الأكاديمية' : config.lang === 'de' ? 'Akademische Integrität' : config.lang === 'fr' ? 'Intégrité académique' : config.lang === 'es' ? 'Integridad académica' : config.lang === 'it' ? 'Integrità accademica' : 'Academic Integrity',
+          generic: isAr ? 'مخاطر عالية' : config.lang === 'de' ? 'Hohe Risiken' : config.lang === 'fr' ? 'Risques élevés' : config.lang === 'es' ? 'Riesgos elevados' : config.lang === 'it' ? 'Rischi elevati' : 'High risk',
+          ours: isAr ? 'إشراف توجيهي متوافق 100%' : config.lang === 'de' ? '100% Ehrenkodex-konform' : config.lang === 'fr' ? '100% Conforme au code d’éthique' : config.lang === 'es' ? '100% Ética y cumplimiento' : config.lang === 'it' ? '100% Conforme al codice etico' : '100% Ethical guidance standard'
+        },
       ],
     },
     integrity: {
