@@ -50,8 +50,13 @@ import {
   Loader2,
   ChevronDown,
 } from 'lucide-react';
-import { Blog } from '../types';
+import { Blog, BlogLanguage, BlogStatus } from '../types';
 import { apiFetch, getFriendlyErrorMessage, resolveMediaUrl } from '../lib/apiClient';
+import {
+  BLOG_LANGUAGE_META,
+  normalizeBlogLanguage,
+  normalizeBlogStatus,
+} from '../utils/blogSlug';
 
 const WORD_FONT_FAMILIES = [
   { label: 'Default (Inter)', value: 'Inter, system-ui, sans-serif' },
@@ -442,14 +447,21 @@ export interface BlogStudioSavePayload {
   tags: string[];
   readTime: string;
   featured: boolean;
+  seoTitle: string;
+  status: BlogStatus;
+  language: BlogLanguage;
+  translationGroupId: string;
   metaDescription: string;
   focusKeyword: string;
+  shortTailKeywords: string;
   longTailKeywords: string;
   lsiKeywords: string;
+  nlpEntities: string;
 }
 
 interface AdminBlogStudioProps {
   initialBlog?: Blog | null;
+  existingBlogs?: Blog[];
   currentUserName?: string;
   onBack: () => void;
   onSaveBlog: (payload: BlogStudioSavePayload) => Promise<void> | void;
@@ -457,6 +469,7 @@ interface AdminBlogStudioProps {
 
 export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
   initialBlog,
+  existingBlogs = [],
   currentUserName,
   onBack,
   onSaveBlog,
@@ -487,6 +500,17 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
   const [content, setContent] = useState<string>(initialBlog?.content || '');
   const [featured, setFeatured] = useState<boolean>(Boolean(initialBlog?.featured));
 
+  // Publishing & Hybrid Language Routing State
+  const [status, setStatus] = useState<BlogStatus>(
+    initialBlog ? normalizeBlogStatus(initialBlog.status) : 'PUBLISHED'
+  );
+  const [language, setLanguage] = useState<BlogLanguage>(
+    initialBlog ? normalizeBlogLanguage(initialBlog.language) : 'en'
+  );
+  const [translationGroupId, setTranslationGroupId] = useState<string>(
+    initialBlog?.translationGroupId || ''
+  );
+
   // Media & Cover State
   const [coverUrl, setCoverUrl] = useState<string>(
     initialBlog?.imageUrl ||
@@ -499,12 +523,15 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
   const [uploadingImage, setUploadingImage] = useState<boolean>(false);
 
   // SEO & Metadata State
+  const [seoTitle, setSeoTitle] = useState<string>(initialBlog?.seoTitle || '');
   const [metaDescription, setMetaDescription] = useState<string>(
     initialBlog?.metaDescription || initialBlog?.excerpt || ''
   );
   const [focusKeyword, setFocusKeyword] = useState<string>(initialBlog?.focusKeyword || '');
+  const [shortTailKeywords, setShortTailKeywords] = useState<string>(initialBlog?.shortTailKeywords || '');
   const [longTailKeywords, setLongTailKeywords] = useState<string>(initialBlog?.longTailKeywords || '');
   const [lsiKeywords, setLsiKeywords] = useState<string>(initialBlog?.lsiKeywords || '');
+  const [nlpEntities, setNlpEntities] = useState<string>(initialBlog?.nlpEntities || '');
 
   // UI & Workspace State
   const [viewMode, setViewMode] = useState<'write' | 'split' | 'preview'>(() =>
@@ -1102,15 +1129,17 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
     }
   };
 
-  const handlePublish = async () => {
+  const handlePublish = async (overrideStatus?: BlogStatus) => {
     if (!title.trim()) {
-      triggerToast('Please enter an Article Title before publishing.', 'error');
+      triggerToast('Please enter an Article Title before saving.', 'error');
       return;
     }
     if (!content.trim()) {
       triggerToast('Your article body is empty. Add content or choose a template.', 'error');
       return;
     }
+    const targetStatus: BlogStatus = overrideStatus || status || 'PUBLISHED';
+    setStatus(targetStatus);
     setPublishing(true);
     setSaveStatus('saving');
     try {
@@ -1124,10 +1153,26 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
           .slice(0, 180) ||
         title.trim();
 
+      const sanitizedSlug =
+        slug
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-+|-+$/g, '') ||
+        title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') ||
+        `article-${Date.now()}`;
+
       await onSaveBlog({
         ...(initialBlog?.id ? { id: initialBlog.id } : {}),
         title: title.trim(),
-        slug: slug.trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+        slug: sanitizedSlug,
+        seoTitle: seoTitle.trim(),
+        status: targetStatus,
+        language,
+        translationGroupId: translationGroupId.trim(),
         excerpt: fallbackExcerpt,
         content: content.trim(),
         author: initialBlog?.author || currentUserName || 'Editorial Team',
@@ -1140,16 +1185,22 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
         featured,
         metaDescription: cleanMeta || fallbackExcerpt,
         focusKeyword: focusKeyword.trim(),
+        shortTailKeywords: shortTailKeywords.trim(),
         longTailKeywords: longTailKeywords.trim(),
         lsiKeywords: lsiKeywords.trim(),
+        nlpEntities: nlpEntities.trim(),
       });
       setSaveStatus('saved');
       triggerToast(
-        initialBlog ? 'Article updated and synced live!' : 'Article published live to university-tutors.com!',
+        targetStatus === 'DRAFT'
+          ? 'Saved as Draft (hidden from public blog & sitemap).'
+          : initialBlog
+            ? 'Article updated and synced live!'
+            : `Published live to ${BLOG_LANGUAGE_META[language].urlPrefix}/${sanitizedSlug}`,
         'success'
       );
     } catch (err: any) {
-      triggerToast(err?.message || 'Failed to publish article.', 'error');
+      triggerToast(err?.message || 'Failed to save article.', 'error');
     } finally {
       setPublishing(false);
     }
@@ -1589,29 +1640,27 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              setSaveStatus('saved');
-              triggerToast('Draft saved to workspace');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition"
+            disabled={publishing}
+            onClick={() => void handlePublish('DRAFT')}
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-xl transition cursor-pointer"
           >
             <Save className="w-4 h-4 text-slate-500" />
-            <span className="hidden sm:inline">Save Draft</span>
+            <span className="hidden sm:inline">Save as Draft</span>
           </button>
 
           <button
             type="button"
             disabled={publishing}
-            onClick={() => void handlePublish()}
+            onClick={() => void handlePublish('PUBLISHED')}
             className="flex items-center gap-2 px-4 sm:px-5 py-2 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 active:bg-orange-800 disabled:opacity-50 rounded-xl shadow-sm shadow-orange-600/20 transition cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span>
               {publishing
-                ? 'Publishing...'
-                : initialBlog
-                ? 'Update Article Post'
-                : 'Publish Article Post'}
+                ? 'Saving...'
+                : initialBlog && status === 'PUBLISHED'
+                ? 'Update Live Post'
+                : 'Publish Live'}
             </span>
           </button>
         </div>
@@ -1688,7 +1737,9 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                 <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="text-slate-400">university-tutors.com/blog/</span>
+                <span className="text-slate-400">
+                  university-tutors.com{BLOG_LANGUAGE_META[language].urlPrefix}/
+                </span>
                 <input
                   type="text"
                   value={slug}
@@ -1698,6 +1749,19 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                   }}
                   className="font-mono text-orange-700 bg-orange-50/70 px-2 py-0.5 rounded border border-orange-200/70 focus:outline-none focus:border-orange-500 min-w-[180px]"
                 />
+                <span
+                  className={`ml-auto px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                    status === 'DRAFT'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  {status}
+                </span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                  {BLOG_LANGUAGE_META[language].nativeLabel}
+                  {BLOG_LANGUAGE_META[language].dir === 'rtl' ? ' · RTL' : ''}
+                </span>
               </div>
             </div>
 
@@ -2188,6 +2252,8 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                 <div className="flex flex-col p-6 sm:p-8">
                   <textarea
                     ref={textareaRef}
+                    lang={language}
+                    dir={BLOG_LANGUAGE_META[language].dir}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     onKeyDown={handleEditorKeyDown}
@@ -2202,10 +2268,14 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                   {viewMode === 'split' && (
                     <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-1.5">
                       <Eye className="w-3.5 h-3.5 text-orange-500" />
-                      Live Document Preview
+                      Live Document Preview ({BLOG_LANGUAGE_META[language].label})
                     </div>
                   )}
-                  <article className="max-w-3xl mx-auto">
+                  <article
+                    lang={language}
+                    dir={BLOG_LANGUAGE_META[language].dir}
+                    className="max-w-3xl mx-auto"
+                  >
                     {coverUrl && !imageError && (
                       <img
                         src={resolveMediaUrl(coverUrl)}
@@ -2493,12 +2563,107 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
 
           <hr className="border-slate-100" />
 
+          {/* CARD 2.5: PUBLISHING STATUS & HYBRID LANGUAGE ROUTING */}
+          <section className="space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-orange-600" />
+              Publishing &amp; Hybrid Language Routing
+            </h3>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Publication Status</label>
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                {(['PUBLISHED', 'DRAFT'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatus(st)}
+                    className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                      status === st
+                        ? st === 'PUBLISHED'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-amber-500 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {st === 'PUBLISHED' ? 'Published (Live)' : 'Draft (Hidden)'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Drafts return HTTP 404 publicly and are excluded from /sitemap.xml until published.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Article Language &amp; Route</label>
+              <select
+                value={language}
+                onChange={(e) => setLanguage(normalizeBlogLanguage(e.target.value))}
+                className="w-full px-3.5 py-2.5 text-xs font-semibold text-slate-800 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer"
+              >
+                <option value="en">English (Default) — /blog/:slug</option>
+                <option value="de">German (Deutsch) — /de/blog/:slug</option>
+                <option value="fr">French (Français) — /fr/blog/:slug</option>
+                <option value="ar">Arabic (العربية — RTL) — /ar/blog/:slug</option>
+              </select>
+              {language !== 'en' && (
+                <p className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                  <strong>Anti-Duplicate Rule:</strong> Publish under{' '}
+                  <span className="font-mono">{BLOG_LANGUAGE_META[language].urlPrefix}/</span> strictly for
+                  genuinely translated {BLOG_LANGUAGE_META[language].label} articles—never untranslated English clones.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Translation Group ID (Reciprocal hreflang)
+              </label>
+              <input
+                type="text"
+                value={translationGroupId}
+                onChange={(e) => setTranslationGroupId(e.target.value)}
+                placeholder="e.g., apa-7th-guide-2026"
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              />
+              {existingBlogs.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setTranslationGroupId(e.target.value);
+                  }}
+                  className="mt-1.5 w-full px-2.5 py-1.5 text-[11px] text-slate-600 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer"
+                >
+                  <option value="">Link to an existing article&apos;s translation group...</option>
+                  {existingBlogs
+                    .filter((b) => b.id !== initialBlog?.id)
+                    .slice(0, 40)
+                    .map((b) => {
+                      const groupVal = b.translationGroupId || b.slug || b.id;
+                      const bLang = normalizeBlogLanguage(b.language).toUpperCase();
+                      return (
+                        <option key={b.id} value={groupVal}>
+                          [{bLang}] {b.title.slice(0, 48)} ({groupVal})
+                        </option>
+                      );
+                    })}
+                </select>
+              )}
+              <p className="text-[11px] text-slate-500 mt-1">
+                Published articles sharing the same Group ID automatically emit reciprocal hreflang alternates.
+              </p>
+            </div>
+          </section>
+
+          <hr className="border-slate-100" />
+
           {/* CARD 3: SEO & KEYWORD OPTIMIZATION */}
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <Search className="w-3.5 h-3.5 text-orange-600" />
-                SEO & Search Ranking
+                SEO &amp; Search Ranking
               </h3>
               <span className="text-xs font-semibold text-emerald-700">
                 {focusKeyword && metaDescription.length >= 50 ? 'Optimized' : 'Needs Meta'}
@@ -2507,16 +2672,38 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
 
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
               <div className="text-[11px] text-slate-500 truncate flex items-center gap-1">
-                <span>university-tutors.com › blog › {slug}</span>
+                <span>
+                  university-tutors.com › {language !== 'en' ? `${language} › ` : ''}blog › {slug}
+                </span>
                 <ExternalLink className="w-2.5 h-2.5 shrink-0" />
               </div>
               <div className="text-sm font-semibold text-blue-700 leading-snug line-clamp-1">
-                {title || 'Your Article Title Appears Here'}
+                {seoTitle || title || 'Your Article Title Appears Here'}
               </div>
               <div className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                 {metaDescription ||
                   'Add a compelling meta description below to control how your article appears in Google search results.'}
               </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold text-slate-700">SEO Title (&lt;title&gt; Tag)</label>
+                <span
+                  className={`text-[11px] font-mono tabular-nums ${
+                    (seoTitle || title).length > 60 ? 'text-amber-600 font-bold' : 'text-slate-400'
+                  }`}
+                >
+                  {(seoTitle || title).length}/60
+                </span>
+              </div>
+              <input
+                type="text"
+                value={seoTitle}
+                onChange={(e) => setSeoTitle(e.target.value)}
+                placeholder="Optional custom SERP title (defaults to Article Title)"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              />
             </div>
 
             <div>
@@ -2551,25 +2738,58 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Long-Tail Search Phrases</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Short-Tail Keywords (comma-separated)
+              </label>
               <input
                 type="text"
-                value={longTailKeywords}
-                onChange={(e) => setLongTailKeywords(e.target.value)}
-                placeholder="e.g., how to format MLA 9th edition paper"
+                value={shortTailKeywords}
+                onChange={(e) => setShortTailKeywords(e.target.value)}
+                placeholder="e.g., APA 7th guide, university essay, Harvard citations"
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Semantic / LSI Keywords</label>
-              <input
-                type="text"
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Long-Tail Search Phrases (comma-separated)
+              </label>
+              <textarea
+                rows={2}
+                value={longTailKeywords}
+                onChange={(e) => setLongTailKeywords(e.target.value)}
+                placeholder="e.g., how to format MLA 9th edition paper, in-text citation examples for university essays"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 resize-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Semantic / LSI Keywords (comma-separated)
+              </label>
+              <textarea
+                rows={2}
                 value={lsiKeywords}
                 onChange={(e) => setLsiKeywords(e.target.value)}
-                placeholder="e.g., Works Cited, hanging indent, bibliography"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                placeholder="e.g., Works Cited, hanging indent, DOI formatting, bibliography"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 resize-none"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                NLP Academic Entities (comma-separated)
+              </label>
+              <textarea
+                rows={2}
+                value={nlpEntities}
+                onChange={(e) => setNlpEntities(e.target.value)}
+                placeholder="e.g., Modern Language Association, Turnitin Similarity Report, Peer-Reviewed Journals"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 resize-none"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Rendered in the structured SEO Topic Architecture card at the bottom of the published article.
+              </p>
             </div>
           </section>
         </aside>

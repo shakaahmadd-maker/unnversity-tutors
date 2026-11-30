@@ -28,7 +28,9 @@
             lower === '/auth' ||
             lower === '/login' ||
             lower === '/signup' ||
+            lower === '/register' ||
             lower === '/admin' ||
+            lower === '/admin-login' ||
             lower.indexOf('/admin/') === 0 ||
             lower === '/student' ||
             lower.indexOf('/student/') === 0 ||
@@ -36,11 +38,16 @@
             lower === '/chat' ||
             lower === '/chats' ||
             lower === '/dashboard' ||
+            lower.indexOf('/dashboard/') === 0 ||
             lower === '/user-data' ||
             lower === '/users-data' ||
-            lower === '/reset-password';
+            lower === '/reset-password' ||
+            lower === '/verify-email' ||
+            lower.indexOf('/v/') === 0 ||
+            lower === '/checkout';
 
           var aliasMap = {
+            '/home': '/',
             '/how-it-works': '/',
             '/our-blog': '/blog',
             '/about-us': '/about',
@@ -48,8 +55,15 @@
             '/contact-us': '/contact',
             '/get-quote': '/get-a-quote',
             '/pricing': '/get-a-quote',
+            '/book': '/get-a-quote',
+            '/tutor': '/tutors',
             '/tutors-directory': '/tutors',
             '/find-a-tutor': '/tutors',
+            '/privacy-policy': '/privacy',
+            '/terms-of-service': '/terms',
+            '/google-oauth-disclosure': '/google-disclosure',
+            '/data-deletion-instructions': '/data-deletion',
+            '/user-data-deletion': '/data-deletion',
           };
           if (aliasMap[lower]) {
             cleanPath = aliasMap[lower];
@@ -58,7 +72,7 @@
           }
 
           var canonicalHref = isUtilityWhatsapp
-            ? base + '/'
+            ? base + '/whatsapp'
             : cleanPath === '/'
               ? base + '/'
               : base + cleanPath;
@@ -231,8 +245,8 @@
                 <span class="preboot-dot" aria-hidden="true"></span>
                 <span>84 students online</span>
               </div>
-              <a href="/whatsapp" class="preboot-wa-pill">
-                <span>WhatsApp (24/7)</span>
+              <a href="/contact" class="preboot-wa-pill">
+                <span>24/7 Academic Desk</span>
               </a>
             </div>
           </div>

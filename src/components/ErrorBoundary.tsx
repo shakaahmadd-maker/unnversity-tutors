@@ -15,6 +15,17 @@ interface ErrorBoundaryState {
   errorMessage: string;
 }
 
+const CHUNK_RELOAD_GUARD_KEY = 'ut_chunk_reload_attempted';
+
+function isChunkLoadErrorMessage(message?: string): boolean {
+  if (!message) return false;
+  return (
+    message.includes('Failed to fetch dynamically imported module') ||
+    message.includes('Importing a module script failed') ||
+    message.includes('Loading chunk')
+  );
+}
+
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   declare props: Readonly<ErrorBoundaryProps>;
   declare state: ErrorBoundaryState;
@@ -46,9 +57,24 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[UI ErrorBoundary]', error.message, info.componentStack?.split('\n')[1] || '');
+    if (typeof window !== 'undefined' && isChunkLoadErrorMessage(error?.message)) {
+      try {
+        const lastReload = Number(window.sessionStorage.getItem(CHUNK_RELOAD_GUARD_KEY) || '0');
+        if (!lastReload || Date.now() - lastReload > 15000) {
+          window.sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+    }
   }
 
   handleRetry = () => {
+    if (typeof window !== 'undefined' && isChunkLoadErrorMessage(this.state.errorMessage)) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, errorMessage: '' });
     if (this.props.onReset) {
       this.props.onReset();

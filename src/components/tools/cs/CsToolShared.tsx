@@ -262,11 +262,11 @@ export function CsTutoringCtaBanner({ onNavigate }: CsTutoringCtaBannerProps) {
 
       <div className="flex flex-wrap items-center gap-3 shrink-0">
         <a
-          href="/book?subject=computer-science"
+          href="/get-a-quote"
           onClick={(e) => {
             if (!onNavigate || isModifiedAnchorClick(e)) return;
             e.preventDefault();
-            onNavigate('book?subject=computer-science');
+            onNavigate('get-a-quote');
           }}
           className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
         >
@@ -274,6 +274,7 @@ export function CsTutoringCtaBanner({ onNavigate }: CsTutoringCtaBannerProps) {
         </a>
         <a
           href="/whatsapp"
+          rel="nofollow"
           onClick={(e) => {
             if (!onNavigate || isModifiedAnchorClick(e)) return;
             e.preventDefault();

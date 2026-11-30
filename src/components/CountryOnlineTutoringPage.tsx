@@ -13,6 +13,7 @@ import {
 } from '../data/countryOnlineTutoringData';
 import { User } from '../types';
 import SEOKeywordLinksBlock from './SEOKeywordLinksBlock';
+import RegionalSeoKeywordsSection from './RegionalSeoKeywordsSection';
 import RegionalPortalBar from './RegionalPortalBar';
 import { getCountryOnlineTutoringEditorialConfig } from '../data/editorialServiceContent';
 import ServiceEditorialTemplate from './ServiceEditorialTemplate';
@@ -45,29 +46,7 @@ export default function CountryOnlineTutoringPage({
     [data.countryKey]
   );
 
-  // Dynamically update document title & meta tags for optimal SEO and compliance
   useEffect(() => {
-    document.title = data.seoTitle;
-
-    let metaDescription = document.querySelector('meta[name="description"]');
-    if (!metaDescription) {
-      metaDescription = document.createElement('meta');
-      metaDescription.setAttribute('name', 'description');
-      document.head.appendChild(metaDescription);
-    }
-    metaDescription.setAttribute(
-      'content',
-      `${data.h1}. ${data.paragraphs[0]} Connect with top-tier university mentors.`
-    );
-
-    let canonical = document.querySelector('link[rel="canonical"]');
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonical);
-    }
-    canonical.setAttribute('href', data.url);
-
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [data]);
 
@@ -77,6 +56,7 @@ export default function CountryOnlineTutoringPage({
         label="Regional Online Tutoring Portals:"
         showGlobal={true}
         isGlobalActive={false}
+        globalHref="/services/1-on-1-live-tutoring"
         onSelectGlobal={() => onNavigate('service-1on1')}
         activeCountrySlug={data.countryKey}
         onSelectCountry={onSelectCountry}
@@ -87,6 +67,7 @@ export default function CountryOnlineTutoringPage({
             name: country.countryName,
             flag: country.flagEmoji,
             id: `country-switch-${key}`,
+            href: `/online-tutoring-${key}`,
           };
         })}
       />
@@ -97,21 +78,29 @@ export default function CountryOnlineTutoringPage({
             aria-label="Country breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500"
           >
-            <button
-              type="button"
-              onClick={() => onNavigate('home')}
+            <a
+              href="/"
+              onClick={(e) => {
+                if (isModifiedAnchorClick(e)) return;
+                e.preventDefault();
+                onNavigate('home');
+              }}
               className="hover:text-orange-600 transition-colors cursor-pointer"
             >
               Home
-            </button>
+            </a>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <button
-              type="button"
-              onClick={() => onNavigate('services')}
+            <a
+              href="/services"
+              onClick={(e) => {
+                if (isModifiedAnchorClick(e)) return;
+                e.preventDefault();
+                onNavigate('services');
+              }}
               className="hover:text-orange-600 transition-colors cursor-pointer"
             >
               Online Tutoring
-            </button>
+            </a>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             <span className="text-orange-600 font-bold">
               {data.flagEmoji} {data.countryName}
@@ -332,6 +321,56 @@ export default function CountryOnlineTutoringPage({
           )}
         </div>
       </section>
+
+      {/* Structured Bottom-of-Page SEO Keyword & Semantic Topic Architecture */}
+      <RegionalSeoKeywordsSection
+        heading={`Related Academic Search Topics & Study Resources in ${data.countryName}`}
+        subheading={`Explore high-intent university tutoring topics, regional degree formats, and free academic tools curated for students in ${data.countryName}.`}
+        countryName={data.countryName}
+        currencyNote={`${data.flagEmoji} Transparent ${data.currencyCode} Pricing • ${data.hourlyRateDisplay}`}
+        bilingualNote={data.bilingualSupportNote}
+        clusters={data.seoKeywords}
+        contextualLinks={[
+          {
+            label: `Assignment Guidance in ${data.countryName}`,
+            href: `/assignment-guidance-${data.countryKey}`,
+            targetView: `assignment-guidance-${data.countryKey}`,
+            description: `1-on-1 rubric analysis & planning aligned to ${data.countryName} standards`,
+          },
+          {
+            label: `Coursework Tutoring in ${data.countryName}`,
+            href: `/coursework-tutoring-${data.countryKey}`,
+            targetView: `coursework-tutoring-${data.countryKey}`,
+            description: `Weekly modular STEM, lab & continuous assessment coaching`,
+          },
+          {
+            label: `Academic Writing Tutoring in ${data.countryName}`,
+            href: `/writing-tutoring-${data.countryKey}`,
+            targetView: `writing-tutoring-${data.countryKey}`,
+            description: `Thesis structure, argumentation & local citation workshops`,
+          },
+          {
+            label: 'Browse All Verified University Tutors',
+            href: '/tutors',
+            targetView: 'tutors',
+            description: 'Filter 500+ vetted Master’s & PhD subject specialists',
+          },
+          {
+            label: 'Free Citation Generator (APA / Harvard / IEEE)',
+            href: '/tools/citation-generator',
+            targetView: 'tools/citation-generator',
+            description: 'Generate clean academic bibliographies instantaneously',
+          },
+          {
+            label: 'University Grade & GPA Converter',
+            href: '/tools/university-grade-converter',
+            targetView: 'tools/university-grade-converter',
+            description: 'Convert ECTS, 4.0 GPA, UK Honours & percentage scales',
+          },
+        ]}
+        onNavigate={onNavigate}
+        onSearchSubject={onSearchSubject}
+      />
 
       {/* SEO Keyword Links Taxonomy Integration */}
       <SEOKeywordLinksBlock

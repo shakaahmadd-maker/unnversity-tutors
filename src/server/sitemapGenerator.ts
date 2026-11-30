@@ -10,12 +10,13 @@ import {
   CS_TOOL_SLUGS,
   STUDENT_TOOL_SLUGS,
 } from '../data/toolRouteMatchers';
-import { getBlogCanonicalSlug } from '../utils/blogSlug';
+import { getBlogCanonicalSlug, normalizeBlogLanguage } from '../utils/blogSlug';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug } from '../utils/tutorSlug';
 
 export const SITEMAP_BASE_URL = 'https://university-tutors.com';
-export const SITEMAP_MAX_URLS_PER_FILE = 5000;
+export const SITEMAP_MAX_URLS_PER_FILE = 1000;
 const SITEMAP_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache
+const STATIC_CONTENT_LASTMOD_ISO = new Date().toISOString();
 
 export type SitemapChangeFreq =
   | 'always'
@@ -37,6 +38,7 @@ export interface SitemapBlogInput {
   id: string;
   title: string;
   slug?: string | null;
+  language?: string | null;
   publishedAt?: string | Date | null;
   createdAt?: string | Date | null;
   updatedAt?: string | Date | null;
@@ -51,14 +53,16 @@ export interface SitemapTutorInput {
   updatedAt?: string | Date | null;
   createdAt?: string | Date | null;
   suspended?: boolean | null;
+  deleted?: boolean | null;
   isApproved?: boolean | null;
   status?: string | null;
 }
 
-// Strict denylist of private, authenticated, system, and deprecated routes
-const EXCLUDED_ROUTE_PREFIXES = [
+// Strict denylist of private, authenticated, system, checkout, verification, and utility routes
+export const EXCLUDED_ROUTE_PREFIXES = [
   '/login',
   '/signup',
+  '/register',
   '/auth',
   '/dashboard',
   '/student',
@@ -69,15 +73,36 @@ const EXCLUDED_ROUTE_PREFIXES = [
   '/uploads',
   '/health',
   '/reset-password',
+  '/verify-email',
+  '/v',
+  '/checkout',
   '/user-data',
   '/users-data',
+  '/chat',
+  '/chats',
+  '/tutors/',
+  '/tutor-profile/',
+  '/our-blog/',
 ];
 
-const EXCLUDED_EXACT_PATHS = new Set([
+// Legacy aliases, redirects, and non-indexable utility exact paths (never emitted in sitemap.xml)
+export const EXCLUDED_EXACT_PATHS = new Set([
   '/how-it-works',
   '/pricing',
   '/get-quote',
+  '/book',
   '/tutor',
+  '/tutors-directory',
+  '/find-a-tutor',
+  '/about-us',
+  '/contact-us',
+  '/faq',
+  '/our-blog',
+  '/privacy-policy',
+  '/terms-of-service',
+  '/google-oauth-disclosure',
+  '/data-deletion-instructions',
+  '/user-data-deletion',
   '/sop',
   '/whatsapp',
   '/whatsapp-desk',
@@ -86,11 +111,29 @@ const EXCLUDED_EXACT_PATHS = new Set([
 export const ROBOTS_TXT_CONTENT = [
   'User-agent: *',
   'Allow: /',
-  'Disallow: /dashboard/',
-  'Disallow: /admin/',
+  'Allow: /assets/',
+  'Allow: /sitemap.xml',
   'Disallow: /api/',
+  'Disallow: /admin',
+  'Disallow: /admin/',
+  'Disallow: /admin-login',
+  'Disallow: /dashboard',
+  'Disallow: /dashboard/',
+  'Disallow: /student',
+  'Disallow: /student/',
+  'Disallow: /tutor/dashboard',
+  'Disallow: /auth',
   'Disallow: /login',
   'Disallow: /signup',
+  'Disallow: /register',
+  'Disallow: /reset-password',
+  'Disallow: /verify-email',
+  'Disallow: /v/',
+  'Disallow: /checkout',
+  'Disallow: /user-data',
+  'Disallow: /users-data',
+  'Disallow: /uploads/documents/',
+  'Disallow: /uploads/reports/',
   '',
   `Sitemap: ${SITEMAP_BASE_URL}/sitemap.xml`,
   '',
@@ -134,19 +177,24 @@ function formatW3CDate(input?: string | Date | null): string | undefined {
 }
 
 export function isExcludedFromSitemap(routePath: string): boolean {
-  const rawLower = String(routePath || '').trim().toLowerCase();
-  if (rawLower.includes('api.university-tutors.com')) return true;
+  const raw = String(routePath || '').trim();
+  const rawLower = raw.toLowerCase();
+  if (!raw || rawLower.includes('api.university-tutors.com')) return true;
+  // Strictly exclude query-parameterized URLs from sitemap.xml
+  if (raw.includes('?') || raw.includes('#')) return true;
 
-  const normalized = ('/' + String(routePath || '').trim().replace(/^\/+/, ''))
-    .split('?')[0]
-    .split('#')[0]
+  const normalized = ('/' + raw.replace(/^\/+/, ''))
+    .replace(/\/{2,}/g, '/')
     .replace(/\/+$/, '') || '/';
   const lower = normalized.toLowerCase();
 
   if (EXCLUDED_EXACT_PATHS.has(lower)) return true;
 
   for (const prefix of EXCLUDED_ROUTE_PREFIXES) {
-    if (lower === prefix || lower.startsWith(prefix + '/')) {
+    const cleanPrefix = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+    if (prefix.endsWith('/')) {
+      if (lower.startsWith(prefix)) return true;
+    } else if (lower === cleanPrefix || lower.startsWith(cleanPrefix + '/')) {
       return true;
     }
   }
@@ -154,9 +202,12 @@ export function isExcludedFromSitemap(routePath: string): boolean {
 }
 
 function toCanonicalLoc(routePath: string): string | null {
-  const cleanPath = ('/' + String(routePath || '').trim().replace(/^\/+/, ''))
-    .split('?')[0]
-    .split('#')[0];
+  const raw = String(routePath || '').trim();
+  if (!raw || raw.includes('?') || raw.includes('#')) return null;
+
+  const cleanPath = ('/' + raw.replace(/^\/+/, ''))
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase();
   const normalized = cleanPath === '/' ? '/' : cleanPath.replace(/\/+$/, '');
   if (isExcludedFromSitemap(normalized)) return null;
   return normalized === '/' ? `${SITEMAP_BASE_URL}/` : `${SITEMAP_BASE_URL}${normalized}`;
@@ -219,10 +270,10 @@ export function buildAllSitemapEntries(params: {
     if (!loc) return;
     if (entryMap.has(loc)) return;
 
-    const formattedLastmod = formatW3CDate(lastmod);
+    const formattedLastmod = formatW3CDate(lastmod) || STATIC_CONTENT_LASTMOD_ISO;
     entryMap.set(loc, {
       loc,
-      ...(formattedLastmod ? { lastmod: formattedLastmod } : {}),
+      lastmod: formattedLastmod,
       changefreq,
       priority,
     });
@@ -238,6 +289,17 @@ export function buildAllSitemapEntries(params: {
   addRoute('/about', '0.8', 'weekly');
   addRoute('/faqs', '0.8', 'weekly');
   addRoute('/contact', '0.8', 'weekly');
+  addRoute('/de/online-nachhilfe', '0.85', 'weekly');
+  addRoute('/fr/soutien-universitaire', '0.85', 'weekly');
+  addRoute('/ar/online-tutoring', '0.85', 'weekly');
+
+  // Native Language All-Services Hubs & Core Service Pages (de, fr, ar, es, it)
+  for (const lang of ['de', 'fr', 'ar', 'es', 'it']) {
+    addRoute(`/${lang}/services`, '0.85', 'weekly');
+    for (const sSlug of ['1-on-1-live-tutoring', 'assignment-guidance', 'coursework-track', 'essay-reference-checks']) {
+      addRoute(`/${lang}/services/${sSlug}`, '0.85', 'weekly');
+    }
+  }
 
   // Public Legal, Privacy & Compliance Pages
   addRoute('/privacy', '0.5', 'monthly');
@@ -303,32 +365,45 @@ export function buildAllSitemapEntries(params: {
     addRoute(discoveredPath, '0.8', 'weekly');
   }
 
-  // 6. All Published Blog Posts (Database-driven)
-  const usedBlogSlugs = new Set<string>();
+  // 6. All Published Blog Posts (Database-driven: English /blog/:slug + genuine native-language /de|fr|ar/blog/:slug)
+  const usedBlogKeys = new Set<string>();
   for (const blog of params.blogs) {
     if (!blog || !blog.id || !blog.title) continue;
-    // Skip unpublished/draft posts if status flags exist
+    // Strictly skip unpublished/draft posts
     if (blog.isPublished === false) continue;
     if (blog.status && ['draft', 'archived', 'deleted', 'unpublished'].includes(String(blog.status).toLowerCase())) {
       continue;
     }
 
+    const lang = normalizeBlogLanguage(blog.language);
     let slug = getBlogCanonicalSlug(blog);
-    if (usedBlogSlugs.has(slug)) {
+    let dedupeKey = `${lang}:${slug}`;
+    if (usedBlogKeys.has(dedupeKey)) {
       slug = `${slug}-${String(blog.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
+      dedupeKey = `${lang}:${slug}`;
     }
-    usedBlogSlugs.add(slug);
+    usedBlogKeys.add(dedupeKey);
 
+    const blogPath = lang === 'en' ? `/blog/${encodeURIComponent(slug)}` : `/${lang}/blog/${encodeURIComponent(slug)}`;
     const lastmod = blog.updatedAt || blog.publishedAt || blog.createdAt || undefined;
-    addRoute(`/blog/${encodeURIComponent(slug)}`, '0.8', 'weekly', lastmod);
+    addRoute(blogPath, '0.8', 'weekly', lastmod);
   }
 
   // 7. All Active Public Tutor Profiles (Database-driven, unique name-based slugs)
   const eligibleTutors = params.tutors.filter((tutor) => {
     if (!tutor || !tutor.id) return false;
-    if (tutor.suspended === true) return false;
+    if (tutor.suspended === true || tutor.deleted === true) return false;
     const statusLower = tutor.status ? String(tutor.status).toLowerCase() : '';
-    if (statusLower === 'suspended' || statusLower === 'rejected' || statusLower === 'pending') return false;
+    if (
+      statusLower === 'suspended' ||
+      statusLower === 'rejected' ||
+      statusLower === 'pending' ||
+      statusLower === 'deleted' ||
+      statusLower === 'inactive' ||
+      statusLower === 'archived'
+    ) {
+      return false;
+    }
     if (tutor.isApproved === false) return false;
     return true;
   });

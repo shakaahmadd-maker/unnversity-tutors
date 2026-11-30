@@ -14,13 +14,32 @@ import {
   isSpecializedServiceSlug,
 } from './data/toolRouteMatchers';
 import { updatePageSeo } from './utils/seo';
-import { getBlogCanonicalSlug, matchesBlogSlugOrId } from './utils/blogSlug';
+import {
+  BLOG_LANGUAGE_META,
+  getBlogCanonicalPath,
+  getBlogCanonicalSlug,
+  getBlogViewKey,
+  isBlogPublished,
+  matchesBlogSlugOrId,
+  normalizeBlogLanguage,
+  parseBlogRoutePath,
+  parseKeywordCsv,
+} from './utils/blogSlug';
+import {
+  buildRegionalHreflangLinks,
+  HreflangAlternateLink,
+} from './data/supportedCountries';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug, matchesTutorSlugOrId } from './utils/tutorSlug';
 import { store } from './lib/store';
 import { hasModulePermission, isStaffUser } from './lib/adminPermissions';
 import { UserRole, Chat, User } from './types';
 import { AlertCircle, X } from 'lucide-react';
 import CoordinatorStudioWidget from './components/CoordinatorStudioWidget';
+import GeoRegionBanner from './components/GeoRegionBanner';
+import LocalizedHubPage from './components/LocalizedHubPage';
+import LanguageSuggestionBanner from './components/LanguageSuggestionBanner';
+import LocalizedAllServicesPage from './pages/LocalizedAllServicesPage';
+import LocalizedCoreServicePage from './pages/LocalizedCoreServicePage';
 
 // Route-based code splitting so non-initial routes & widgets never bloat initial homepage JS
 const Footer = lazy(() => import('./components/Footer'));
@@ -53,11 +72,17 @@ const VerifyEmailPage = lazy(() => import('./components/VerifyEmailPage'));
 
 function resolveInitialViewFromWindow(): string {
   if (typeof window === 'undefined') return 'home';
+  const ssrInit = (window as Window & { __INITIAL_SSR_DATA__?: { routeType?: string } }).__INITIAL_SSR_DATA__;
+  if (ssrInit?.routeType === 'not-found') return 'not-found';
+
   const rawPath = window.location.pathname;
   const decodedPath = decodeURIComponent(rawPath).toLowerCase().trim().replace(/\/+$/, '');
   const hash = window.location.hash.toLowerCase().trim();
 
   if (!decodedPath || decodedPath === '/' || decodedPath === '/home' || hash === '#home') return 'home';
+  if (decodedPath === '/de/online-nachhilfe') return 'localized-de';
+  if (decodedPath === '/fr/soutien-universitaire') return 'localized-fr';
+  if (decodedPath === '/ar/online-tutoring') return 'localized-ar';
   if (decodedPath === '/how-it-works' || hash === '#how-it-works') return 'home';
   if (
     decodedPath === '/get-a-quote' ||
@@ -87,29 +112,51 @@ function resolveInitialViewFromWindow(): string {
   const matchedService = resolveDedicatedServiceRoute(decodedPath) || resolveDedicatedServiceRoute(hash);
   if (matchedService) return matchedService.view;
   if (decodedPath === '/services' || hash === '#services') return 'services';
+  if (decodedPath === '/de/services') return 'services-de';
+  if (decodedPath === '/fr/services') return 'services-fr';
+  if (decodedPath === '/ar/services') return 'services-ar';
+  if (decodedPath === '/es/services') return 'services-es';
+  if (decodedPath === '/it/services') return 'services-it';
+
+  const nativeServiceMatch = decodedPath.match(/^\/(de|fr|ar|es|it)\/services\/([a-z0-9-]+)$/i);
+  if (nativeServiceMatch) {
+    return `service-${nativeServiceMatch[1].toLowerCase()}-${nativeServiceMatch[2].toLowerCase()}`;
+  }
   if (decodedPath === '/about-us' || decodedPath === '/about us' || decodedPath === '/about' || hash === '#about') return 'about';
   if (decodedPath === '/faqs' || decodedPath === '/faq' || hash === '#faqs' || hash === '#faq') return 'faqs';
   if (decodedPath === '/contact' || decodedPath === '/contact-us' || decodedPath === '/contact us' || hash === '#contact') return 'contact';
   if (decodedPath === '/our-blog' || decodedPath === '/our blog' || decodedPath === '/blog' || hash === '#blog') return 'blog';
-  if (decodedPath.startsWith('/blog/') || decodedPath.startsWith('/our-blog/') || hash.startsWith('#blog/')) {
-    const rawSlug = decodedPath.startsWith('/blog/')
-      ? decodedPath.slice('/blog/'.length)
-      : decodedPath.startsWith('/our-blog/')
-        ? decodedPath.slice('/our-blog/'.length)
-        : hash.slice('#blog/'.length);
-    const cleanSlug = rawSlug.split('?')[0].split('#')[0].trim();
+  const parsedInitBlog = parseBlogRoutePath(decodedPath) || parseBlogRoutePath(hash.replace(/^#/, '/'));
+  if (parsedInitBlog) {
+    return parsedInitBlog.language === 'en'
+      ? `blog/${parsedInitBlog.slugOrId}`
+      : `${parsedInitBlog.language}/blog/${parsedInitBlog.slugOrId}`;
+  }
+  if (decodedPath.startsWith('/our-blog/')) {
+    const cleanSlug = decodedPath.slice('/our-blog/'.length).split('?')[0].split('#')[0].trim();
     return cleanSlug ? `blog/${cleanSlug}` : 'blog';
   }
   if (decodedPath === '/whatsapp' || decodedPath === '/whatsapp-desk' || hash === '#whatsapp') return 'whatsapp';
-  if (decodedPath === '/privacy' || hash === '#privacy') return 'privacy';
-  if (decodedPath === '/terms' || hash === '#terms') return 'terms';
+  if (decodedPath === '/privacy' || decodedPath === '/privacy-policy' || hash === '#privacy') return 'privacy';
+  if (decodedPath === '/terms' || decodedPath === '/terms-of-service' || hash === '#terms') return 'terms';
   if (decodedPath === '/google-disclosure' || decodedPath === '/google-oauth-disclosure' || hash === '#google-disclosure') {
     return 'google-disclosure';
   }
   if (decodedPath.startsWith('/v/') || decodedPath === '/verify-email') {
     return 'verify-email';
   }
-  if (decodedPath === '/auth' || decodedPath === '/reset-password' || hash === '#auth' || hash === '#reset-password') {
+  if (
+    decodedPath === '/auth' ||
+    decodedPath === '/login' ||
+    decodedPath === '/signup' ||
+    decodedPath === '/register' ||
+    decodedPath === '/reset-password' ||
+    hash === '#auth' ||
+    hash === '#login' ||
+    hash === '#signup' ||
+    hash === '#register' ||
+    hash === '#reset-password'
+  ) {
     return 'auth';
   }
   if (decodedPath === '/admin-login' || hash === '#admin-login') {
@@ -179,7 +226,7 @@ function resolveInitialViewFromWindow(): string {
   ) {
     return 'tutor-profile';
   }
-  return 'home';
+  return 'not-found';
 }
 
 export default function App() {
@@ -451,6 +498,10 @@ export default function App() {
       let ogType: 'website' | 'article' | 'profile' = 'website';
       let ogImage: string | undefined = 'https://university-tutors.com/logo.webp';
       let robots = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+      let hreflangLinks: HreflangAlternateLink[] | undefined =
+        activeView === 'home' ? buildRegionalHreflangLinks('online-tutoring') : undefined;
+      let htmlLang = 'en';
+      let htmlDir: 'ltr' | 'rtl' = 'ltr';
       let structuredData: Record<string, any> | null = {
         '@context': 'https://schema.org',
         '@type': 'EducationalOrganization',
@@ -467,6 +518,7 @@ export default function App() {
           title = pageData.seoTitle || pageData.h1;
           description = pageData.paragraphs?.[0] || description;
           canonicalPath = `/online-tutoring-${activeCountryTutoringSlug}`;
+          hreflangLinks = buildRegionalHreflangLinks('online-tutoring');
           structuredData = {
             '@context': 'https://schema.org',
             '@type': 'Service',
@@ -485,6 +537,16 @@ export default function App() {
           title = sPage.seoTitle || sPage.h1;
           description = sPage.summary || description;
           canonicalPath = `/${activeSpecializedServiceSlug}`;
+          const serviceBasePrefix = activeSpecializedServiceSlug.startsWith('assignment-guidance')
+            ? ('assignment-guidance' as const)
+            : activeSpecializedServiceSlug.startsWith('coursework-tutoring')
+              ? ('coursework-tutoring' as const)
+              : activeSpecializedServiceSlug.startsWith('writing-tutoring')
+                ? ('writing-tutoring' as const)
+                : null;
+          if (serviceBasePrefix) {
+            hreflangLinks = buildRegionalHreflangLinks(serviceBasePrefix);
+          }
           structuredData = {
             '@context': 'https://schema.org',
             '@type': 'Service',
@@ -582,51 +644,121 @@ export default function App() {
       } else if (activeView === 'contact') {
         title = 'Contact Advising Team - University Tutors';
         canonicalPath = '/contact';
+      } else if (
+        activeView === 'not-found' ||
+        (activeView === 'tutor-profile' && !selectedTutorProfile && !isLoadingTutorProfile)
+      ) {
+        title = '404 — Page Not Found | University Tutors';
+        description = 'The page you requested could not be found on University Tutors.';
+        canonicalPath = typeof window !== 'undefined' ? window.location.pathname || '/' : '/';
+        robots = 'noindex, follow';
+        structuredData = null;
       } else if (activeView === 'blog') {
         title = 'Academic Study Guides, Citation Manuals & Research Blog | University Tutors';
         description =
           'Read university study guides on APA 7th & Harvard referencing, dissertation planning, STEM exam recall, and academic writing by vetted mentors.';
         canonicalPath = '/blog';
+        const blogQueryParams =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const hasBlogFilter = Boolean(
+          blogQueryParams &&
+            ['q', 'search', 'category', 'tag', 'sort', 'filter'].some((k) => blogQueryParams.has(k))
+        );
+        if (hasBlogFilter) {
+          robots = 'noindex, nofollow';
+        }
         structuredData = {
           '@context': 'https://schema.org',
           '@type': 'Blog',
           name: 'University Tutors Academic Blog & Study Guides',
           url: 'https://university-tutors.com/blog',
           description,
-          blogPost: storeState.blogs.slice(0, 12).map((b) => ({
-            '@type': 'BlogPosting',
-            headline: b.title,
-            url: `https://university-tutors.com/blog/${encodeURIComponent(getBlogCanonicalSlug(b))}`,
-            datePublished: b.publishedAt || '2026-10-01T00:00:00.000Z',
-            author: { '@type': 'Organization', name: b.author || 'University Tutors Editorial Team' },
-          })),
+          blogPost: storeState.blogs
+            .filter((b) => isBlogPublished(b))
+            .slice(0, 12)
+            .map((b) => ({
+              '@type': 'BlogPosting',
+              headline: b.title,
+              url: `https://university-tutors.com${getBlogCanonicalPath(b)}`,
+              datePublished: b.publishedAt || '2026-10-01T00:00:00.000Z',
+              author: { '@type': 'Organization', name: b.author || 'University Tutors Editorial Team' },
+            })),
         };
-      } else if (activeView.startsWith('blog/')) {
-        const rawBlogSlug = activeView.slice('blog/'.length);
+      } else if (parseBlogRoutePath(activeView)) {
+        const parsedBlog = parseBlogRoutePath(activeView)!;
         const ssrData =
           typeof window !== 'undefined'
             ? (window as Window & { __INITIAL_SSR_DATA__?: { routeType?: string; blog?: any } }).__INITIAL_SSR_DATA__
             : undefined;
+        const publishedBlogs = storeState.blogs.filter((b) => isBlogPublished(b));
         const matchedBlog =
-          storeState.blogs.find((b) => matchesBlogSlugOrId(b, rawBlogSlug)) ||
-          (ssrData?.routeType === 'blog-post' && ssrData.blog && matchesBlogSlugOrId(ssrData.blog, rawBlogSlug)
+          publishedBlogs.find(
+            (b) => normalizeBlogLanguage(b.language) === parsedBlog.language && matchesBlogSlugOrId(b, parsedBlog.slugOrId)
+          ) ||
+          (ssrData?.routeType === 'blog-post' &&
+          ssrData.blog &&
+          isBlogPublished(ssrData.blog) &&
+          normalizeBlogLanguage(ssrData.blog.language) === parsedBlog.language &&
+          matchesBlogSlugOrId(ssrData.blog, parsedBlog.slugOrId)
             ? ssrData.blog
             : undefined);
         ogType = 'article';
+        const langMeta = BLOG_LANGUAGE_META[parsedBlog.language];
+        htmlLang = langMeta.code;
+        htmlDir = langMeta.dir;
         if (matchedBlog) {
-          title = `${matchedBlog.title} | University Tutors`;
+          title = matchedBlog.seoTitle
+            ? String(matchedBlog.seoTitle).trim()
+            : `${matchedBlog.title} | University Tutors`;
           description =
+            matchedBlog.metaDescription ||
             matchedBlog.excerpt ||
             String(matchedBlog.content || '').replace(/[#*`>_]/g, '').replace(/\s+/g, ' ').trim().slice(0, 155) ||
             defaultDesc;
-          canonicalPath = `/blog/${encodeURIComponent(getBlogCanonicalSlug(matchedBlog))}`;
+          canonicalPath = getBlogCanonicalPath(matchedBlog);
           const blogImg = matchedBlog.imageUrl || matchedBlog.image;
           if (blogImg) ogImage = blogImg;
+
+          const kwList = [
+            ...(matchedBlog.focusKeyword ? [matchedBlog.focusKeyword] : []),
+            ...parseKeywordCsv(matchedBlog.shortTailKeywords),
+            ...parseKeywordCsv(matchedBlog.longTailKeywords),
+            ...parseKeywordCsv(matchedBlog.lsiKeywords),
+            ...parseKeywordCsv(matchedBlog.nlpEntities),
+          ];
+          if (kwList.length > 0) keywords = Array.from(new Set(kwList));
+
+          const groupId = String(matchedBlog.translationGroupId || '').trim();
+          if (groupId) {
+            const siblings = publishedBlogs.filter(
+              (b) => String(b.translationGroupId || '').trim() === groupId
+            );
+            if (siblings.length > 1) {
+              const seenLangs = new Set<string>();
+              const altLinks: HreflangAlternateLink[] = [];
+              let defaultHref = '';
+              for (const sib of siblings) {
+                const sLang = normalizeBlogLanguage(sib.language);
+                if (seenLangs.has(sLang)) continue;
+                seenLangs.add(sLang);
+                const fullHref = `https://university-tutors.com${getBlogCanonicalPath(sib)}`;
+                altLinks.push({ hreflang: sLang, href: fullHref });
+                if (sLang === 'en') defaultHref = fullHref;
+              }
+              altLinks.push({
+                hreflang: 'x-default',
+                href: defaultHref || `https://university-tutors.com${canonicalPath}`,
+              });
+              hreflangLinks = altLinks;
+            }
+          }
+
           structuredData = {
             '@context': 'https://schema.org',
             '@type': 'Article',
             headline: matchedBlog.title,
             description,
+            inLanguage: parsedBlog.language,
             image: ogImage,
             datePublished: matchedBlog.publishedAt || '2026-10-01T00:00:00.000Z',
             dateModified: (matchedBlog as any).updatedAt || matchedBlog.publishedAt || '2026-10-01T00:00:00.000Z',
@@ -640,21 +772,30 @@ export default function App() {
             mainEntityOfPage: { '@type': 'WebPage', '@id': `https://university-tutors.com${canonicalPath}` },
           };
         } else {
-          title = 'Academic Study Guide & Article | University Tutors';
-          canonicalPath = `/blog/${encodeURIComponent(rawBlogSlug)}`;
+          title = '404 — Article Not Found | University Tutors';
+          canonicalPath = `${langMeta.urlPrefix}/${encodeURIComponent(parsedBlog.slugOrId)}`;
+          robots = 'noindex, follow';
+          structuredData = null;
         }
       } else if (activeView === 'whatsapp') {
         title = '24/7 WhatsApp Academic Concierge - University Tutors';
-        canonicalPath = '/';
-        robots = 'noindex, follow';
+        canonicalPath = '/whatsapp';
+        robots = 'noindex, nofollow';
         structuredData = null;
-      } else if (activeView === 'auth' || activeView === 'admin-login' || activeView === 'dashboard') {
+      } else if (
+        activeView === 'auth' ||
+        activeView === 'admin-login' ||
+        activeView === 'dashboard' ||
+        activeView === 'verify-email'
+      ) {
         title =
           activeView === 'admin-login'
             ? 'Admin Sign In - University Tutors'
             : activeView === 'dashboard'
               ? 'Account Dashboard - University Tutors'
-              : 'Sign In or Create Account - University Tutors';
+              : activeView === 'verify-email'
+                ? 'Verify Account Email - University Tutors'
+                : 'Sign In or Create Account - University Tutors';
         canonicalPath = typeof window !== 'undefined' ? window.location.pathname || '/auth' : '/auth';
         robots = 'noindex, nofollow';
         structuredData = null;
@@ -666,6 +807,17 @@ export default function App() {
         description =
           'Browse 500+ vetted PhD and Master’s university tutors across computer science, calculus, organic chemistry, nursing, finance, and academic writing.';
         canonicalPath = '/tutors';
+        const dirQueryParams =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const hasFilterParams = Boolean(
+          dirQueryParams &&
+            ['q', 'search', 'subject', 'location', 'country', 'sort', 'minrate', 'maxrate', 'tier', 'category', 'filter'].some(
+              (k) => dirQueryParams.has(k)
+            )
+        );
+        if (hasFilterParams) {
+          robots = 'noindex, nofollow';
+        }
       } else if (activeView === 'get-a-quote') {
         title = 'Get a Binding Milestone Quote - University Tutors';
         canonicalPath = '/get-a-quote';
@@ -807,6 +959,9 @@ export default function App() {
           ogType,
           ogImage,
           robots,
+          hreflangLinks,
+          htmlLang,
+          htmlDir,
           structuredData,
         });
       }
@@ -816,7 +971,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeView, activeCountryTutoringSlug, activeSpecializedServiceSlug, selectedTutorProfile, storeState.blogs]);
+  }, [activeView, activeCountryTutoringSlug, activeSpecializedServiceSlug, selectedTutorProfile, isLoadingTutorProfile, storeState.blogs]);
 
   useEffect(() => {
     const unsubscribe = store.subscribe(() => {
@@ -980,7 +1135,7 @@ export default function App() {
 
     setIsLoadingTutorProfile(false);
     setSelectedTutorProfile(null);
-    setActiveView('tutors-directory');
+    setActiveView('not-found');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -994,7 +1149,7 @@ export default function App() {
       setSubjectFilter('');
       setSelectedTutorProfile(null);
       setActiveView('tutors-directory');
-      path = '/tutors-directory?location=' + encodeURIComponent(loc);
+      path = '/tutors?location=' + encodeURIComponent(loc);
       window.history.pushState(null, '', path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -1006,7 +1161,7 @@ export default function App() {
       setLocationFilter('');
       setSelectedTutorProfile(null);
       setActiveView('tutors-directory');
-      path = '/tutors-directory?subject=' + encodeURIComponent(subj);
+      path = '/tutors?subject=' + encodeURIComponent(subj);
       window.history.pushState(null, '', path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -1200,15 +1355,25 @@ export default function App() {
       return;
     }
 
-    if (
-      view.startsWith('blog/') ||
-      view.startsWith('/blog/') ||
-      view.startsWith('our-blog/') ||
-      view.startsWith('/our-blog/')
-    ) {
+    const parsedNavBlog = parseBlogRoutePath(view);
+    if (parsedNavBlog) {
+      setSelectedTutorProfile(null);
+      void store.ensureCatalogDataLoaded();
+      const targetPath = `${BLOG_LANGUAGE_META[parsedNavBlog.language].urlPrefix}/${encodeURIComponent(parsedNavBlog.slugOrId)}`;
+      const targetView =
+        parsedNavBlog.language === 'en'
+          ? `blog/${parsedNavBlog.slugOrId}`
+          : `${parsedNavBlog.language}/blog/${parsedNavBlog.slugOrId}`;
+      window.history.pushState(null, '', targetPath);
+      setActiveView(targetView);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (view.startsWith('our-blog/') || view.startsWith('/our-blog/')) {
       const cleanBlogSlug = decodeURIComponent(
         view
-          .replace(/^\/?(blog|our-blog)\//i, '')
+          .replace(/^\/?our-blog\//i, '')
           .split('?')[0]
           .split('#')[0]
           .trim()
@@ -1225,8 +1390,17 @@ export default function App() {
 
     if (view === 'home' || view === '') {
       path = '/';
+    } else if (view === 'localized-de' || view === '/de/online-nachhilfe') {
+      view = 'localized-de';
+      path = '/de/online-nachhilfe';
+    } else if (view === 'localized-fr' || view === '/fr/soutien-universitaire') {
+      view = 'localized-fr';
+      path = '/fr/soutien-universitaire';
+    } else if (view === 'localized-ar' || view === '/ar/online-tutoring') {
+      view = 'localized-ar';
+      path = '/ar/online-tutoring';
     } else if (view === 'how-it-works' || view === '/how-it-works') {
-      window.history.pushState(null, '', '/how-it-works');
+      window.history.pushState(null, '', '/');
       setActiveView('home');
       setTimeout(() => {
         document.getElementById('how-it-works-section')?.scrollIntoView({ behavior: 'smooth' });
@@ -1246,13 +1420,31 @@ export default function App() {
       view.startsWith('book?') ||
       view.startsWith('/book?')
     ) {
-      const isPricing = view === 'pricing' || view === '/pricing';
-      const isBook = view === 'book' || view === '/book' || view.startsWith('book?') || view.startsWith('/book?');
-      const bookSuffix = view.includes('?') ? view.slice(view.indexOf('?')) : '';
       view = 'get-a-quote';
-      path = isPricing ? '/pricing' : isBook ? `/book${bookSuffix}` : '/get-a-quote';
-    } else if (view === 'services') {
+      path = '/get-a-quote';
+    } else if (view === 'services' || view === '/services') {
+      view = 'services';
       path = '/services';
+    } else if (['de', 'fr', 'ar', 'es', 'it'].some((l) => view === `services-${l}` || view === `/${l}/services`)) {
+      const l = view.replace('services-', '').replace('/services', '').replace('/', '');
+      view = `services-${l}`;
+      path = `/${l}/services`;
+    } else if (view.startsWith('service-') || view.match(/^\/(de|fr|ar|es|it)\/services\/[a-z0-9-]+$/i)) {
+      let lang = 'de';
+      let slug = '1-on-1-live-tutoring';
+      if (view.startsWith('service-')) {
+        const parts = view.replace('service-', '').split('-');
+        lang = parts[0];
+        slug = parts.slice(1).join('-');
+      } else {
+        const m = view.match(/^\/(de|fr|ar|es|it)\/services\/([a-z0-9-]+)$/i);
+        if (m) {
+          lang = m[1];
+          slug = m[2];
+        }
+      }
+      view = `service-${lang}-${slug}`;
+      path = `/${lang}/services/${slug}`;
     } else if (view === 'faqs') {
       path = '/faqs';
     } else if (view === 'contact' || view === 'contact-us') {
@@ -1420,6 +1612,25 @@ export default function App() {
         void store.ensureCatalogDataLoaded();
         setSelectedTutorProfile(null);
         setActiveView('services');
+      } else if (decodedPath === '/de/online-nachhilfe') {
+        setActiveView('localized-de');
+      } else if (decodedPath === '/fr/soutien-universitaire') {
+        setActiveView('localized-fr');
+      } else if (decodedPath === '/ar/online-tutoring') {
+        setActiveView('localized-ar');
+      } else if (/^\/(de|fr|ar|es|it)\/services$/i.test(decodedPath)) {
+        const l = decodedPath.replace('/services', '').replace('/', '');
+        void store.ensureCatalogDataLoaded();
+        setSelectedTutorProfile(null);
+        setActiveView(`services-${l}`);
+      } else if (/^\/(de|fr|ar|es|it)\/services\/[a-z0-9-]+$/i.test(decodedPath)) {
+        const m = decodedPath.match(/^\/(de|fr|ar|es|it)\/services\/([a-z0-9-]+)$/i);
+        if (m) {
+          const l = m[1].toLowerCase();
+          const s = m[2].toLowerCase();
+          setSelectedTutorProfile(null);
+          setActiveView(`service-${l}-${s}`);
+        }
       } else if (
         decodedPath === '/student' ||
         hash === '#student' ||
@@ -1535,24 +1746,29 @@ export default function App() {
         void store.ensureCatalogDataLoaded();
         setActiveView('blog');
       } else if (
-        decodedPath.startsWith('/blog/') ||
-        decodedPath.startsWith('/our-blog/') ||
-        hash.startsWith('#blog/')
+        parseBlogRoutePath(decodedPath) ||
+        parseBlogRoutePath(hash.replace(/^#/, '/')) ||
+        decodedPath.startsWith('/our-blog/')
       ) {
-        const rawSlug = decodedPath.startsWith('/blog/')
-          ? decodedPath.slice('/blog/'.length)
-          : decodedPath.startsWith('/our-blog/')
-            ? decodedPath.slice('/our-blog/'.length)
-            : hash.slice('#blog/'.length);
-        const cleanSlug = rawSlug.split('?')[0].split('#')[0].trim();
+        const parsedBlog =
+          parseBlogRoutePath(decodedPath) || parseBlogRoutePath(hash.replace(/^#/, '/'));
         void store.ensureCatalogDataLoaded();
         setSelectedTutorProfile(null);
-        setActiveView(cleanSlug ? `blog/${cleanSlug}` : 'blog');
+        if (parsedBlog) {
+          setActiveView(
+            parsedBlog.language === 'en'
+              ? `blog/${parsedBlog.slugOrId}`
+              : `${parsedBlog.language}/blog/${parsedBlog.slugOrId}`
+          );
+        } else {
+          const cleanSlug = decodedPath.slice('/our-blog/'.length).split('?')[0].split('#')[0].trim();
+          setActiveView(cleanSlug ? `blog/${cleanSlug}` : 'blog');
+        }
       } else if (decodedPath === '/whatsapp' || decodedPath === '/whatsapp-desk' || hash === '#whatsapp') {
         setActiveView('whatsapp');
-      } else if (decodedPath === '/privacy' || hash === '#privacy') {
+      } else if (decodedPath === '/privacy' || decodedPath === '/privacy-policy' || hash === '#privacy') {
         setActiveView('privacy');
-      } else if (decodedPath === '/terms' || hash === '#terms') {
+      } else if (decodedPath === '/terms' || decodedPath === '/terms-of-service' || hash === '#terms') {
         setActiveView('terms');
       } else if (
         decodedPath === '/google-disclosure' ||
@@ -1567,7 +1783,18 @@ export default function App() {
         const extracted = rawMatch?.[1] ? decodeURIComponent(rawMatch[1]).trim() : (q.get('code') || q.get('token') || '').trim();
         setVerificationCodeSlug(extracted);
         setActiveView('verify-email');
-      } else if (decodedPath === '/auth' || decodedPath === '/reset-password' || hash === '#auth' || hash === '#reset-password') {
+      } else if (
+        decodedPath === '/auth' ||
+        decodedPath === '/login' ||
+        decodedPath === '/signup' ||
+        decodedPath === '/register' ||
+        decodedPath === '/reset-password' ||
+        hash === '#auth' ||
+        hash === '#login' ||
+        hash === '#signup' ||
+        hash === '#register' ||
+        hash === '#reset-password'
+      ) {
         setActiveView('auth');
       } else if (decodedPath.startsWith('/online-tutoring-') || hash.startsWith('#online-tutoring-')) {
         const fullKey = decodedPath.startsWith('/online-tutoring-')
@@ -1657,6 +1884,8 @@ export default function App() {
         }
       } else if (decodedPath === '' || decodedPath === '/' || decodedPath === '/home' || hash === '#home') {
         setActiveView('home');
+      } else {
+        setActiveView('not-found');
       }
     };
 
@@ -1725,6 +1954,28 @@ export default function App() {
           e.preventDefault();
           handleNavigate('services');
         } else if (
+          href === '/de/online-nachhilfe' ||
+          href === '/fr/soutien-universitaire' ||
+          href === '/ar/online-tutoring' ||
+          /^\/(de|fr|ar|es|it)\/services(\/[a-z0-9-]+)?$/i.test(href)
+        ) {
+          e.preventDefault();
+          const cleanPath = href.split('university-tutors.com').pop() || href;
+          if (cleanPath === '/de/online-nachhilfe') {
+            handleNavigate('localized-de');
+          } else if (cleanPath === '/fr/soutien-universitaire') {
+            handleNavigate('localized-fr');
+          } else if (cleanPath === '/ar/online-tutoring') {
+            handleNavigate('localized-ar');
+          } else {
+            const m = cleanPath.match(/^\/(de|fr|ar|es|it)\/services(\/([a-z0-9-]+))?$/i);
+            if (m) {
+              const l = m[1].toLowerCase();
+              const s = m[3];
+              handleNavigate(s ? `service-${l}-${s}` : `services-${l}`);
+            }
+          }
+        } else if (
           href === '/about-us' ||
           href === '/about us' ||
           href === '/about' ||
@@ -1757,18 +2008,26 @@ export default function App() {
           e.preventDefault();
           handleNavigate('blog');
         } else if (
-          href.startsWith('/blog/') ||
-          href.startsWith('/our-blog/') ||
-          href.includes('university-tutors.com/blog/')
+          parseBlogRoutePath(href.split('university-tutors.com').pop() || href) ||
+          href.startsWith('/our-blog/')
         ) {
           e.preventDefault();
           const cleanPath = href.split('university-tutors.com').pop() || href;
-          const cleanSlug = cleanPath
-            .replace(/^\/?(blog|our-blog)\//, '')
-            .split('?')[0]
-            .split('#')[0]
-            .trim();
-          handleNavigate(cleanSlug ? `blog/${cleanSlug}` : 'blog');
+          const parsedClickBlog = parseBlogRoutePath(cleanPath);
+          if (parsedClickBlog) {
+            handleNavigate(
+              parsedClickBlog.language === 'en'
+                ? `blog/${parsedClickBlog.slugOrId}`
+                : `${parsedClickBlog.language}/blog/${parsedClickBlog.slugOrId}`
+            );
+          } else {
+            const cleanSlug = cleanPath
+              .replace(/^\/?our-blog\//, '')
+              .split('?')[0]
+              .split('#')[0]
+              .trim();
+            handleNavigate(cleanSlug ? `blog/${cleanSlug}` : 'blog');
+          }
         } else if (href === '/google-disclosure' || href === '#google-disclosure') {
           e.preventDefault();
           handleNavigate('google-disclosure');
@@ -2180,18 +2439,31 @@ export default function App() {
         </div>
       )}
 
+      <LanguageSuggestionBanner onNavigate={handleNavigate} />
+
       {/* 1. Header */}
       {!(activeView === 'dashboard' && storeState.currentUser?.role === UserRole.STUDENT) && (
-        <Header
-          currentUser={storeState.currentUser}
-          isSessionInitialized={storeState.isSessionInitialized}
-          activeView={activeView}
-          onNavigate={handleNavigate}
-          onLogout={handleLogout}
-          onQuickLogin={handleQuickLogin}
-          studentsOnline={storeState.activeStudentsOnline}
-          onOpenBecomeTutor={handleOpenBecomeTutor}
-        />
+        <>
+          <Header
+            currentUser={storeState.currentUser}
+            isSessionInitialized={storeState.isSessionInitialized}
+            activeView={activeView}
+            onNavigate={handleNavigate}
+            onLogout={handleLogout}
+            onQuickLogin={handleQuickLogin}
+            studentsOnline={storeState.activeStudentsOnline}
+            onOpenBecomeTutor={handleOpenBecomeTutor}
+          />
+          <GeoRegionBanner
+            activeView={activeView}
+            activeCountrySlug={
+              activeView === 'country-online-tutoring'
+                ? activeCountryTutoringSlug
+                : undefined
+            }
+            onNavigate={handleNavigate}
+          />
+        </>
       )}
 
       {/* Main viewport displays */}
@@ -2277,6 +2549,54 @@ export default function App() {
                 <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
                 <span className="text-xs font-semibold text-gray-500">Loading tutor profile...</span>
               </div>
+            ) : activeView === 'not-found' || (activeView === 'tutor-profile' && !selectedTutorProfile) ? (
+              <section className="max-w-3xl mx-auto px-4 sm:px-6 py-20 text-center space-y-6">
+                <p className="text-xs font-bold uppercase tracking-widest text-orange-600">404 — Page Not Found</p>
+                <h1 className="text-3xl sm:text-4xl font-black text-slate-900">
+                  We could not find that page
+                </h1>
+                <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
+                  The tutor profile, study guide, or page you requested may have moved or is no longer available. Explore our live academic directories below.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <a
+                    href="/tutors"
+                    className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-xs transition-colors"
+                  >
+                    Browse Verified Tutors
+                  </a>
+                  <a
+                    href="/services"
+                    className="px-5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-orange-400 text-slate-800 text-sm font-semibold transition-colors"
+                  >
+                    Academic Services
+                  </a>
+                  <a
+                    href="/tools"
+                    className="px-5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-orange-400 text-slate-800 text-sm font-semibold transition-colors"
+                  >
+                    Free Student Tools
+                  </a>
+                  <a
+                    href="/blog"
+                    className="px-5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-orange-400 text-slate-800 text-sm font-semibold transition-colors"
+                  >
+                    Academic Blog
+                  </a>
+                  <a
+                    href="/"
+                    className="px-5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-orange-400 text-slate-800 text-sm font-semibold transition-colors"
+                  >
+                    Return Home
+                  </a>
+                </div>
+              </section>
+            ) : activeView === 'localized-de' ? (
+              <LocalizedHubPage langKey="de" tutors={mentorsList} onNavigate={handleNavigate} />
+            ) : activeView === 'localized-fr' ? (
+              <LocalizedHubPage langKey="fr" tutors={mentorsList} onNavigate={handleNavigate} />
+            ) : activeView === 'localized-ar' ? (
+              <LocalizedHubPage langKey="ar" tutors={mentorsList} onNavigate={handleNavigate} />
             ) : activeView === 'country-online-tutoring' || activeView.startsWith('online-tutoring-') ? (
               <CountryOnlineTutoringPage
                 countryKey={activeCountryTutoringSlug}
@@ -2293,7 +2613,7 @@ export default function App() {
                   setSubjectFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors-directory?location=' + encodeURIComponent(city));
+                  window.history.pushState(null, '', '/tutors?location=' + encodeURIComponent(city));
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onSearchSubject={(subj) => {
@@ -2301,7 +2621,7 @@ export default function App() {
                   setLocationFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors-directory?subject=' + encodeURIComponent(subj));
+                  window.history.pushState(null, '', '/tutors?subject=' + encodeURIComponent(subj));
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
@@ -2317,7 +2637,7 @@ export default function App() {
                   setSubjectFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors-directory?location=' + encodeURIComponent(city));
+                  window.history.pushState(null, '', '/tutors?location=' + encodeURIComponent(city));
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onSearchSubject={(subj) => {
@@ -2325,10 +2645,28 @@ export default function App() {
                   setLocationFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors-directory?subject=' + encodeURIComponent(subj));
+                  window.history.pushState(null, '', '/tutors?subject=' + encodeURIComponent(subj));
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
+            ) : activeView === 'services' ? (
+              <LocalizedAllServicesPage langKey="en" tutors={mentorsList} onNavigate={handleNavigate} />
+            ) : ['de', 'fr', 'ar', 'es', 'it'].some((l) => activeView === `services-${l}`) ? (
+              <LocalizedAllServicesPage langKey={activeView.replace('services-', '') as any} tutors={mentorsList} onNavigate={handleNavigate} />
+            ) : activeView.startsWith('service-') ? (
+              (() => {
+                const parts = activeView.replace('service-', '').split('-');
+                const langKey = parts[0] as any;
+                const serviceSlug = parts.slice(1).join('-');
+                return (
+                  <LocalizedCoreServicePage
+                    langKey={langKey}
+                    serviceSlug={serviceSlug}
+                    tutors={mentorsList}
+                    onNavigate={handleNavigate}
+                  />
+                );
+              })()
             ) : activeView === 'tutors-directory' ? (
               <TutorsDirectoryPage
                 locationFilter={locationFilter}

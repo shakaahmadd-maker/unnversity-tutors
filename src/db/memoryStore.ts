@@ -17,9 +17,15 @@ export interface BlogRecord {
   readTime?: string;
   featured?: boolean;
   metaDescription?: string | null;
+  seoTitle?: string | null;
+  status?: 'DRAFT' | 'PUBLISHED' | string | null;
+  language?: 'en' | 'de' | 'fr' | 'ar' | string | null;
+  translationGroupId?: string | null;
   focusKeyword?: string | null;
+  shortTailKeywords?: string | null;
   longTailKeywords?: string | null;
   lsiKeywords?: string | null;
+  nlpEntities?: string | null;
   publishedAt: string;
   createdAt: string;
   updatedAt?: string | null;

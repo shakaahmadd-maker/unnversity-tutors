@@ -27,7 +27,15 @@ import {
   SitemapTutorInput,
 } from './src/server/sitemapGenerator';
 import { renderSeoHtml } from './src/server/ssrSeoRenderer';
-import { getBlogCanonicalSlug, matchesBlogSlugOrId } from './src/utils/blogSlug';
+import {
+  getBlogCanonicalPath,
+  getBlogCanonicalSlug,
+  isBlogPublished,
+  matchesBlogSlugOrId,
+  normalizeBlogLanguage,
+  normalizeBlogStatus,
+} from './src/utils/blogSlug';
+import { getSupportedCountryByIso } from './src/data/supportedCountries';
 import {
   getIndexNowKey,
   getIndexNowStatusSummary,
@@ -56,6 +64,7 @@ import {
   isApiOrUploadPath,
   isApiSubdomainRequest as checkApiSubdomainHost,
   isEquivalentMainWebsitePath,
+  resolveCanonicalMainSiteRedirect,
 } from './src/server/domainRouting';
 
 function stripSurroundingQuotePair(raw: string): string {
@@ -1083,6 +1092,19 @@ export async function createApp(options: CreateAppOptions = {}) {
       code: 'NOT_FOUND',
       status: 404,
     });
+  });
+
+  // Main-site Canonical 301 Redirect Middleware:
+  // Consolidates www.university-tutors.com -> apex, trailing slashes, duplicate slashes,
+  // uppercase public paths, and legacy/alias routes (/how-it-works, /pricing, /get-quote,
+  // /tutors-directory, /find-a-tutor, /about-us, /our-blog, /faq, /contact-us, etc.).
+  app.use((req, res, next) => {
+    const canonicalRedirect = resolveCanonicalMainSiteRedirect(req);
+    if (canonicalRedirect) {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      return res.redirect(301, canonicalRedirect);
+    }
+    return next();
   });
 
   // =========================================================================
@@ -9410,16 +9432,94 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
 
   // ==========================================
+  // GEOIP COUNTRY SUGGESTION ENDPOINT (Non-Redirecting)
+  // ==========================================
+  app.get('/api/geo', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rawHeaderCountry = String(
+      req.headers['cf-ipcountry'] ||
+        req.headers['x-vercel-ip-country'] ||
+        req.headers['cloudfront-viewer-country'] ||
+        req.headers['x-country-code'] ||
+        req.headers['x-geo-country'] ||
+        ''
+    )
+      .trim()
+      .toUpperCase();
+
+    const iso = /^[A-Z]{2}$/.test(rawHeaderCountry) && rawHeaderCountry !== 'XX' && rawHeaderCountry !== 'T1'
+      ? rawHeaderCountry
+      : null;
+    const matchedCountry = iso ? getSupportedCountryByIso(iso) : undefined;
+
+    return res.status(200).json({
+      success: true,
+      countryCode: iso,
+      countrySlug: matchedCountry?.slug || null,
+      countryName: matchedCountry?.name || null,
+      currencyCode: matchedCountry?.currencyCode || null,
+      currencySymbol: matchedCountry?.currencySymbol || null,
+      hourlyRateDisplay: matchedCountry?.hourlyRateDisplay || null,
+      source: iso ? 'proxy-header' : 'unavailable',
+    });
+  });
+
+  // ==========================================
   // BLOGS (Educational Guides & Academic Articles, Paginated)
   // ==========================================
+  const normalizeBlogRowForResponse = (r: any) => {
+    let parsedTags: string[] = [];
+    if (Array.isArray(r.tags)) parsedTags = r.tags;
+    else if (typeof r.tags === 'string') {
+      try {
+        parsedTags = JSON.parse(r.tags);
+      } catch {
+        parsedTags = r.tags
+          .split(',')
+          .map((t: string) => t.trim())
+          .filter(Boolean);
+      }
+    }
+    return {
+      ...r,
+      image: r.image || r.imageUrl || '',
+      imageUrl: r.imageUrl || r.image || '',
+      tags: parsedTags,
+      status: normalizeBlogStatus(r.status),
+      language: normalizeBlogLanguage(r.language),
+      seoTitle: r.seoTitle || null,
+      translationGroupId: r.translationGroupId || null,
+      shortTailKeywords: r.shortTailKeywords || '',
+      longTailKeywords: r.longTailKeywords || '',
+      lsiKeywords: r.lsiKeywords || '',
+      nlpEntities: r.nlpEntities || '',
+    };
+  };
 
-  // GET /api/blogs (Public)
+  const canCallerViewDraftBlogs = (req: express.Request): boolean => {
+    const caller = (req as any).user;
+    return Boolean(caller && (isSuperAdminUser(caller) || hasModulePermission(caller, 'blog')));
+  };
+
+  // GET /api/blogs (Public — strictly returns PUBLISHED posts unless authenticated blog admin passes includeDrafts=true)
   app.get('/api/blogs', async (req, res) => {
     try {
-      const { category } = req.query;
+      const { category, language, includeDrafts } = req.query;
+      const allowDrafts = String(includeDrafts || '').toLowerCase() === 'true' && canCallerViewDraftBlogs(req);
+      const requestedLang = typeof language === 'string' && language.trim() && language !== 'all'
+        ? normalizeBlogLanguage(language)
+        : null;
       const page = Math.max(1, parseInt((req.query.page as string) || '1', 10) || 1);
       const limit = Math.min(200, Math.max(1, parseInt((req.query.limit as string) || '50', 10) || 50));
       const offset = (page - 1) * limit;
+
+      const filterRows = (list: any[]) =>
+        list.filter((item) => {
+          if (!allowDrafts && !isBlogPublished(item)) return false;
+          if (requestedLang && normalizeBlogLanguage(item.language) !== requestedLang) return false;
+          if (category && category !== 'All' && item.category !== String(category)) return false;
+          return true;
+        });
 
       if (isDbConnected() && db) {
         try {
@@ -9448,6 +9548,8 @@ export async function createApp(options: CreateAppOptions = {}) {
                 image: b.image,
                 category: b.category,
                 tags: JSON.stringify(b.tags),
+                status: 'PUBLISHED',
+                language: 'en',
                 publishedAt: b.publishedAt,
                 createdAt: b.publishedAt,
                 updatedAt: b.publishedAt,
@@ -9458,24 +9560,15 @@ export async function createApp(options: CreateAppOptions = {}) {
 
           if (rows.length > 0) {
             const normalizedRows = rows.map((r) => {
-              let parsedTags: string[] = [];
-              if (Array.isArray(r.tags)) parsedTags = r.tags;
-              else if (typeof r.tags === 'string') {
-                try { parsedTags = JSON.parse(r.tags); } catch { parsedTags = r.tags.split(',').map((t: string) => t.trim()).filter(Boolean); }
-              }
-              const normalized = {
-                ...r,
-                image: r.image,
-                imageUrl: r.image,
-                tags: parsedTags,
-              };
+              const normalized = normalizeBlogRowForResponse(r);
               memoryStore.setBlog(normalized);
               return normalized;
             });
+            const visibleRows = filterRows(normalizedRows);
             return res.status(200).json({
               success: true,
-              blogs: normalizedRows.slice(offset, offset + limit),
-              total: normalizedRows.length,
+              blogs: visibleRows.slice(offset, offset + limit),
+              total: visibleRows.length,
               page,
               limit,
             });
@@ -9489,25 +9582,37 @@ export async function createApp(options: CreateAppOptions = {}) {
       if (memBlogs.length === 0) {
         memBlogs = memoryStore.resetDefaultBlogs();
       }
+      const visibleMemBlogs = filterRows(memBlogs.map(normalizeBlogRowForResponse));
 
       return res.status(200).json({
         success: true,
-        blogs: memBlogs.slice(offset, offset + limit),
-        total: memBlogs.length,
+        blogs: visibleMemBlogs.slice(offset, offset + limit),
+        total: visibleMemBlogs.length,
         page,
         limit,
       });
     } catch (err: any) {
       console.error('[API] Error in GET /api/blogs:', err);
-      return res.status(200).json({ blogs: memoryStore.getBlogs() });
+      const fallback = memoryStore.getBlogs().map(normalizeBlogRowForResponse).filter((b) => isBlogPublished(b));
+      return res.status(200).json({ blogs: fallback });
     }
   });
 
-  // GET /api/blogs/:id (Public — supports lookup by either blog ID or canonical slug)
+  // GET /api/blogs/:id (Public — supports lookup by either blog ID or canonical slug; hides DRAFT from non-admins)
   app.get('/api/blogs/:id', async (req, res) => {
     try {
       const { id } = req.params;
       const target = decodeURIComponent(String(id || '')).trim();
+      const requestedLang = typeof req.query.language === 'string' && req.query.language.trim()
+        ? normalizeBlogLanguage(req.query.language)
+        : null;
+      const allowDrafts = canCallerViewDraftBlogs(req);
+
+      const matchesRequested = (b: any) => {
+        if (!allowDrafts && !isBlogPublished(b)) return false;
+        if (requestedLang && normalizeBlogLanguage(b.language) !== requestedLang) return false;
+        return true;
+      };
 
       if (isDbConnected() && db) {
         try {
@@ -9517,39 +9622,45 @@ export async function createApp(options: CreateAppOptions = {}) {
             'Query single blog by id'
           );
           if (rows.length > 0) {
-            const row = rows[0];
-            return res.status(200).json({
-              blog: {
-                ...row,
-                imageUrl: row.image,
-                tags: typeof row.tags === 'string' ? JSON.parse(row.tags) : (row.tags || []),
-              },
-            });
+            const normalized = normalizeBlogRowForResponse(rows[0]);
+            if (matchesRequested(normalized)) {
+              return res.status(200).json({ blog: normalized });
+            }
+            return res.status(404).json({ error: 'Blog post not found' });
           }
           const allDbBlogs = await withDbTimeout(
             db.select().from(blogs).orderBy(desc(blogs.publishedAt)),
             8000,
             'Query blogs for slug lookup'
           );
-          const slugMatched = allDbBlogs.find((b) => matchesBlogSlugOrId(b, target));
+          const slugMatched = allDbBlogs
+            .map(normalizeBlogRowForResponse)
+            .find((b) => matchesRequested(b) && matchesBlogSlugOrId(b, target));
           if (slugMatched) {
-            return res.status(200).json({
-              blog: {
-                ...slugMatched,
-                imageUrl: slugMatched.image,
-                tags: typeof slugMatched.tags === 'string' ? JSON.parse(slugMatched.tags) : (slugMatched.tags || []),
-              },
-            });
+            return res.status(200).json({ blog: slugMatched });
           }
         } catch (dbErr: any) {
           console.warn('[API] DB error finding blog:', dbErr.message);
         }
       }
 
+      const memById = memoryStore.getBlogById(target);
+      if (memById) {
+        const normalized = normalizeBlogRowForResponse(memById);
+        if (matchesRequested(normalized)) {
+          return res.status(200).json({ blog: normalized });
+        }
+        return res.status(404).json({ error: 'Blog post not found' });
+      }
+
       const memBlog =
-        memoryStore.getBlogById(target) ||
-        memoryStore.getBlogs().find((b) => matchesBlogSlugOrId(b, target)) ||
-        DEFAULT_20_BLOGS.find((b) => matchesBlogSlugOrId(b, target));
+        memoryStore
+          .getBlogs()
+          .map(normalizeBlogRowForResponse)
+          .find((b) => matchesRequested(b) && matchesBlogSlugOrId(b, target)) ||
+        DEFAULT_20_BLOGS.map(normalizeBlogRowForResponse).find(
+          (b) => matchesRequested(b) && matchesBlogSlugOrId(b, target)
+        );
       if (memBlog) {
         return res.status(200).json({ blog: memBlog });
       }
@@ -9568,6 +9679,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       const {
         title,
         slug: rawSlug,
+        seoTitle,
         excerpt,
         content,
         author,
@@ -9578,10 +9690,15 @@ export async function createApp(options: CreateAppOptions = {}) {
         altText,
         tags,
         featured,
+        status: rawStatus,
+        language: rawLanguage,
+        translationGroupId,
         metaDescription,
         focusKeyword,
+        shortTailKeywords,
         longTailKeywords,
         lsiKeywords,
+        nlpEntities,
         publishedAt: rawPublishedAt,
       } = req.body;
       if (!title || !content || !category) {
@@ -9589,17 +9706,24 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const now = new Date().toISOString();
+      const status = normalizeBlogStatus(rawStatus);
+      const language = normalizeBlogLanguage(rawLanguage);
       const slug = (typeof rawSlug === 'string' && rawSlug.trim())
         ? rawSlug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
         : ((title as string).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `post-${Date.now()}`);
       const imgUrl = (imageUrl || image || 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop&q=80').trim();
       const tagsArray: string[] = Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [category]);
+      const cleanTranslationGroupId =
+        typeof translationGroupId === 'string' && translationGroupId.trim()
+          ? translationGroupId.trim().slice(0, 120)
+          : null;
 
       const newBlog = {
         id: 'blog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         adminId: user.id || 'admin_shaka',
         title: title.trim(),
         slug,
+        seoTitle: typeof seoTitle === 'string' && seoTitle.trim() ? seoTitle.trim() : null,
         excerpt: excerpt?.trim() || title.trim(),
         content: content.trim(),
         author: (typeof author === 'string' && author.trim()) ? author.trim() : (user.name || 'Editorial Team'),
@@ -9607,14 +9731,19 @@ export async function createApp(options: CreateAppOptions = {}) {
         imageUrl: imgUrl,
         altText: typeof altText === 'string' ? altText.trim() : title.trim(),
         category: category.trim(),
+        status,
+        language,
+        translationGroupId: cleanTranslationGroupId,
         publishedAt: (typeof rawPublishedAt === 'string' && rawPublishedAt.trim()) ? rawPublishedAt.trim() : now,
         readTime: readTime?.trim() || '5 min read',
         tags: tagsArray,
         featured: !!featured,
         metaDescription: typeof metaDescription === 'string' ? metaDescription.trim() : (excerpt?.trim() || title.trim()),
         focusKeyword: typeof focusKeyword === 'string' ? focusKeyword.trim() : '',
+        shortTailKeywords: typeof shortTailKeywords === 'string' ? shortTailKeywords.trim() : '',
         longTailKeywords: typeof longTailKeywords === 'string' ? longTailKeywords.trim() : '',
         lsiKeywords: typeof lsiKeywords === 'string' ? lsiKeywords.trim() : '',
+        nlpEntities: typeof nlpEntities === 'string' ? nlpEntities.trim() : '',
         createdAt: now,
         updatedAt: now,
       };
@@ -9628,6 +9757,7 @@ export async function createApp(options: CreateAppOptions = {}) {
             adminId: newBlog.adminId,
             title: newBlog.title,
             slug: newBlog.slug,
+            seoTitle: newBlog.seoTitle,
             excerpt: newBlog.excerpt,
             content: newBlog.content,
             author: newBlog.author,
@@ -9637,10 +9767,15 @@ export async function createApp(options: CreateAppOptions = {}) {
             readTime: newBlog.readTime,
             tags: JSON.stringify(newBlog.tags),
             featured: newBlog.featured,
+            status: newBlog.status,
+            language: newBlog.language,
+            translationGroupId: newBlog.translationGroupId,
             metaDescription: newBlog.metaDescription,
             focusKeyword: newBlog.focusKeyword,
+            shortTailKeywords: newBlog.shortTailKeywords,
             longTailKeywords: newBlog.longTailKeywords,
             lsiKeywords: newBlog.lsiKeywords,
+            nlpEntities: newBlog.nlpEntities,
             publishedAt: newBlog.publishedAt,
             createdAt: newBlog.createdAt,
             updatedAt: newBlog.updatedAt,
@@ -9650,12 +9785,18 @@ export async function createApp(options: CreateAppOptions = {}) {
         }
       }
 
-      await logAudit('BLOG_CREATE', `Published new blog: "${newBlog.title}" (${newBlog.category})`, user.id, user.name, user.role, req);
-      invalidateSitemapCache();
-      queueIndexNowSubmission(
-        [`/blog/${encodeURIComponent(getBlogCanonicalSlug(newBlog))}`, '/blog'],
-        'blog_published'
+      await logAudit(
+        'BLOG_CREATE',
+        `${newBlog.status === 'DRAFT' ? 'Saved draft' : 'Published'} blog [${newBlog.language.toUpperCase()}]: "${newBlog.title}" (${newBlog.category})`,
+        user.id,
+        user.name,
+        user.role,
+        req
       );
+      invalidateSitemapCache();
+      if (newBlog.status === 'PUBLISHED') {
+        queueIndexNowSubmission([getBlogCanonicalPath(newBlog), '/blog'], 'blog_published');
+      }
 
       return res.status(201).json({ success: true, blog: newBlog });
     } catch (err: any) {
@@ -9672,6 +9813,22 @@ export async function createApp(options: CreateAppOptions = {}) {
       const body = { ...req.body };
       delete body.id;
       const now = new Date().toISOString();
+
+      if (body.status !== undefined) {
+        body.status = normalizeBlogStatus(body.status);
+      }
+      if (body.language !== undefined) {
+        body.language = normalizeBlogLanguage(body.language);
+      }
+      if (typeof body.slug === 'string' && body.slug.trim()) {
+        body.slug = body.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+      }
+      if (body.translationGroupId !== undefined) {
+        body.translationGroupId =
+          typeof body.translationGroupId === 'string' && body.translationGroupId.trim()
+            ? body.translationGroupId.trim().slice(0, 120)
+            : null;
+      }
 
       const parsedTags: string[] | undefined = Array.isArray(body.tags)
         ? body.tags
@@ -9696,9 +9853,10 @@ export async function createApp(options: CreateAppOptions = {}) {
         try {
           const dbCols: Record<string, any> = { updatedAt: now };
           const allowedBlogCols = [
-            'title', 'slug', 'excerpt', 'content', 'author', 'altText', 'category',
-            'readTime', 'featured', 'metaDescription', 'focusKeyword',
-            'longTailKeywords', 'lsiKeywords', 'publishedAt'
+            'title', 'slug', 'seoTitle', 'excerpt', 'content', 'author', 'altText', 'category',
+            'readTime', 'featured', 'status', 'language', 'translationGroupId',
+            'metaDescription', 'focusKeyword', 'shortTailKeywords',
+            'longTailKeywords', 'lsiKeywords', 'nlpEntities', 'publishedAt'
           ];
           for (const col of allowedBlogCols) {
             if (body[col] !== undefined) dbCols[col] = body[col];
@@ -9715,12 +9873,17 @@ export async function createApp(options: CreateAppOptions = {}) {
       invalidateSitemapCache();
       const blogForSlug =
         updated ||
-        (body.title ? { id, title: String(body.title), slug: body.slug || null } : null);
-      if (blogForSlug && blogForSlug.title) {
-        queueIndexNowSubmission(
-          [`/blog/${encodeURIComponent(getBlogCanonicalSlug(blogForSlug))}`, '/blog'],
-          'blog_updated'
-        );
+        (body.title
+          ? {
+              id,
+              title: String(body.title),
+              slug: body.slug || null,
+              language: body.language || 'en',
+              status: body.status || 'PUBLISHED',
+            }
+          : null);
+      if (blogForSlug && blogForSlug.title && isBlogPublished(blogForSlug)) {
+        queueIndexNowSubmission([getBlogCanonicalPath(blogForSlug), '/blog'], 'blog_updated');
       }
 
       return res.status(200).json({ success: true, blog: updated });
@@ -9774,6 +9937,8 @@ export async function createApp(options: CreateAppOptions = {}) {
               image: b.image,
               category: b.category,
               tags: JSON.stringify(b.tags),
+              status: 'PUBLISHED',
+              language: 'en',
               publishedAt: b.publishedAt,
               createdAt: b.publishedAt,
               updatedAt: b.publishedAt,
@@ -9785,6 +9950,8 @@ export async function createApp(options: CreateAppOptions = {}) {
                 image: b.image,
                 category: b.category,
                 tags: JSON.stringify(b.tags),
+                status: 'PUBLISHED',
+                language: 'en',
                 publishedAt: b.publishedAt,
                 updatedAt: new Date().toISOString(),
               }
@@ -9798,7 +9965,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       await logAudit('BLOG_SYNC_DEFAULTS', `Synchronized and seeded ${syncedBlogs.length} standard educational blogs`, user.id, user.name, user.role, req);
       invalidateSitemapCache();
       queueIndexNowSubmission(
-        ['/blog', ...syncedBlogs.map((b: any) => `/blog/${encodeURIComponent(getBlogCanonicalSlug(b))}`)],
+        ['/blog', ...syncedBlogs.map((b: any) => getBlogCanonicalPath(b))],
         'blog_sync_defaults'
       );
 
@@ -9816,12 +9983,31 @@ export async function createApp(options: CreateAppOptions = {}) {
   // DYNAMIC SITEMAP.XML & ROBOTS.TXT (SEO)
   // ==========================================
   const loadSitemapDatabaseRecords = async (): Promise<{
-    blogs: SitemapBlogInput[];
+    blogs: Array<SitemapBlogInput & Record<string, any>>;
     tutors: SitemapTutorInput[];
   }> => {
     // 1. Collect all published blog posts (PostgreSQL + memoryStore + DEFAULT_20_BLOGS fallback)
-    const blogMap = new Map<string, SitemapBlogInput>();
+    // Strictly exclude DRAFT / unpublished / archived posts from sitemap & public SSR
+    const blogMap = new Map<string, SitemapBlogInput & Record<string, any>>();
     let dbBlogsLoaded = false;
+
+    const toPublicBlogRecord = (row: any): (SitemapBlogInput & Record<string, any>) | null => {
+      if (!row || !row.id || !row.title) return null;
+      if (!isBlogPublished(row)) return null;
+      const normalized = normalizeBlogRowForResponse(row);
+      return {
+        ...normalized,
+        id: String(row.id),
+        title: String(row.title),
+        slug: normalized.slug || null,
+        language: normalized.language,
+        status: normalized.status,
+        isPublished: true,
+        publishedAt: row.publishedAt,
+        createdAt: row.createdAt || row.publishedAt,
+        updatedAt: row.updatedAt || row.publishedAt || row.createdAt,
+      };
+    };
 
     if (isDbConnected() && db) {
       try {
@@ -9833,13 +10019,8 @@ export async function createApp(options: CreateAppOptions = {}) {
         if (dbBlogRows.length > 0) {
           dbBlogsLoaded = true;
           for (const row of dbBlogRows) {
-            blogMap.set(row.id, {
-              id: row.id,
-              title: row.title,
-              publishedAt: row.publishedAt,
-              createdAt: row.createdAt,
-              updatedAt: row.updatedAt,
-            });
+            const pub = toPublicBlogRecord(row);
+            if (pub) blogMap.set(pub.id, pub);
           }
         }
       } catch (err: any) {
@@ -9851,26 +10032,14 @@ export async function createApp(options: CreateAppOptions = {}) {
     if (!dbBlogsLoaded) {
       const sourceBlogs = memBlogs.length > 0 ? memBlogs : DEFAULT_20_BLOGS;
       for (const b of sourceBlogs) {
-        blogMap.set(b.id, {
-          id: b.id,
-          title: b.title,
-          slug: (b as any).slug || null,
-          publishedAt: b.publishedAt,
-          createdAt: (b as any).createdAt || b.publishedAt,
-          updatedAt: (b as any).updatedAt || b.publishedAt,
-        });
+        const pub = toPublicBlogRecord(b);
+        if (pub) blogMap.set(pub.id, pub);
       }
     } else {
       for (const b of memBlogs) {
         if (!blogMap.has(b.id)) {
-          blogMap.set(b.id, {
-            id: b.id,
-            title: b.title,
-            slug: (b as any).slug || null,
-            publishedAt: b.publishedAt,
-            createdAt: (b as any).createdAt || b.publishedAt,
-            updatedAt: (b as any).updatedAt || b.publishedAt,
-          });
+          const pub = toPublicBlogRecord(b);
+          if (pub) blogMap.set(pub.id, pub);
         }
       }
     }
@@ -9999,7 +10168,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const { allTutors, slugMap, canonicalByRawId } = await loadMergedPublicTutorCatalog({
-        activeOnly: false,
+        activeOnly: true,
       });
       const lowerParam = rawParam.toLowerCase();
 
@@ -10014,10 +10183,46 @@ export async function createApp(options: CreateAppOptions = {}) {
         if (req.path !== canonicalPath) {
           const qIdx = req.originalUrl.indexOf('?');
           const querySuffix = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+          res.setHeader('Cache-Control', 'public, max-age=3600');
           return res.redirect(301, `${canonicalPath}${querySuffix}`);
         }
       }
 
+      return next();
+    } catch {
+      return next();
+    }
+  });
+
+  // 301 Permanent Redirect from legacy/ID blog paths (/blog/<id> or /:lang/blog/<id>) to canonical blog path
+  app.get(['/blog/:slugOrId', '/:lang(de|fr|ar)/blog/:slugOrId'], async (req, res, next) => {
+    try {
+      let rawParam = req.params.slugOrId || '';
+      try {
+        rawParam = decodeURIComponent(rawParam).trim();
+      } catch {
+        rawParam = String(req.params.slugOrId || '').trim();
+      }
+      if (!rawParam || rawParam.includes('.')) return next();
+
+      const reqLang = normalizeBlogLanguage(req.params.lang || 'en');
+      const { blogs: publishedBlogs } = await loadSitemapDatabaseRecords();
+      const sourceBlogs = publishedBlogs.length > 0 ? publishedBlogs : DEFAULT_20_BLOGS;
+      const matched =
+        sourceBlogs.find(
+          (b) => normalizeBlogLanguage((b as any).language) === reqLang && matchesBlogSlugOrId(b, rawParam)
+        ) ||
+        (reqLang === 'en' ? DEFAULT_20_BLOGS.find((b) => matchesBlogSlugOrId(b, rawParam)) : undefined);
+
+      if (matched) {
+        const canonicalPath = getBlogCanonicalPath(matched);
+        if (req.path !== canonicalPath) {
+          const qIdx = req.originalUrl.indexOf('?');
+          const querySuffix = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+          return res.redirect(301, `${canonicalPath}${querySuffix}`);
+        }
+      }
       return next();
     } catch {
       return next();
@@ -10036,9 +10241,8 @@ export async function createApp(options: CreateAppOptions = {}) {
     '- [Essay & Reference Checks](https://university-tutors.com/services/essay-reference-checks): Academic editing and citation verification.',
     '',
     '## Platform Pages',
-    '- [How It Works](https://university-tutors.com/how-it-works): Step-by-step guide to booking a tutor.',
-    '- [Pricing](https://university-tutors.com/pricing): Transparent hourly and package rates.',
-    '- [Get a Quote](https://university-tutors.com/get-quote): Request custom academic support.',
+    '- [Home & How It Works](https://university-tutors.com/): Step-by-step guide to booking a verified university tutor.',
+    '- [Get a Quote & Pricing](https://university-tutors.com/get-a-quote): Transparent hourly rates and custom academic support quotes.',
     '- [Find Verified Tutors](https://university-tutors.com/tutors): Browse 500+ vetted university subject mentors.',
     '- [Student Tools Hub](https://university-tutors.com/tools): Free 100% browser-based academic utilities.',
     '',
@@ -10112,7 +10316,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         identifier: 'urn:air:university-tutors.com:services:quote-request',
         displayName: 'Request a Tutoring & Coursework Milestone Quote',
         type: 'text/html',
-        url: 'https://university-tutors.com/get-quote',
+        url: 'https://university-tutors.com/get-a-quote',
         description:
           'Transparent pricing calculator and custom academic support quote request page for 1-on-1 tutoring sessions, assignment guidance, dissertation coaching, and semester coursework packages.',
         representativeQueries: [
@@ -10294,17 +10498,21 @@ export async function createApp(options: CreateAppOptions = {}) {
         try {
           const rawTemplate = fs.readFileSync(devIndexHtmlPath, 'utf-8');
           const transformedTemplate = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
-          const renderedHtml = await renderSeoHtml({
+          const rendered = await renderSeoHtml({
             reqPath: req.path,
+            reqOriginalUrl: req.originalUrl,
             templateHtml: transformedTemplate,
             loadMergedPublicTutorCatalog,
             loadSitemapDatabaseRecords,
           });
-          res.status(200);
+          res.status(rendered.statusCode);
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           res.setHeader('Link', '</.well-known/ard.json>; rel="ard"; type="application/json"');
-          return res.send(renderedHtml);
+          if (rendered.xRobotsTag) {
+            res.setHeader('X-Robots-Tag', rendered.xRobotsTag);
+          }
+          return res.send(rendered.html);
         } catch (err) {
           vite.ssrFixStacktrace(err as Error);
           return next(err);
@@ -10425,14 +10633,18 @@ export async function createApp(options: CreateAppOptions = {}) {
           if (!templateHtml) {
             return res.sendFile(prodIndexHtmlPath);
           }
-          const renderedHtml = await renderSeoHtml({
+          const rendered = await renderSeoHtml({
             reqPath: req.path,
+            reqOriginalUrl: req.originalUrl,
             templateHtml,
             loadMergedPublicTutorCatalog,
             loadSitemapDatabaseRecords,
           });
-          res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
-          return res.send(renderedHtml);
+          res.status(rendered.statusCode).setHeader('Content-Type', 'text/html; charset=utf-8');
+          if (rendered.xRobotsTag) {
+            res.setHeader('X-Robots-Tag', rendered.xRobotsTag);
+          }
+          return res.send(rendered.html);
         } catch (err) {
           console.error('[SSR-SEO] Production HTML render fallback:', (err as Error)?.message || err);
           return res.sendFile(prodIndexHtmlPath);

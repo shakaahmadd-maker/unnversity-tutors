@@ -1,10 +1,15 @@
 /**
  * Production SEO & Metadata Manager for university-tutors.com
  * Handles dynamic canonical URL normalization, parameter URL stripping,
- * OpenGraph synchronization, and hreflang verification.
+ * OpenGraph synchronization, <html lang/dir>, and dynamic hreflang management.
  */
 
 export const BASE_CANONICAL_DOMAIN = 'https://university-tutors.com';
+
+export interface HreflangLinkEntry {
+  hreflang: string;
+  href: string;
+}
 
 interface SeoMetadataOptions {
   title?: string;
@@ -15,6 +20,9 @@ interface SeoMetadataOptions {
   ogType?: 'website' | 'article' | 'profile';
   robots?: string;
   structuredData?: Record<string, any> | null;
+  hreflangLinks?: HreflangLinkEntry[] | null;
+  htmlLang?: string;
+  htmlDir?: 'ltr' | 'rtl';
 }
 
 /**
@@ -59,12 +67,60 @@ export function updateCanonicalTag(customCanonicalUrl?: string): void {
 }
 
 /**
- * Updates full page SEO meta elements, robots directives, and JSON-LD across client-side transitions
+ * Clears any stale <link rel="alternate" hreflang="..."> tags and inserts fresh ones
+ * on SPA navigation so pages without regional/translated equivalents never retain stale hreflang.
+ */
+export function updateHreflangTags(links?: HreflangLinkEntry[] | null): void {
+  if (typeof document === 'undefined') return;
+
+  document
+    .querySelectorAll<HTMLLinkElement>("link[rel='alternate'][hreflang]")
+    .forEach((node) => node.remove());
+
+  if (!links || links.length === 0) return;
+
+  const seen = new Set<string>();
+  for (const item of links) {
+    if (!item.hreflang || !item.href) continue;
+    const key = `${item.hreflang.toLowerCase()}|${item.href}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('hreflang', item.hreflang);
+    link.setAttribute('href', item.href);
+    link.setAttribute('data-seo-hreflang', 'true');
+    document.head.appendChild(link);
+  }
+}
+
+/**
+ * Updates full page SEO meta elements, robots directives, hreflang alternates,
+ * <html lang/dir>, and JSON-LD across client-side transitions.
  */
 export function updatePageSeo(options: SeoMetadataOptions): void {
   if (typeof document === 'undefined') return;
 
-  const { title, description, keywords, canonicalPath, ogImage, ogType, robots, structuredData } = options;
+  const {
+    title,
+    description,
+    keywords,
+    canonicalPath,
+    ogImage,
+    ogType,
+    robots,
+    structuredData,
+    hreflangLinks,
+    htmlLang,
+    htmlDir,
+  } = options;
+
+  // Always keep <html lang> and dir accurate across English & native-language blog routes
+  const resolvedLang = htmlLang || 'en';
+  const resolvedDir = htmlDir || (resolvedLang.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr');
+  document.documentElement.setAttribute('lang', resolvedLang);
+  document.documentElement.setAttribute('dir', resolvedDir);
 
   if (title) {
     document.title = title;
@@ -104,7 +160,8 @@ export function updatePageSeo(options: SeoMetadataOptions): void {
     if (ogTypeTag) ogTypeTag.setAttribute('content', ogType);
   }
 
-  const targetRobots = robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+  const targetRobots =
+    robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
   let robotsTag = document.querySelector<HTMLMetaElement>("meta[name='robots']");
   if (!robotsTag) {
     robotsTag = document.createElement('meta');
@@ -115,6 +172,9 @@ export function updatePageSeo(options: SeoMetadataOptions): void {
 
   const cleanCanonical = getCleanCanonicalUrl(canonicalPath);
   updateCanonicalTag(cleanCanonical);
+
+  // Always clear or set hreflang tags on every client navigation
+  updateHreflangTags(hreflangLinks ?? null);
 
   if (ogImage) {
     const ogImg = document.querySelector<HTMLMetaElement>("meta[property='og:image']");

@@ -824,17 +824,26 @@ export default function AdminDashboard({
   const [subjectTopic, setSubjectTopic] = useState('');
 
   const handleSaveStudioBlog = async (payload: BlogStudioSavePayload) => {
+    const isDraft = payload.status === 'DRAFT';
     if (editingStudioBlog && editingStudioBlog !== 'new') {
       if (onUpdateBlog) {
         await onUpdateBlog(editingStudioBlog.id, payload);
       }
-      setSelectedActionSuccess(`Updated "${payload.title}" in Blog Studio.`);
+      setSelectedActionSuccess(
+        isDraft
+          ? `Saved "${payload.title}" as Draft (hidden from public site).`
+          : `Updated "${payload.title}" live in Blog Studio.`
+      );
     } else {
       await onAddBlog({
         ...payload,
         adminId: currentUser.id,
       });
-      setSelectedActionSuccess(`Published "${payload.title}" from Blog Studio.`);
+      setSelectedActionSuccess(
+        isDraft
+          ? `Saved "${payload.title}" as Draft.`
+          : `Published "${payload.title}" [${(payload.language || 'en').toUpperCase()}] from Blog Studio.`
+      );
     }
     setEditingStudioBlog(null);
     setTimeout(() => {
@@ -3668,6 +3677,7 @@ export default function AdminDashboard({
             editingStudioBlog !== null ? (
               <AdminBlogStudio
                 initialBlog={editingStudioBlog === 'new' ? null : editingStudioBlog}
+                existingBlogs={blogs}
                 currentUserName={currentUser.name}
                 onBack={() => setEditingStudioBlog(null)}
                 onSaveBlog={handleSaveStudioBlog}
@@ -3930,7 +3940,21 @@ export default function AdminDashboard({
                                         className="w-12 h-12 rounded-xl object-cover border border-gray-150 shrink-0 shadow-xs"
                                       />
                                       <div className="space-y-0.5">
-                                        <h4 className="font-bold text-gray-950 group-hover:text-orange-600 transition-colors line-clamp-1">{b.title}</h4>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <h4 className="font-bold text-gray-950 group-hover:text-orange-600 transition-colors line-clamp-1">{b.title}</h4>
+                                          <span
+                                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${
+                                              String(b.status || 'PUBLISHED').toUpperCase() === 'DRAFT'
+                                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            }`}
+                                          >
+                                            {String(b.status || 'PUBLISHED').toUpperCase() === 'DRAFT' ? 'DRAFT' : 'LIVE'}
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                                            {String(b.language || 'en').toUpperCase()}
+                                          </span>
+                                        </div>
                                         <p className="text-gray-500 text-[11px] leading-normal line-clamp-2">{b.excerpt || b.content}</p>
                                       </div>
                                     </div>

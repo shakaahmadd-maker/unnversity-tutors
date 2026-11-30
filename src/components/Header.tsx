@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   GraduationCap,
   Menu,
@@ -10,23 +10,12 @@ import {
 } from 'lucide-react';
 import { User, UserRole } from '../types';
 import { resolveDedicatedServiceRoute, isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
-
-const ServicesDropdownPanel = lazy(() =>
-  import('./HeaderMenus').then((m) => ({ default: m.ServicesDropdownPanel }))
-);
-const ToolsDropdownPanel = lazy(() =>
-  import('./HeaderMenus').then((m) => ({ default: m.ToolsDropdownPanel }))
-);
-const MobileNavigationDrawer = lazy(() =>
-  import('./HeaderMenus').then((m) => ({ default: m.MobileNavigationDrawer }))
-);
-
-let menusPrefetched = false;
-function prefetchHeaderMenus() {
-  if (menusPrefetched) return;
-  menusPrefetched = true;
-  void import('./HeaderMenus');
-}
+import { SUPPORTED_COUNTRIES } from '../data/supportedCountries';
+import {
+  ServicesDropdownPanel,
+  ToolsDropdownPanel,
+  MobileNavigationDrawer,
+} from './HeaderMenus';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -109,29 +98,21 @@ export default function Header({
                 <span className="hidden md:inline text-gray-500 shrink-0">|</span>
                 <div className="hidden md:flex items-center gap-1.5 text-gray-200 shrink-0">
                   <span className="text-gray-300">🔥 Regional Online Tutoring:</span>
-                  {[
-                    { code: 'usa', label: 'USA 🇺🇸' },
-                    { code: 'canada', label: 'CA 🇨🇦' },
-                    { code: 'uk', label: 'UK 🇬🇧' },
-                    { code: 'uae', label: 'UAE 🇦🇪' },
-                    { code: 'ireland', label: 'IE 🇮🇪' },
-                    { code: 'australia', label: 'AU 🇦🇺' },
-                    { code: 'new-zealand', label: 'NZ 🇳🇿' },
-                    { code: 'singapore', label: 'SG 🇸🇬' },
-                  ].map((c) => (
+                  {SUPPORTED_COUNTRIES.map((c) => (
                     <a
-                      key={c.code}
-                      id={`header-country-${c.code}`}
-                      href={`/online-tutoring-${c.code}`}
+                      key={c.slug}
+                      id={`header-country-${c.slug}`}
+                      href={`/online-tutoring-${c.slug}`}
+                      title={`Online Tutoring in ${c.fullName} (${c.currencyCode})`}
                       onClick={(e) => {
                         if (!isModifiedAnchorClick(e)) {
                           e.preventDefault();
-                          handleLinkClick(`online-tutoring-${c.code}`);
+                          handleLinkClick(`online-tutoring-${c.slug}`);
                         }
                       }}
                       className="hover:text-orange-400 hover:underline cursor-pointer text-[10px] font-sans px-1 shrink-0"
                     >
-                      {c.label}
+                      {c.countryCode === 'US' ? 'USA' : c.countryCode === 'GB' ? 'UK' : c.countryCode === 'AE' ? 'UAE' : c.countryCode} {c.flag}
                     </a>
                   ))}
                 </div>
@@ -139,20 +120,78 @@ export default function Header({
             )}
           </div>
 
-          <a
-            id="header-whatsapp-fast-track-btn"
-            href="/whatsapp"
-            onClick={(e) => {
-              if (!isModifiedAnchorClick(e)) {
-                e.preventDefault();
-                handleLinkClick('whatsapp');
-              }
-            }}
-            className="touch-target-expand flex items-center gap-1.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 hover:text-white px-2.5 py-0.5 rounded border border-emerald-700/60 transition-colors font-sans font-semibold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <MessageCircle className="w-3 h-3 text-emerald-400 shrink-0" />
-            <span>WhatsApp (24/7)</span>
-          </a>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden xl:flex items-center gap-1.5 text-gray-300 shrink-0 text-[10px]">
+              <span>🌐 Language:</span>
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (!isModifiedAnchorClick(e)) {
+                    e.preventDefault();
+                    handleLinkClick('home');
+                  }
+                }}
+                className="hover:text-white underline"
+              >
+                EN
+              </a>
+              <span>|</span>
+              <a
+                href="/de/online-nachhilfe"
+                onClick={(e) => {
+                  if (!isModifiedAnchorClick(e)) {
+                    e.preventDefault();
+                    handleLinkClick('localized-de');
+                  }
+                }}
+                className="hover:text-white underline"
+              >
+                Deutsch
+              </a>
+              <span>|</span>
+              <a
+                href="/fr/soutien-universitaire"
+                onClick={(e) => {
+                  if (!isModifiedAnchorClick(e)) {
+                    e.preventDefault();
+                    handleLinkClick('localized-fr');
+                  }
+                }}
+                className="hover:text-white underline"
+              >
+                Français
+              </a>
+              <span>|</span>
+              <a
+                href="/ar/online-tutoring"
+                onClick={(e) => {
+                  if (!isModifiedAnchorClick(e)) {
+                    e.preventDefault();
+                    handleLinkClick('localized-ar');
+                  }
+                }}
+                className="hover:text-white underline"
+              >
+                العربية
+              </a>
+            </div>
+
+            <a
+              id="header-whatsapp-fast-track-btn"
+              href="/whatsapp"
+              rel="nofollow"
+              onClick={(e) => {
+                if (!isModifiedAnchorClick(e)) {
+                  e.preventDefault();
+                  handleLinkClick('whatsapp');
+                }
+              }}
+              className="touch-target-expand flex items-center gap-1.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 hover:text-white px-2.5 py-0.5 rounded border border-emerald-700/60 transition-colors font-sans font-semibold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <MessageCircle className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span>WhatsApp (24/7)</span>
+            </a>
+          </div>
         </div>
       </div>
 
@@ -192,7 +231,7 @@ export default function Header({
 
           {/* Desktop Navigation Links */}
           {isLgUp && (
-            <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 shrink-0" onPointerEnter={prefetchHeaderMenus}>
+            <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 shrink-0">
               <a
                 id="nav-home"
                 href="/"
@@ -221,10 +260,8 @@ export default function Header({
                   id="nav-services-dropdown"
                   aria-expanded={isServicesDropdownOpen}
                   aria-haspopup="menu"
-                  onFocus={prefetchHeaderMenus}
                   onClick={() => setIsServicesDropdownOpen(!isServicesDropdownOpen)}
                   onMouseEnter={() => {
-                    prefetchHeaderMenus();
                     setIsServicesDropdownOpen(true);
                   }}
                   className={`text-[13px] xl:text-sm font-semibold tracking-wide transition-colors cursor-pointer flex items-center gap-1 min-h-[44px] whitespace-nowrap shrink-0 ${
@@ -243,12 +280,10 @@ export default function Header({
                 </button>
 
                 {isServicesDropdownOpen && (
-                  <Suspense fallback={null}>
-                    <ServicesDropdownPanel
-                      activeView={activeView}
-                      onLinkClick={handleLinkClick}
-                    />
-                  </Suspense>
+                  <ServicesDropdownPanel
+                    activeView={activeView}
+                    onLinkClick={handleLinkClick}
+                  />
                 )}
               </div>
 
@@ -262,10 +297,8 @@ export default function Header({
                   id="nav-tools-dropdown"
                   aria-expanded={isToolsDropdownOpen}
                   aria-haspopup="menu"
-                  onFocus={prefetchHeaderMenus}
                   onClick={() => setIsToolsDropdownOpen(!isToolsDropdownOpen)}
                   onMouseEnter={() => {
-                    prefetchHeaderMenus();
                     setIsToolsDropdownOpen(true);
                   }}
                   className={`text-[13px] xl:text-sm font-semibold tracking-wide transition-colors cursor-pointer flex items-center gap-1 min-h-[44px] whitespace-nowrap shrink-0 ${
@@ -279,12 +312,10 @@ export default function Header({
                 </button>
 
                 {isToolsDropdownOpen && (
-                  <Suspense fallback={null}>
-                    <ToolsDropdownPanel
-                      activeView={activeView}
-                      onLinkClick={handleLinkClick}
-                    />
-                  </Suspense>
+                  <ToolsDropdownPanel
+                    activeView={activeView}
+                    onLinkClick={handleLinkClick}
+                  />
                 )}
               </div>
 
@@ -399,8 +430,6 @@ export default function Header({
               )}
               <button
                 id="mob-nav-menu-toggle"
-                onPointerEnter={prefetchHeaderMenus}
-                onTouchStart={prefetchHeaderMenus}
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 aria-expanded={isMenuOpen}
                 className="text-gray-650 p-2.5 rounded-xl hover:bg-gray-100 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
@@ -415,17 +444,15 @@ export default function Header({
 
       {/* Mobile Drawer */}
       {isMenuOpen && (
-        <Suspense fallback={null}>
-          <MobileNavigationDrawer
-            activeView={activeView}
-            currentUser={currentUser}
-            navLinks={NAV_LINKS}
-            onLinkClick={handleLinkClick}
-            onLogout={onLogout}
-            onCloseMenu={() => setIsMenuOpen(false)}
-            onOpenBecomeTutor={onOpenBecomeTutor}
-          />
-        </Suspense>
+        <MobileNavigationDrawer
+          activeView={activeView}
+          currentUser={currentUser}
+          navLinks={NAV_LINKS}
+          onLinkClick={handleLinkClick}
+          onLogout={onLogout}
+          onCloseMenu={() => setIsMenuOpen(false)}
+          onOpenBecomeTutor={onOpenBecomeTutor}
+        />
       )}
     </header>
   );

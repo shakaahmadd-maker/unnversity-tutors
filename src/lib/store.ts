@@ -826,9 +826,11 @@ export class AppStore {
         const usersUrl = needsFullDirectoryImmediately
           ? '/api/users?page=1&limit=2500'
           : '/api/users?role=tutor&page=1&limit=12';
-        const blogsUrl = needsFullDirectoryImmediately
-          ? '/api/blogs?page=1&limit=30'
-          : '/api/blogs?page=1&limit=12';
+        const blogsUrl = isStaffUser(this.currentUser)
+          ? '/api/blogs?page=1&limit=100&includeDrafts=true'
+          : needsFullDirectoryImmediately
+            ? '/api/blogs?page=1&limit=50'
+            : '/api/blogs?page=1&limit=12';
 
         const usersPromise = shouldSkipDirectoryFetch
           ? Promise.resolve()

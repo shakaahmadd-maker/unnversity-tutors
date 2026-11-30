@@ -185,11 +185,12 @@ export const auditLogs = pgTable('audit_logs', {
   index('idx_audit_logs_action').on(table.action),
 ]);
 
-// 7. Blogs Table (Educational Blog Articles & Academic Guides)
+// 7. Blogs Table (Educational Blog Articles & Academic Guides — English + Native Language Hybrid)
 export const blogs = pgTable('blogs', {
   id: text('id').primaryKey(),
   adminId: text('admin_id').notNull(),
   title: text('title').notNull(),
+  seoTitle: text('seo_title'),
   slug: text('slug'),
   excerpt: text('excerpt'),
   content: text('content').notNull(),
@@ -200,10 +201,15 @@ export const blogs = pgTable('blogs', {
   tags: text('tags').notNull(), // JSON stringified array of tags
   readTime: text('read_time'),
   featured: boolean('featured').default(false),
+  status: text('status').notNull().default('PUBLISHED'), // 'DRAFT' | 'PUBLISHED'
+  language: text('language').notNull().default('en'), // 'en' | 'de' | 'fr' | 'ar'
+  translationGroupId: text('translation_group_id'),
   metaDescription: text('meta_description'),
   focusKeyword: text('focus_keyword'),
+  shortTailKeywords: text('short_tail_keywords'),
   longTailKeywords: text('long_tail_keywords'),
   lsiKeywords: text('lsi_keywords'),
+  nlpEntities: text('nlp_entities'),
   publishedAt: text('published_at').notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at'),
@@ -211,6 +217,9 @@ export const blogs = pgTable('blogs', {
   index('idx_blogs_published_at').on(table.publishedAt),
   index('idx_blogs_category').on(table.category),
   index('idx_blogs_slug').on(table.slug),
+  index('idx_blogs_status').on(table.status),
+  index('idx_blogs_language').on(table.language),
+  index('idx_blogs_translation_group').on(table.translationGroupId),
 ]);
 
 // 8. Tutors Table (Comprehensive Tutor Directory with Searchable Keywords and Zero Duplicates)

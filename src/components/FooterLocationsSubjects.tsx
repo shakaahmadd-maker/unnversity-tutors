@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
+import { SUPPORTED_COUNTRIES } from '../data/supportedCountries';
 
 interface FooterLocationsSubjectsProps {
   onNavigateLocation: (locationName: string) => void;
@@ -18,63 +19,33 @@ export default function FooterLocationsSubjects({
   const [isLocationsOpen, setIsLocationsOpen] = useState(false);
   const [isSubjectsOpen, setIsSubjectsOpen] = useState(false);
 
-  const countriesList = [
-    { name: 'USA Online Tutoring', slug: 'usa', flag: '🇺🇸' },
-    { name: 'Canada Online Tutoring', slug: 'canada', flag: '🇨🇦' },
-    { name: 'UK Online Tutoring', slug: 'uk', flag: '🇬🇧' },
-    { name: 'UAE Online Tutoring', slug: 'uae', flag: '🇦🇪' },
-    { name: 'Ireland Online Tutoring', slug: 'ireland', flag: '🇮🇪' },
-    { name: 'Australia Online Tutoring', slug: 'australia', flag: '🇦🇺' },
-    { name: 'New Zealand Online Tutoring', slug: 'new-zealand', flag: '🇳🇿' },
-    { name: 'Singapore Online Tutoring', slug: 'singapore', flag: '🇸🇬' },
-  ];
+  const countriesList = SUPPORTED_COUNTRIES.map((c) => ({
+    name: `${c.name} Online Tutoring`,
+    shortName: c.shortName,
+    slug: c.slug,
+    flag: c.flag,
+    currencyCode: c.currencyCode,
+  }));
 
   const specializedCategories = [
     {
       title: 'Assignment Guidance',
       slugBase: 'assignment-guidance',
       desc: '1-on-1 rubric analysis & planning',
-      countries: [
-        { name: 'USA', slug: 'usa', flag: '🇺🇸' },
-        { name: 'Canada', slug: 'canada', flag: '🇨🇦' },
-        { name: 'UK', slug: 'uk', flag: '🇬🇧' },
-        { name: 'UAE', slug: 'uae', flag: '🇦🇪' },
-        { name: 'Ireland', slug: 'ireland', flag: '🇮🇪' },
-        { name: 'Australia', slug: 'australia', flag: '🇦🇺' },
-        { name: 'New Zealand', slug: 'new-zealand', flag: '🇳🇿' },
-        { name: 'Singapore', slug: 'singapore', flag: '🇸🇬' },
-      ]
+      countries: SUPPORTED_COUNTRIES,
     },
     {
       title: 'Coursework Tutoring',
       slugBase: 'coursework-tutoring',
       desc: 'Continuous assessment & modular support',
-      countries: [
-        { name: 'USA', slug: 'usa', flag: '🇺🇸' },
-        { name: 'Canada', slug: 'canada', flag: '🇨🇦' },
-        { name: 'UK', slug: 'uk', flag: '🇬🇧' },
-        { name: 'UAE', slug: 'uae', flag: '🇦🇪' },
-        { name: 'Ireland', slug: 'ireland', flag: '🇮🇪' },
-        { name: 'Australia', slug: 'australia', flag: '🇦🇺' },
-        { name: 'New Zealand', slug: 'new-zealand', flag: '🇳🇿' },
-        { name: 'Singapore', slug: 'singapore', flag: '🇸🇬' },
-      ]
+      countries: SUPPORTED_COUNTRIES,
     },
     {
       title: 'Writing Tutoring',
       slugBase: 'writing-tutoring',
       desc: 'Academic essay & thesis writing skills',
-      countries: [
-        { name: 'USA', slug: 'usa', flag: '🇺🇸' },
-        { name: 'Canada', slug: 'canada', flag: '🇨🇦' },
-        { name: 'UK', slug: 'uk', flag: '🇬🇧' },
-        { name: 'UAE', slug: 'uae', flag: '🇦🇪' },
-        { name: 'Ireland', slug: 'ireland', flag: '🇮🇪' },
-        { name: 'Australia', slug: 'australia', flag: '🇦🇺' },
-        { name: 'New Zealand', slug: 'new-zealand', flag: '🇳🇿' },
-        { name: 'Singapore', slug: 'singapore', flag: '🇸🇬' },
-      ]
-    }
+      countries: SUPPORTED_COUNTRIES,
+    },
   ];
 
   const usaCities = [
@@ -171,16 +142,31 @@ export default function FooterLocationsSubjects({
       ],
     },
     {
-      code: 'AE',
-      label: 'UAE &',
-      secondaryCode: 'SA',
-      secondaryLabel: 'KSA',
+      code: 'GCC',
+      label: 'Gulf (UAE, KSA, QA, KW, BH, OM)',
       cities: [
         { name: 'Dubai Tutoring', city: 'Dubai, UAE' },
         { name: 'Abu Dhabi Tutoring', city: 'Abu Dhabi, UAE' },
-        { name: 'Sharjah Tutoring', city: 'Sharjah, UAE' },
-        { name: 'Riyadh Tutoring', city: 'Riyadh, KSA' },
-        { name: 'Jeddah Tutoring', city: 'Jeddah, KSA' },
+        { name: 'Riyadh Tutoring', city: 'Riyadh, Saudi Arabia' },
+        { name: 'Jeddah Tutoring', city: 'Jeddah, Saudi Arabia' },
+        { name: 'Doha Tutoring', city: 'Doha, Qatar' },
+        { name: 'Kuwait City Tutoring', city: 'Kuwait City, Kuwait' },
+        { name: 'Manama Tutoring', city: 'Manama, Bahrain' },
+        { name: 'Muscat Tutoring', city: 'Muscat, Oman' },
+      ],
+    },
+    {
+      code: 'EU',
+      label: 'Germany, France, NL, Spain & Italy',
+      cities: [
+        { name: 'Munich Tutoring', city: 'Munich, Germany' },
+        { name: 'Berlin Tutoring', city: 'Berlin, Germany' },
+        { name: 'Paris Tutoring', city: 'Paris, France' },
+        { name: 'Amsterdam Tutoring', city: 'Amsterdam, Netherlands' },
+        { name: 'Madrid Tutoring', city: 'Madrid, Spain' },
+        { name: 'Barcelona Tutoring', city: 'Barcelona, Spain' },
+        { name: 'Milan Tutoring', city: 'Milan, Italy' },
+        { name: 'Rome Tutoring', city: 'Rome, Italy' },
       ],
     },
   ];
@@ -236,6 +222,20 @@ export default function FooterLocationsSubjects({
         { name: 'Wellington', city: 'Wellington, New Zealand' },
       ],
     },
+    {
+      code: 'APAC / ZA',
+      label: 'Japan, South Korea, India & South Africa',
+      cities: [
+        { name: 'Tokyo Tutoring', city: 'Tokyo, Japan' },
+        { name: 'Seoul Tutoring', city: 'Seoul, South Korea' },
+        { name: 'Daejeon Tutoring', city: 'Daejeon, South Korea' },
+        { name: 'New Delhi Tutoring', city: 'New Delhi, India' },
+        { name: 'Mumbai Tutoring', city: 'Mumbai, India' },
+        { name: 'Bengaluru Tutoring', city: 'Bengaluru, India' },
+        { name: 'Cape Town Tutoring', city: 'Cape Town, South Africa' },
+        { name: 'Johannesburg Tutoring', city: 'Johannesburg, South Africa' },
+      ],
+    },
   ];
 
   const subjectsCol1 = [
@@ -279,7 +279,7 @@ export default function FooterLocationsSubjects({
             <span>🌍</span>
             <span>Dedicated Country Online Tutoring Portals</span>
           </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
             {countriesList.map((c) => (
               <a
                 key={c.slug}
@@ -294,7 +294,7 @@ export default function FooterLocationsSubjects({
                 className="bg-white border border-slate-200 hover:border-orange-500 hover:bg-orange-50/50 p-2.5 min-h-[44px] rounded-xl text-center transition-all shadow-2xs group cursor-pointer block"
               >
                 <div className="text-lg mb-1 group-hover:scale-115 transition-transform">{c.flag}</div>
-                <div className="text-[11px] font-bold text-slate-800 group-hover:text-orange-650 line-clamp-1 leading-tight">{c.name.replace(' Online Tutoring', '')}</div>
+                <div className="text-[11px] font-bold text-slate-800 group-hover:text-orange-650 line-clamp-1 leading-tight">{c.shortName}</div>
                 <div className="text-[9px] text-slate-600 font-medium">Online Tutoring</div>
               </a>
             ))}
@@ -376,7 +376,7 @@ export default function FooterLocationsSubjects({
                   Popular International Locations
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Browse 100+ city tutoring directories across the US, UK, Canada, Australia, Ireland, UAE &amp; Singapore
+                  Browse 120+ city tutoring directories across 23 countries in North America, Europe, the Gulf, Asia-Pacific &amp; Africa
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">
@@ -423,7 +423,7 @@ export default function FooterLocationsSubjects({
                       <span className="text-[11px] sm:text-[13px] font-bold tracking-tight">
                         {group.label}
                       </span>
-                      {group.secondaryCode && (
+                      {'secondaryCode' in group && 'secondaryLabel' in group && group.secondaryCode && (
                         <>
                           <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight text-slate-700">
                             {group.secondaryCode}

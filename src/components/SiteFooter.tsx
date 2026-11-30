@@ -265,26 +265,26 @@ export default function SiteFooter({ onNavigate, onOpenBecomeTutor }: SiteFooter
               <ul className="space-y-2.5 font-medium">
                 <li>
                   <a
-                    href="/tutors-directory?subject=Mathematics"
-                    onClick={(e) => handleNav(e, 'subject:Mathematics')}
+                    href="/tools/math"
+                    onClick={(e) => handleNav(e, 'tools/math')}
                     className="text-slate-700 hover:text-[#EA580C] transition-colors block cursor-pointer"
                   >
-                    1-on-1 Math Tutoring
+                    1-on-1 Math Tutoring &amp; Solvers
                   </a>
                 </li>
                 <li>
                   <a
-                    href="/tutors-directory?subject=Statistics"
-                    onClick={(e) => handleNav(e, 'subject:Statistics')}
+                    href="/services/1-on-1-live-tutoring"
+                    onClick={(e) => handleNav(e, 'service-1on1')}
                     className="text-slate-700 hover:text-[#EA580C] transition-colors block cursor-pointer"
                   >
-                    Statistics &amp; SPSS/R Help
+                    Statistics &amp; SPSS/R Live Help
                   </a>
                 </li>
                 <li>
                   <a
-                    href="/tutors-directory?subject=Calculus"
-                    onClick={(e) => handleNav(e, 'subject:Calculus')}
+                    href="/services/coursework-track"
+                    onClick={(e) => handleNav(e, 'service-coursework')}
                     className="text-slate-700 hover:text-[#EA580C] transition-colors block cursor-pointer"
                   >
                     Calculus &amp; Engineering Coaching
@@ -301,11 +301,11 @@ export default function SiteFooter({ onNavigate, onOpenBecomeTutor }: SiteFooter
                 </li>
                 <li>
                   <a
-                    href="/tutors-directory?subject=Biology"
-                    onClick={(e) => handleNav(e, 'subject:Biology')}
+                    href="/tools/biology"
+                    onClick={(e) => handleNav(e, 'tools/biology')}
                     className="text-slate-700 hover:text-[#EA580C] transition-colors block cursor-pointer"
                   >
-                    Biology &amp; Chemistry Tutors
+                    Biology &amp; Chemistry Tutors &amp; Labs
                   </a>
                 </li>
                 <li>

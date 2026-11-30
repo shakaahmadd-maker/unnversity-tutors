@@ -35,7 +35,17 @@ import {
   resolveDedicatedServiceRoute,
   isModifiedAnchorClick,
 } from '../data/dedicatedServiceRoutes';
-import { getBlogCanonicalSlug, matchesBlogSlugOrId } from '../utils/blogSlug';
+import {
+  BLOG_LANGUAGE_META,
+  getBlogCanonicalPath,
+  getBlogCanonicalSlug,
+  getBlogViewKey,
+  isBlogPublished,
+  matchesBlogSlugOrId,
+  normalizeBlogLanguage,
+  parseBlogRoutePath,
+  parseKeywordCsv,
+} from '../utils/blogSlug';
 import { apiFetch } from '../lib/apiClient';
 import { renderBlogStudioMarkdown } from '../utils/blogMarkdown';
 
@@ -210,16 +220,26 @@ export default function MarketingSubpages({
   const [contactFile, setContactFile] = useState<string>('');
   const [contactSuccess, setContactSuccess] = useState(false);
 
+  const publicBlogs = blogs.filter((b) => isBlogPublished(b));
+
   // Blog Details & Search State
   const [selectedBlog, setSelectedBlog] = useState<Blog | null>(() => {
-    if (!activeView.startsWith('blog/')) return null;
-    const slugPart = activeView.slice('blog/'.length);
-    const localMatch = blogs.find((b) => matchesBlogSlugOrId(b, slugPart));
+    const parsedRoute = parseBlogRoutePath(activeView);
+    if (!parsedRoute) return null;
+    const localMatch = publicBlogs.find(
+      (b) => normalizeBlogLanguage(b.language) === parsedRoute.language && matchesBlogSlugOrId(b, parsedRoute.slugOrId)
+    );
     if (localMatch) return localMatch;
     if (typeof window !== 'undefined') {
       const ssrData = (window as Window & { __INITIAL_SSR_DATA__?: { routeType?: string; blog?: Blog } })
         .__INITIAL_SSR_DATA__;
-      if (ssrData?.routeType === 'blog-post' && ssrData.blog && matchesBlogSlugOrId(ssrData.blog, slugPart)) {
+      if (
+        ssrData?.routeType === 'blog-post' &&
+        ssrData.blog &&
+        isBlogPublished(ssrData.blog) &&
+        normalizeBlogLanguage(ssrData.blog.language) === parsedRoute.language &&
+        matchesBlogSlugOrId(ssrData.blog, parsedRoute.slugOrId)
+      ) {
         return ssrData.blog;
       }
     }
@@ -283,9 +303,13 @@ export default function MarketingSubpages({
     const matchedDedicated = resolveDedicatedServiceRoute(activeView);
     setSelectedServiceId(matchedDedicated ? matchedDedicated.id : null);
 
-    if (activeView.startsWith('blog/')) {
-      const slugPart = activeView.slice('blog/'.length);
-      const localMatch = blogs.find((b) => matchesBlogSlugOrId(b, slugPart));
+    const parsedBlogRoute = parseBlogRoutePath(activeView);
+    if (parsedBlogRoute) {
+      const localMatch = publicBlogs.find(
+        (b) =>
+          normalizeBlogLanguage(b.language) === parsedBlogRoute.language &&
+          matchesBlogSlugOrId(b, parsedBlogRoute.slugOrId)
+      );
       if (localMatch) {
         setSelectedBlog(localMatch);
         return;
@@ -294,10 +318,12 @@ export default function MarketingSubpages({
       let cancelled = false;
       void (async () => {
         try {
-          const res = await apiFetch(`/api/blogs/${encodeURIComponent(slugPart)}`);
+          const res = await apiFetch(
+            `/api/blogs/${encodeURIComponent(parsedBlogRoute.slugOrId)}?language=${encodeURIComponent(parsedBlogRoute.language)}`
+          );
           if (!cancelled && res.ok) {
             const data = await res.json();
-            if (data?.blog) {
+            if (data?.blog && isBlogPublished(data.blog)) {
               const raw = data.blog;
               const normalized: Blog = {
                 ...raw,
@@ -344,8 +370,8 @@ export default function MarketingSubpages({
   }, [onNavigate]);
 
   const handleCopyCitation = (blog: Blog) => {
-    const canonicalSlug = getBlogCanonicalSlug(blog);
-    const citationText = `University-Tutors. (2026). ${blog.title}. Academic Guides & Mentorship Articles. Retrieved from https://university-tutors.com/blog/${canonicalSlug}`;
+    const canonicalPath = getBlogCanonicalPath(blog);
+    const citationText = `University-Tutors. (2026). ${blog.title}. Academic Guides & Mentorship Articles. Retrieved from https://university-tutors.com${canonicalPath}`;
     navigator.clipboard.writeText(citationText);
     setCopiedId(blog.id);
     setTimeout(() => setCopiedId(null), 2500);
@@ -1207,7 +1233,7 @@ export default function MarketingSubpages({
       )}
 
       {/* ==================== 6. BLOG SYSTEM SECTION ==================== */}
-      {(activeView === 'blog' || activeView.startsWith('blog/')) && (
+      {(activeView === 'blog' || Boolean(parseBlogRoutePath(activeView))) && (
         <section
           id="blog-section"
           className="py-16 md:py-24 container mx-auto px-4 md:px-8 max-w-7xl text-left animate-fade-in animate-duration-300"
@@ -1261,7 +1287,7 @@ export default function MarketingSubpages({
                     'APA Guidelines',
                     'Mathematics Tricks',
                     'Legal Disclaimers',
-                    ...blogs.map((b) => b.category).filter(Boolean),
+                    ...publicBlogs.map((b) => b.category).filter(Boolean),
                   ])
                 ).map((cat) => (
                   <button
@@ -1343,7 +1369,7 @@ export default function MarketingSubpages({
               </div>
 
               {/* Filtered Grid */}
-              {blogs.filter((b) => {
+              {publicBlogs.filter((b) => {
                 const matchesCat = blogActiveCategory === 'All' || b.category === blogActiveCategory;
                 const matchesSearch =
                   b.title.toLowerCase().includes(blogSearchQuery.toLowerCase()) ||
@@ -1369,7 +1395,7 @@ export default function MarketingSubpages({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
-                  {blogs
+                  {publicBlogs
                     .filter((b) => {
                       const matchesCat = blogActiveCategory === 'All' || b.category === blogActiveCategory;
                       const matchesSearch =
@@ -1379,12 +1405,15 @@ export default function MarketingSubpages({
                       return matchesCat && matchesSearch;
                     })
                     .map((b) => {
-                      const blogSlug = getBlogCanonicalSlug(b);
-                      const blogHref = `/blog/${encodeURIComponent(blogSlug)}`;
+                      const blogHref = getBlogCanonicalPath(b);
+                      const blogView = getBlogViewKey(b);
+                      const blogLang = normalizeBlogLanguage(b.language);
                       return (
                       <article
                         key={b.id}
                         id={`blog-preview-card-${b.id}`}
+                        lang={blogLang}
+                        dir={BLOG_LANGUAGE_META[blogLang].dir}
                         className="bg-white border border-gray-150 rounded-3xl overflow-hidden shadow-xs hover:border-orange-200 hover:shadow-md transition-all flex flex-col justify-between group"
                       >
                         <div>
@@ -1394,7 +1423,7 @@ export default function MarketingSubpages({
                               if (!isModifiedAnchorClick(e)) {
                                 e.preventDefault();
                                 setSelectedBlog(b);
-                                onNavigate(`blog/${blogSlug}`);
+                                onNavigate(blogView);
                                 window.scrollTo({ top: 0, behavior: 'instant' });
                               }
                             }}
@@ -1412,10 +1441,15 @@ export default function MarketingSubpages({
                             />
                           </a>
                           <div className="p-6 space-y-3">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex flex-wrap items-center gap-2.5">
                               <span className="text-[10px] font-semibold tracking-wider text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full uppercase">
                                 {b.category}
                               </span>
+                              {blogLang !== 'en' && (
+                                <span className="text-[10px] font-bold tracking-wider text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                                  {BLOG_LANGUAGE_META[blogLang].nativeLabel}
+                                </span>
+                              )}
                               <time dateTime={b.publishedAt} className="text-[10px] text-gray-600 font-mono">
                                 {new Date(b.publishedAt).toLocaleDateString()}
                               </time>
@@ -1427,7 +1461,7 @@ export default function MarketingSubpages({
                                   if (!isModifiedAnchorClick(e)) {
                                     e.preventDefault();
                                     setSelectedBlog(b);
-                                    onNavigate(`blog/${blogSlug}`);
+                                    onNavigate(blogView);
                                     window.scrollTo({ top: 0, behavior: 'instant' });
                                   }
                                 }}
@@ -1436,7 +1470,7 @@ export default function MarketingSubpages({
                                 {b.title}
                               </a>
                             </h2>
-                            <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">{b.content}</p>
+                            <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">{b.excerpt || b.content}</p>
                           </div>
                         </div>
 
@@ -1454,7 +1488,7 @@ export default function MarketingSubpages({
                               if (!isModifiedAnchorClick(e)) {
                                 e.preventDefault();
                                 setSelectedBlog(b);
-                                onNavigate(`blog/${blogSlug}`);
+                                onNavigate(blogView);
                                 window.scrollTo({ top: 0, behavior: 'instant' });
                               }
                             }}
@@ -1492,18 +1526,59 @@ export default function MarketingSubpages({
                 </a>
 
                 <div className="text-[10px] text-gray-600 font-medium font-mono hidden md:block">
-                  Reference: https://university-tutors.com/blog/{getBlogCanonicalSlug(selectedBlog)}
+                  Reference: https://university-tutors.com{getBlogCanonicalPath(selectedBlog)}
                 </div>
               </div>
 
               {/* Core Page Columns */}
+              {(() => {
+                const selectedLang = normalizeBlogLanguage(selectedBlog.language);
+                const selectedLangMeta = BLOG_LANGUAGE_META[selectedLang];
+                const translationSiblings = selectedBlog.translationGroupId
+                  ? publicBlogs.filter(
+                      (b) =>
+                        b.translationGroupId &&
+                        b.translationGroupId === selectedBlog.translationGroupId &&
+                        b.id !== selectedBlog.id
+                    )
+                  : [];
+                const shortTailList = parseKeywordCsv(selectedBlog.shortTailKeywords);
+                const longTailList = parseKeywordCsv(selectedBlog.longTailKeywords);
+                const lsiList = parseKeywordCsv(selectedBlog.lsiKeywords);
+                const nlpList = parseKeywordCsv(selectedBlog.nlpEntities);
+                const hasSeoKeywordArchitecture =
+                  Boolean(selectedBlog.focusKeyword) ||
+                  shortTailList.length > 0 ||
+                  longTailList.length > 0 ||
+                  lsiList.length > 0 ||
+                  nlpList.length > 0;
+
+                const relatedGuides = [
+                  ...publicBlogs.filter(
+                    (ob) => ob.id !== selectedBlog.id && normalizeBlogLanguage(ob.language) === selectedLang
+                  ),
+                  ...publicBlogs.filter(
+                    (ob) => ob.id !== selectedBlog.id && normalizeBlogLanguage(ob.language) !== selectedLang
+                  ),
+                ].slice(0, 5);
+
+                return (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 pt-4">
-                <article className="lg:col-span-8 space-y-6">
+                <article
+                  lang={selectedLang}
+                  dir={selectedLangMeta.dir}
+                  className="lg:col-span-8 space-y-6"
+                >
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-[10px] font-bold tracking-widest text-orange-700 bg-orange-100 px-3 py-1.5 rounded-full uppercase">
                         {selectedBlog.category}
                       </span>
+                      {selectedLang !== 'en' && (
+                        <span className="text-[10px] font-bold tracking-wider text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">
+                          {selectedLangMeta.nativeLabel}
+                        </span>
+                      )}
                       <time
                         dateTime={selectedBlog.publishedAt}
                         className="text-xs text-gray-600 font-mono flex items-center gap-1"
@@ -1516,6 +1591,34 @@ export default function MarketingSubpages({
                         {selectedBlog.readTime || '5 min read'}
                       </span>
                     </div>
+
+                    {translationSiblings.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+                        <span className="font-semibold text-slate-700">Available translations:</span>
+                        {translationSiblings.map((sib) => {
+                          const sibLang = normalizeBlogLanguage(sib.language);
+                          const sibHref = getBlogCanonicalPath(sib);
+                          const sibView = getBlogViewKey(sib);
+                          return (
+                            <a
+                              key={sib.id}
+                              href={sibHref}
+                              onClick={(e) => {
+                                if (!isModifiedAnchorClick(e)) {
+                                  e.preventDefault();
+                                  setSelectedBlog(sib);
+                                  onNavigate(sibView);
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-orange-400 text-orange-700 font-semibold transition-colors"
+                            >
+                              {BLOG_LANGUAGE_META[sibLang].nativeLabel}
+                            </a>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     <h1 className="text-2xl md:text-3.5xl lg:text-4xl font-extrabold text-gray-950 font-sans tracking-tight leading-tight">
                       {selectedBlog.title}
@@ -1562,6 +1665,76 @@ export default function MarketingSubpages({
                     </div>
                   </div>
 
+                  {/* Bottom SEO Topic & Keyword Architecture (Short-Tail, Long-Tail, LSI, NLP Entities) */}
+                  {hasSeoKeywordArchitecture && (
+                    <section
+                      aria-label="Academic Research Keywords and Entities"
+                      className="bg-slate-50 border border-slate-200 rounded-3xl p-6 md:p-7 space-y-5"
+                    >
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-orange-700 block">
+                          Academic Topic &amp; Search Reference
+                        </span>
+                        <h2 className="text-base font-extrabold text-slate-900 font-sans">
+                          {selectedBlog.focusKeyword
+                            ? `Key Research Terms & Entities: ${selectedBlog.focusKeyword}`
+                            : 'Key Academic Terms & Related Student Queries'}
+                        </h2>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {shortTailList.length > 0 && (
+                          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                              Primary &amp; Short-Tail Keywords
+                            </h3>
+                            <ul className="space-y-1 text-xs text-slate-600 list-disc pl-4">
+                              {shortTailList.map((kw) => (
+                                <li key={kw}>{kw}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {longTailList.length > 0 && (
+                          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                              Long-Tail Student Queries
+                            </h3>
+                            <ul className="space-y-1 text-xs text-slate-600 list-disc pl-4">
+                              {longTailList.map((kw) => (
+                                <li key={kw}>{kw}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {lsiList.length > 0 && (
+                          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                              Semantic / LSI Concepts
+                            </h3>
+                            <ul className="space-y-1 text-xs text-slate-600 list-disc pl-4">
+                              {lsiList.map((kw) => (
+                                <li key={kw}>{kw}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {nlpList.length > 0 && (
+                          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                              NLP Academic Entities
+                            </h3>
+                            <ul className="space-y-1 text-xs text-slate-600 list-disc pl-4">
+                              {nlpList.map((entity) => (
+                                <li key={entity}>{entity}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
                   {/* Academic Citations Copy Widget */}
                   <div className="bg-orange-50/50 border border-orange-150/50 rounded-3xl p-5 md:p-6 space-y-3">
                     <div className="flex items-center justify-between">
@@ -1581,7 +1754,7 @@ export default function MarketingSubpages({
                       If you are citing this advice within your essay plan or academic blog, please use this standardized citation structure:
                     </p>
                     <div className="p-3.5 bg-white border border-orange-100 rounded-xl font-mono text-[10px] text-gray-700 select-all leading-relaxed break-all">
-                      University-Tutors. (2026). <em>{selectedBlog.title}</em>. Academic Guides &amp; Mentorship Articles. Available at: https://university-tutors.com/blog/{getBlogCanonicalSlug(selectedBlog)}
+                      University-Tutors. (2026). <em>{selectedBlog.title}</em>. Academic Guides &amp; Mentorship Articles. Available at: https://university-tutors.com{getBlogCanonicalPath(selectedBlog)}
                     </div>
                   </div>
 
@@ -1733,20 +1906,19 @@ export default function MarketingSubpages({
                     </h2>
 
                     <div className="space-y-4">
-                      {blogs
-                        .filter((ob) => ob.id !== selectedBlog.id)
-                        .slice(0, 4)
-                        .map((ob) => {
-                          const relatedSlug = getBlogCanonicalSlug(ob);
+                      {relatedGuides.map((ob) => {
+                          const relatedHref = getBlogCanonicalPath(ob);
+                          const relatedView = getBlogViewKey(ob);
+                          const obLang = normalizeBlogLanguage(ob.language);
                           return (
                           <a
                             key={ob.id}
-                            href={`/blog/${encodeURIComponent(relatedSlug)}`}
+                            href={relatedHref}
                             onClick={(e) => {
                               if (!isModifiedAnchorClick(e)) {
                                 e.preventDefault();
                                 setSelectedBlog(ob);
-                                onNavigate(`blog/${relatedSlug}`);
+                                onNavigate(relatedView);
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }
                             }}
@@ -1763,6 +1935,7 @@ export default function MarketingSubpages({
                             <div className="flex-1 min-w-0">
                               <span className="text-[9px] font-bold text-orange-700 uppercase tracking-widest block mb-0.5">
                                 {ob.category}
+                                {obLang !== 'en' ? ` · ${BLOG_LANGUAGE_META[obLang].nativeLabel}` : ''}
                               </span>
                               <h3 className="text-[11px] font-bold text-gray-900 group-hover:text-orange-650 transition-colors line-clamp-2 leading-tight">
                                 {ob.title}
@@ -1775,6 +1948,8 @@ export default function MarketingSubpages({
                   </div>
                 </div>
               </div>
+                );
+              })()}
             </div>
           )}
         </section>

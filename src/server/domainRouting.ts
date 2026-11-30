@@ -65,7 +65,16 @@ const STATIC_MAIN_WEBSITE_PATHS = new Set<string>([
   '/admin',
 ]);
 
-const DYNAMIC_DETAIL_PREFIXES = ['/tutor/', '/tutors/', '/tutor-profile/', '/blog/', '/our-blog/'];
+const DYNAMIC_DETAIL_PREFIXES = [
+  '/tutor/',
+  '/tutors/',
+  '/tutor-profile/',
+  '/blog/',
+  '/our-blog/',
+  '/de/blog/',
+  '/fr/blog/',
+  '/ar/blog/',
+];
 const SAFE_SLUG_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9_-]{0,160}$/i;
 
 function readFirstHeaderValue(value: string | string[] | undefined): string {
@@ -252,3 +261,97 @@ export function buildCanonicalMainSiteRedirectUrl(reqPath: string, originalUrl =
 
   return `${CANONICAL_MAIN_SITE_ORIGIN}${canonicalPath}${querySuffix}`;
 }
+
+/**
+ * Legacy and alias public routes that must 301-redirect permanently to their single canonical URL
+ * so Google Search Console never records duplicate or alternate-canonical conflicts.
+ */
+export const LEGACY_ALIAS_REDIRECTS: Record<string, string> = {
+  '/home': '/',
+  '/how-it-works': '/',
+  '/pricing': '/get-a-quote',
+  '/get-quote': '/get-a-quote',
+  '/book': '/get-a-quote',
+  '/tutors-directory': '/tutors',
+  '/find-a-tutor': '/tutors',
+  '/tutor': '/tutors',
+  '/about-us': '/about',
+  '/faq': '/faqs',
+  '/contact-us': '/contact',
+  '/our-blog': '/blog',
+  '/privacy-policy': '/privacy',
+  '/terms-of-service': '/terms',
+  '/google-oauth-disclosure': '/google-disclosure',
+  '/data-deletion-instructions': '/data-deletion',
+  '/user-data-deletion': '/data-deletion',
+};
+
+/**
+ * Evaluates a main-site GET/HEAD request and returns a canonical 301 redirect target URL
+ * when host (www.), duplicate slashes, trailing slashes, uppercase letters, or legacy/alias routes
+ * need consolidation. Returns null when the request is already canonical or should bypass redirects.
+ */
+export function resolveCanonicalMainSiteRedirect(req: express.Request): string | null {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return null;
+
+  const rawPath = String(req.path || '/');
+  if (/[\r\n\0\\]/.test(rawPath) || rawPath.includes('..')) return null;
+
+  // Never redirect API, uploads, static assets, dev bundler internals, well-known, or case-sensitive /v/:code verification links
+  const lowerRaw = rawPath.toLowerCase();
+  if (
+    isApiOrUploadPath(lowerRaw) ||
+    lowerRaw.startsWith('/assets/') ||
+    lowerRaw.startsWith('/.well-known/') ||
+    lowerRaw.startsWith('/@') ||
+    lowerRaw.startsWith('/src/') ||
+    lowerRaw.startsWith('/node_modules/') ||
+    lowerRaw.startsWith('/v/') ||
+    lowerRaw === '/robots.txt' ||
+    lowerRaw === '/sitemap.xml' ||
+    lowerRaw === '/llms.txt' ||
+    /^\/sitemap-\d+\.xml$/i.test(lowerRaw) ||
+    /\.[a-z0-9]{1,8}$/i.test(lowerRaw)
+  ) {
+    return null;
+  }
+
+  const host = getNormalizedRequestHost(req);
+  const isWwwHost = host === 'www.university-tutors.com';
+
+  // Collapse duplicate slashes, strip trailing slash (except root '/'), and lowercase path
+  let normalizedPath = rawPath.replace(/\/{2,}/g, '/');
+  if (!normalizedPath.startsWith('/')) {
+    normalizedPath = `/${normalizedPath}`;
+  }
+  if (normalizedPath.length > 1 && normalizedPath.endsWith('/')) {
+    normalizedPath = normalizedPath.slice(0, -1);
+  }
+  normalizedPath = normalizedPath.toLowerCase();
+
+  // Map legacy alias paths and prefix aliases
+  if (Object.prototype.hasOwnProperty.call(LEGACY_ALIAS_REDIRECTS, normalizedPath)) {
+    normalizedPath = LEGACY_ALIAS_REDIRECTS[normalizedPath];
+  } else if (normalizedPath.startsWith('/our-blog/')) {
+    const rest = normalizedPath.slice('/our-blog/'.length).replace(/^\/+/, '');
+    normalizedPath = rest ? `/blog/${rest}` : '/blog';
+  }
+
+  const pathChanged = normalizedPath !== rawPath;
+  if (!isWwwHost && !pathChanged) {
+    return null;
+  }
+
+  let querySuffix = '';
+  const rawOriginal = String(req.originalUrl || '');
+  const qIdx = rawOriginal.indexOf('?');
+  if (qIdx >= 0) {
+    querySuffix = rawOriginal.slice(qIdx).replace(/[\r\n\0]/g, '');
+  }
+
+  if (isWwwHost) {
+    return `${CANONICAL_MAIN_SITE_ORIGIN}${normalizedPath}${querySuffix}`;
+  }
+  return `${normalizedPath}${querySuffix}`;
+}
+

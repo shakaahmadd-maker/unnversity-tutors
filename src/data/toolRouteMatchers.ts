@@ -1,3 +1,5 @@
+import { ALL_COUNTRY_SLUGS } from './supportedCountries';
+
 export const MATH_TOOL_SLUGS = new Set([
   'scientific-expression-evaluator',
   'quadratic-polynomial-solver',
@@ -185,16 +187,21 @@ export function matchStudentToolRoute(input: string): { slug: string; path: stri
   };
 }
 
+const VALID_SPECIALIZED_SERVICE_SLUGS = new Set<string>([
+  'assignment-guidance',
+  'coursework-tutoring',
+  'writing-tutoring',
+  ...ALL_COUNTRY_SLUGS.flatMap((slug) => [
+    `assignment-guidance-${slug}`,
+    `coursework-tutoring-${slug}`,
+    `writing-tutoring-${slug}`,
+  ]),
+]);
+
 export function isSpecializedServiceSlug(input: string): boolean {
   const cleaned = cleanRouteInput(input);
   if (!cleaned) return false;
-  return (
-    cleaned === 'assignment-guidance' ||
-    cleaned.startsWith('assignment-guidance-') ||
-    cleaned === 'coursework-tutoring' ||
-    cleaned.startsWith('coursework-tutoring-') ||
-    cleaned === 'writing-tutoring' ||
-    cleaned.startsWith('writing-tutoring-')
-  );
+  return VALID_SPECIALIZED_SERVICE_SLUGS.has(cleaned);
 }
+
 

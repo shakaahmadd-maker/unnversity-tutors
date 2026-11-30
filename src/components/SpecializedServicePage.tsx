@@ -14,6 +14,7 @@ import {
 import { COUNTRY_ONLINE_TUTORING_PAGES } from '../data/countryOnlineTutoringData';
 import { User } from '../types';
 import SEOKeywordLinksBlock from './SEOKeywordLinksBlock';
+import RegionalSeoKeywordsSection from './RegionalSeoKeywordsSection';
 import RegionalPortalBar from './RegionalPortalBar';
 import { getSpecializedServiceEditorialConfig } from '../data/editorialServiceContent';
 import ServiceEditorialTemplate from './ServiceEditorialTemplate';
@@ -50,29 +51,7 @@ export default function SpecializedServicePage({
     ? COUNTRY_ONLINE_TUTORING_PAGES[data.countrySlug]?.citiesList || []
     : [];
 
-  // SEO document title, meta tags and canonical
   useEffect(() => {
-    document.title = data.seoTitle;
-
-    let metaDescription = document.querySelector('meta[name="description"]');
-    if (!metaDescription) {
-      metaDescription = document.createElement('meta');
-      metaDescription.setAttribute('name', 'description');
-      document.head.appendChild(metaDescription);
-    }
-    metaDescription.setAttribute(
-      'content',
-      `${data.h1}. ${data.summary.slice(0, 160)}... Connect with verified university tutors.`
-    );
-
-    let canonical = document.querySelector('link[rel="canonical"]');
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonical);
-    }
-    canonical.setAttribute('href', data.url);
-
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [data]);
 
@@ -84,6 +63,7 @@ export default function SpecializedServicePage({
           .replace(/\b\w/g, (ch) => ch.toUpperCase())} Portals:`}
         showGlobal={true}
         isGlobalActive={!data.countrySlug}
+        globalHref={`/${data.category}`}
         onSelectGlobal={() => onNavigate(data.category)}
         activeCountrySlug={data.countrySlug}
         onSelectCountry={(slug) => onNavigate(`${data.category}-${slug}`)}
@@ -92,6 +72,7 @@ export default function SpecializedServicePage({
           name: c.name,
           flag: c.flag,
           id: `service-country-switch-${c.slug}`,
+          href: `/${data.category}-${c.slug}`,
         }))}
       />
 
@@ -101,37 +82,47 @@ export default function SpecializedServicePage({
             aria-label="Service breadcrumb"
             className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-500"
           >
-            <button
-              type="button"
-              onClick={() => onNavigate('home')}
+            <a
+              href="/"
+              onClick={(e) => {
+                if (isModifiedAnchorClick(e)) return;
+                e.preventDefault();
+                onNavigate('home');
+              }}
               className="hover:text-orange-600 transition-colors cursor-pointer"
             >
               Home
-            </button>
+            </a>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             {data.parentCountryHub ? (
               <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate(`online-tutoring-${data.parentCountryHub?.slug}`)
-                  }
+                <a
+                  href={`/online-tutoring-${data.parentCountryHub.slug}`}
+                  onClick={(e) => {
+                    if (isModifiedAnchorClick(e)) return;
+                    e.preventDefault();
+                    onNavigate(`online-tutoring-${data.parentCountryHub?.slug}`);
+                  }}
                   className="hover:text-orange-600 transition-colors cursor-pointer inline-flex items-center gap-1"
                 >
                   <span>{data.flagEmoji}</span>
                   <span>{data.parentCountryHub.name}</span>
-                </button>
+                </a>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('services')}
+                <a
+                  href="/services"
+                  onClick={(e) => {
+                    if (isModifiedAnchorClick(e)) return;
+                    e.preventDefault();
+                    onNavigate('services');
+                  }}
                   className="hover:text-orange-600 transition-colors cursor-pointer"
                 >
                   Services
-                </button>
+                </a>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
               </>
             )}
@@ -266,7 +257,7 @@ export default function SpecializedServicePage({
                   {data.category
                     .replace(/-/g, ' ')
                     .replace(/\b\w/g, (ch) => ch.toUpperCase())}{' '}
-                  Across 8 Regional Curricula
+                  Across {data.countryExpansions.length} Regional Curricula
                 </h3>
                 <p className="text-xs text-slate-500">
                   Switch country hub for local university grading bands, referencing styles, and timezone slots.
@@ -360,6 +351,73 @@ export default function SpecializedServicePage({
           )}
         </div>
       </section>
+
+      {/* Structured Bottom-of-Page SEO Keyword & Semantic Topic Architecture */}
+      <RegionalSeoKeywordsSection
+        heading={`Related ${data.badge} Topics, Queries & Student Tools`}
+        subheading={`Discover key student search topics, academic standards, and companion study tools related to ${data.badge.toLowerCase()}.`}
+        countryName={data.countryName}
+        currencyNote={
+          data.currencyCode && data.hourlyRateDisplay
+            ? `${data.flagEmoji} Transparent ${data.currencyCode} Pricing • ${data.hourlyRateDisplay}`
+            : undefined
+        }
+        bilingualNote={data.bilingualSupportNote}
+        clusters={data.seoKeywords}
+        contextualLinks={[
+          ...(data.parentCountryHub
+            ? [
+                {
+                  label: data.parentCountryHub.name,
+                  href: data.parentCountryHub.path,
+                  targetView: `online-tutoring-${data.parentCountryHub.slug}`,
+                  description: `Full ${data.countryName} tutoring hub, cities & degree pathways`,
+                },
+              ]
+            : []),
+          ...data.siblingServices.map((s) => ({
+            label: s.name,
+            href: s.path,
+            targetView: s.path.replace(/^\//, ''),
+            description: s.desc,
+          })),
+          {
+            label: 'Browse Verified Subject Tutors',
+            href: '/tutors',
+            targetView: 'tutors',
+            description: 'Connect directly with vetted Master’s & PhD specialists',
+          },
+          {
+            label:
+              data.category === 'writing-tutoring'
+                ? 'Free Academic Paraphraser & Originality Tool'
+                : data.category === 'coursework-tutoring'
+                  ? '27 Interactive Math & Calculus Solvers'
+                  : 'Free Citation Generator (APA / Harvard / IEEE)',
+            href:
+              data.category === 'writing-tutoring'
+                ? '/tools/academic-paraphraser'
+                : data.category === 'coursework-tutoring'
+                  ? '/tools/math'
+                  : '/tools/citation-generator',
+            targetView:
+              data.category === 'writing-tutoring'
+                ? 'tools/academic-paraphraser'
+                : data.category === 'coursework-tutoring'
+                  ? 'tools/math'
+                  : 'tools/citation-generator',
+            description: 'Complimentary browser-based academic tools for university students',
+          },
+          {
+            label: 'University Grade & GPA Converter',
+            href: '/tools/university-grade-converter',
+            targetView: 'tools/university-grade-converter',
+            description: 'Translate ECTS, 4.0 GPA, UK Honours & percentage bands',
+          },
+        ].slice(0, 6)}
+        onNavigate={onNavigate}
+        onSearchSubject={onSearchSubject}
+      />
 
       {/* SEO Keyword Links Block */}
       <SEOKeywordLinksBlock

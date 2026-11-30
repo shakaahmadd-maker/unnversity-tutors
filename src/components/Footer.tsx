@@ -245,6 +245,7 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
               <li>
                 <a
                   href="/whatsapp"
+                  rel="nofollow"
                   onClick={(e) => handleLinkClick(e, 'whatsapp')}
                   className="touch-target-expand inline-block hover:text-terracotta-700 transition-colors cursor-pointer"
                 >
@@ -262,7 +263,7 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="/about-us"
+                  href="/about"
                   onClick={(e) => handleLinkClick(e, 'about')}
                   className="touch-target-expand inline-block hover:text-terracotta-700 transition-colors cursor-pointer"
                 >
@@ -271,7 +272,7 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="/our-blog"
+                  href="/blog"
                   onClick={(e) => handleLinkClick(e, 'blog')}
                   className="touch-target-expand inline-block hover:text-terracotta-700 transition-colors cursor-pointer"
                 >

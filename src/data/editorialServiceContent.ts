@@ -1785,6 +1785,246 @@ const COUNTRY_ACADEMIC_PROFILES: Record<string, CountryAcademicProfile> = {
     sampleStrategy:
       'Unpack how the S$NEER slope, width, and centre respond to imported inflation shocks, reference MAS Macroeconomic Review data, and tighten your analytical transitions.',
   },
+  germany: {
+    countryCodeUpper: 'DE',
+    fullName: 'Germany',
+    demonym: 'German',
+    universities: 'TU Munich (TUM), LMU Munich, RWTH Aachen, Heidelberg University, Humboldt University Berlin, and Frankfurt School',
+    referencingStyles: 'APA (7th ed.), Harvard, IEEE, DIN ISO 690, and German Footnote (Deutsche Zitierweise)',
+    gradingLanguage: 'Bologna ECTS modules, 1.0–4.0 German university grading thresholds, Hausarbeit/Seminararbeit rubrics, and Bachelorarbeit/Masterarbeit expectations',
+    timezoneNote: 'Central European Time (CET/CEST) afternoon, evening & weekend slots',
+    sampleExcerptLabel: 'German University Hausarbeit Excerpt (English-Taught Program)',
+    sampleExcerpt:
+      '"Germany’s Energiewende increased renewable capacity rapidly. However, grid bottlenecks between northern wind farms and southern industry remain expensive. Therefore, energy transition faces challenges."',
+    sampleDiagnosis:
+      'To reach a 1.0–1.3 grade in a German Lehrstuhl Hausarbeit, anchor your Forschungsfrage in measurable grid redispatch cost data and critically contrast policy instruments rather than summarizing broadly.',
+    sampleStrategy:
+      'Define a tight empirical scope (e.g., SuedLink transmission delays), cite Bundesnetzagentur reports consistently in APA 7th or DIN ISO 690, and structure explicit counter-arguments.',
+  },
+  france: {
+    countryCodeUpper: 'FR',
+    fullName: 'France',
+    demonym: 'French',
+    universities: 'HEC Paris, ESSEC, Sciences Po Paris, Sorbonne University, École Polytechnique, PSL, and Université Paris-Saclay',
+    referencingStyles: 'APA (7th ed.), Harvard, Chicago, IEEE, and Sciences Po / AFNOR citation conventions',
+    gradingLanguage: 'French 20-point scale (Mention Très Bien 16+), LMD ECTS rubrics, Grande École case grading, and Mémoire de Master standards',
+    timezoneNote: 'Central European Time (CET/CEST) Paris-aligned evening & weekend slots',
+    sampleExcerptLabel: 'French Grande École Mémoire Excerpt (Finance / Strategy)',
+    sampleExcerpt:
+      '"European luxury houses rely on heritage storytelling to defend pricing power. Digital expansion helps reach younger cohorts, though overexposure can dilute exclusivity. Thus, brands must balance both."',
+    sampleDiagnosis:
+      'A high-scoring Mémoire or Sciences Po paper demands a sharper problématique: test how specific omnichannel pricing strategies affect gross margin resilience using verifiable financial disclosures.',
+    sampleStrategy:
+      'Contrast LVMH and Hermès distribution metrics, articulate a falsifiable analytical thesis in the introduction, and align bibliography formatting cleanly to APA 7th or Chicago.',
+  },
+  netherlands: {
+    countryCodeUpper: 'NL',
+    fullName: 'the Netherlands',
+    demonym: 'Dutch',
+    universities: 'University of Amsterdam (UvA), TU Delft, Erasmus University Rotterdam (EUR), Leiden University, Utrecht University, and Maastricht University',
+    referencingStyles: 'APA (7th ed.), Leidraad voor Juridische Auteurs (Law), Harvard, and IEEE',
+    gradingLanguage: 'Dutch 1–10 grading scale (Cum Laude 8.0+), 7-week ECTS block rubrics, BSA credit requirements, and WO/HBO empirical thesis criteria',
+    timezoneNote: 'Central European Time (CET/CEST) Amsterdam-aligned flexible scheduling',
+    sampleExcerptLabel: 'Dutch WO Research University Thesis Excerpt (APA 7th)',
+    sampleExcerpt:
+      '"Previous studies found a link between remote work and employee autonomy. In our survey of Dutch tech firms, scores were mostly positive. This proves hybrid models improve productivity."',
+    sampleDiagnosis:
+      'WO thesis committees penalize causal overclaims ("proves") from cross-sectional survey data. Report effect sizes, confidence intervals, and methodological limitations explicitly.',
+    sampleStrategy:
+      'Reframe your claim around statistically significant correlation (reporting exact SPSS/R p-values and β coefficients in APA 7th), and discuss endogeneity and sample constraints rigorously.',
+  },
+  'saudi-arabia': {
+    countryCodeUpper: 'SA',
+    fullName: 'Saudi Arabia',
+    demonym: 'Saudi',
+    universities: 'KAUST, KFUPM, King Saud University (KSU), King Abdulaziz University (KAU), Alfaisal University, and Prince Sultan University',
+    referencingStyles: 'APA (7th ed.), IEEE, Harvard, Vancouver (Medical), and Chicago',
+    gradingLanguage: 'Saudi 5.0 / 4.0 GPA credit-hour scales, ABET engineering rubrics, Vision 2030 business modules, and English-medium STEM standards',
+    timezoneNote: 'Arabia Standard Time (AST / UTC+3) Sunday–Saturday evening & weekend slots',
+    sampleExcerptLabel: 'Saudi University Capstone Excerpt (Engineering / Vision 2030)',
+    sampleExcerpt:
+      '"Solar PV plants in Saudi Arabia receive high solar irradiance all year. Dust accumulation reduces panel efficiency significantly. Therefore, regular cleaning improves energy output."',
+    sampleDiagnosis:
+      'Strong domain awareness, yet an A+ KFUPM/KAUST technical report requires quantifying soiling loss rates (% per week), comparing waterless robotic vs. manual cleaning OPEX, and citing peer-reviewed IEEE benchmarks.',
+    sampleStrategy:
+      'Integrate empirical irradiance and degradation metrics, model levelized cost of energy (LCOE) trade-offs cleanly, and format all equations and citations strictly to IEEE style.',
+  },
+  qatar: {
+    countryCodeUpper: 'QA',
+    fullName: 'Qatar',
+    demonym: 'Qatari',
+    universities: 'Qatar University, HBKU, Carnegie Mellon Qatar, Georgetown Qatar, Texas A&M Qatar, Northwestern Qatar, and Weill Cornell Medicine-Qatar',
+    referencingStyles: 'APA (7th ed.), Chicago, MLA (9th ed.), IEEE, and Harvard',
+    gradingLanguage: 'Education City US/UK home-campus 4.0 GPA rubrics, Qatar University Honours descriptors, and IB Diploma 45-point standards',
+    timezoneNote: 'Arabia Standard Time (AST / UTC+3) Doha evening & weekend availability',
+    sampleExcerptLabel: 'Education City Doha Seminar Excerpt (International Policy / Chicago)',
+    sampleExcerpt:
+      '"LNG exports transformed Qatar’s economic capacity over two decades. Long-term supply contracts offer revenue stability, while spot markets bring higher short-term swings. Thus, diversification matters."',
+    sampleDiagnosis:
+      'Georgetown and HBKU markers expect a specific theoretical lens (e.g., rentier-state institutional economics or sovereign wealth stabilization) backed by primary trade datasets.',
+    sampleStrategy:
+      'Evaluate QIA sovereign diversification benchmarks against LNG contract structures, integrate scholarly citations cleanly in Chicago notes-bibliography style, and sharpen each topic sentence.',
+  },
+  kuwait: {
+    countryCodeUpper: 'KW',
+    fullName: 'Kuwait',
+    demonym: 'Kuwaiti',
+    universities: 'Kuwait University (KU), American University of Kuwait (AUK), GUST, Australian University (AU Kuwait), and AUM',
+    referencingStyles: 'APA (7th ed.), Harvard, IEEE, and MLA (9th ed.)',
+    gradingLanguage: 'Kuwait 4.0 credit-hour GPA scales, ABET engineering criteria, AACSB business rubrics, and IGCSE/IB international standards',
+    timezoneNote: 'Arabia Standard Time (AST / UTC+3) Kuwait City afternoon & evening slots',
+    sampleExcerptLabel: 'Kuwait University / AACSB Finance Excerpt (APA 7th)',
+    sampleExcerpt:
+      '"Kuwaiti banks maintained solid capital adequacy ratios after regulatory reforms. Higher interest rates increased net interest margins. Consequently, sector profitability remained resilient."',
+    sampleDiagnosis:
+      'To secure an A-grade AACSB report, move beyond descriptive summary by benchmarking Central Bank of Kuwait Basel III liquidity ratios against credit-growth exposure and loan-loss provisioning.',
+    sampleStrategy:
+      'Build a structured comparative table of key financial ratios, tie each observation to corporate finance theory, and cite Central Bank of Kuwait disclosures accurately in APA 7th.',
+  },
+  malaysia: {
+    countryCodeUpper: 'MY',
+    fullName: 'Malaysia',
+    demonym: 'Malaysian',
+    universities: 'Universiti Malaya (UM), Monash University Malaysia, University of Nottingham Malaysia, Taylor’s University, Sunway University, UTM, and USM',
+    referencingStyles: 'APA (7th ed.), Australian Harvard, UK Harvard, and IEEE',
+    gradingLanguage: 'Malaysian Qualifications Framework (MQF / CGPA 4.0), Australian High Distinction (HD) / UK First-Class branch rubrics, and FYP thesis standards',
+    timezoneNote: 'Malaysia Time (MYT / UTC+8) Kuala Lumpur, Subang Jaya & Penang slots',
+    sampleExcerptLabel: 'Malaysian University FYP Literature Review Excerpt (APA 7th)',
+    sampleExcerpt:
+      '"E-wallet adoption grew rapidly in Malaysia after 2020. Tan (2022) studied ease of use, and Rahman (2023) examined trust. Therefore, fintech adoption depends on user perception."',
+    sampleDiagnosis:
+      'Listing studies sequentially reads as an annotated summary rather than critical synthesis. Monash, Nottingham, and UM FYP rubrics require identifying theoretical gaps (e.g., UTAUT2 moderators).',
+    sampleStrategy:
+      'Synthesize Tan (2022) and Rahman (2023) around conflicting empirical findings on perceived security vs. merchant incentives, then state the exact research gap your FYP questionnaire tests.',
+  },
+  japan: {
+    countryCodeUpper: 'JP',
+    fullName: 'Japan',
+    demonym: 'Japanese',
+    universities: 'University of Tokyo (PEAK), Kyoto University (iUP), Waseda University (SILS), Keio University (PEARL), Sophia University (FLA), ICU, and Temple University Japan',
+    referencingStyles: 'APA (7th ed.), Chicago, MLA (9th ed.), IEEE, and Harvard',
+    gradingLanguage: 'Top Global University / G30 English-taught degree 4.0 GPA rubrics, Sotsugyo Ronbun senior thesis standards, and IB/AP scales',
+    timezoneNote: 'Japan Standard Time (JST / UTC+9) Tokyo, Kyoto & Osaka flexible slots',
+    sampleExcerptLabel: 'Japan G30 English-Taught Seminar Excerpt (Economics / Chicago)',
+    sampleExcerpt:
+      '"Japan’s aging workforce created labor shortages across manufacturing and care sectors. Robotics investment increased in large firms. Therefore, automation will solve demographic decline."',
+    sampleDiagnosis:
+      'An A-grade Waseda SILS or UTokyo PEAK essay avoids sweeping technological determinism—evaluate productivity elasticities across SMEs versus large conglomerates and institutional adoption barriers.',
+    sampleStrategy:
+      'Reference METI and Bank of Japan labor-productivity datasets, contrast capital-deepening outcomes in manufacturing vs. service sectors, and polish academic transitions in Chicago or APA 7th.',
+  },
+  spain: {
+    countryCodeUpper: 'ES',
+    fullName: 'Spain',
+    demonym: 'Spanish',
+    universities: 'IE University, ESADE, IESE, UC3M, Pompeu Fabra (UPF), Complutense Madrid, and University of Barcelona',
+    referencingStyles: 'APA (7th ed.), Harvard, IEEE, MLA (9th ed.), and Chicago',
+    gradingLanguage: 'Spanish Bologna 0–10 ECTS grading scale (Sobresaliente 9.0+), TFG/TFM capstone rubrics, and IE/ESADE case standards',
+    timezoneNote: 'Central European Time (CET/CEST) Madrid & Barcelona evening & weekend slots',
+    sampleExcerptLabel: 'Spanish English-Taught TFG Excerpt (Economics / APA 7th)',
+    sampleExcerpt:
+      '"Spain’s renewable energy deployment lowered wholesale daytime electricity prices. However, industrial demand still fluctuates in evening peak hours. Therefore, energy storage is important."',
+    sampleDiagnosis:
+      'To achieve a Sobresaliente (9.0+) in a UC3M or IE Trabajo de Fin de Grado (TFG), sharpen your research hypothesis around curtailment rates and battery LCOE trade-offs backed by Red Eléctrica datasets.',
+    sampleStrategy:
+      'Integrate empirical Red Eléctrica hourly pricing figures, frame an explicit econometric or policy comparison, and format every citation consistently in APA 7th.',
+  },
+  italy: {
+    countryCodeUpper: 'IT',
+    fullName: 'Italy',
+    demonym: 'Italian',
+    universities: 'Bocconi University, Politecnico di Milano, Politecnico di Torino, University of Bologna, Sapienza Rome, and LUISS Guido Carli',
+    referencingStyles: 'APA (7th ed.), Chicago, Harvard, IEEE, and OSCOLA / Italian academic citation standards',
+    gradingLanguage: 'Italian Bologna 18–30/30L & 110 e Lode scales, Tesi di Laurea rubrics, and Esami Orali preparation',
+    timezoneNote: 'Central European Time (CET/CEST) Milan, Rome & Bologna flexible slots',
+    sampleExcerptLabel: 'Italian Laurea Magistrale Tesi di Laurea Excerpt (Finance)',
+    sampleExcerpt:
+      '"European green bonds often trade at slightly lower yields than conventional bonds. Institutional investors buy them to meet ESG mandates. This shows sustainability is priced into debt."',
+    sampleDiagnosis:
+      'A Bocconi or LUISS thesis committee expects empirical precision on the "greenium" spread—control for issuer credit rating, maturity, and liquidity rather than asserting causality descriptively.',
+    sampleStrategy:
+      'Report matched-pair spread regressions with exact t-statistics and sample dates, clarify endogeneity limitations, and rehearse defending your specification for esami orali.',
+  },
+  bahrain: {
+    countryCodeUpper: 'BH',
+    fullName: 'Bahrain',
+    demonym: 'Bahraini',
+    universities: 'University of Bahrain (UoB), RCSI Bahrain, Bahrain Polytechnic, Ahlia University, BIBF, and BUB',
+    referencingStyles: 'Harvard, APA (7th ed.), Vancouver (Medical/RCSI), IEEE, and MLA (9th ed.)',
+    gradingLanguage: 'Bahraini BQA 4.0 GPA standards, RCSI clinical rubrics, BIBF Islamic finance modules, and IGCSE/IB tracks',
+    timezoneNote: 'Arabia Standard Time (AST / UTC+3) Sunday–Saturday evening & weekend slots',
+    sampleExcerptLabel: 'Bahraini Islamic Finance / RCSI Case Excerpt (Harvard)',
+    sampleExcerpt:
+      '"Islamic banks in Bahrain follow AAOIFI Sharia standards alongside Central Bank of Bahrain oversight. Sukuk issuance helps manage liquidity across GCC markets. Thus, governance is strong."',
+    sampleDiagnosis:
+      'BIBF and UK-validated business rubrics reward critical analysis—compare Murabaha vs. Sukuk al-Wakalah liquidity risk profiles using Central Bank of Bahrain financial stability metrics.',
+    sampleStrategy:
+      'Anchor your claim in verifiable AAOIFI and CBB ratios, contrast structural compliance trade-offs, and cite each source cleanly in UK Harvard or APA 7th.',
+  },
+  oman: {
+    countryCodeUpper: 'OM',
+    fullName: 'Oman',
+    demonym: 'Omani',
+    universities: 'Sultan Qaboos University (SQU), GUtech Muscat, Sohar University, Muscat University, University of Nizwa, and NUST Oman',
+    referencingStyles: 'Harvard, APA (7th ed.), IEEE, DIN/European STEM standards, and Vancouver',
+    gradingLanguage: 'Omani 4.0 credit-hour GPA rubrics, GUtech Bologna thesis standards, and UK-affiliated Honours descriptors',
+    timezoneNote: 'Gulf Standard Time (GST / UTC+4) Muscat afternoon, evening & weekend slots',
+    sampleExcerptLabel: 'Oman Energy & Logistics Capstone Excerpt (IEEE / Harvard)',
+    sampleExcerpt:
+      '"Green hydrogen projects in Duqm benefit from abundant solar and wind resources. Export pipelines and port infrastructure require large capital investment. Consequently, public partnerships matter."',
+    sampleDiagnosis:
+      'An A-grade SQU or GUtech capstone report evaluates technical and financial feasibility quantitatively—compare ammonia vs. liquid hydrogen shipping losses and levelized production costs.',
+    sampleStrategy:
+      'Include transparent thermodynamic efficiency figures and CAPEX/OPEX sensitivity tables, link to Oman Vision 2040 benchmarks, and standardize all citations in IEEE or Harvard.',
+  },
+  'south-korea': {
+    countryCodeUpper: 'KR',
+    fullName: 'South Korea',
+    demonym: 'South Korean',
+    universities: 'Seoul National University (SNU), KAIST, Yonsei University (UIC), Korea University (DIS), POSTECH, SKKU, and Incheon Global Campus (IGC)',
+    referencingStyles: 'APA (7th ed.), IEEE, Chicago, MLA (9th ed.), and ACM',
+    gradingLanguage: 'Korean SKY / KAIST 4.3 & 4.5 GPA curves, Songdo IGC US/EU branch rubrics, and EMI senior thesis expectations',
+    timezoneNote: 'Korea Standard Time (KST / UTC+9) Seoul, Daejeon & Incheon flexible slots',
+    sampleExcerptLabel: 'South Korea EMI / Yonsei UIC Seminar Excerpt (Economics)',
+    sampleExcerpt:
+      '"Semiconductor exports drive a large share of South Korea’s trade surplus. Supply-chain diversification lowers geopolitical concentration risks. Therefore, domestic fab investment should continue."',
+    sampleDiagnosis:
+      'To hit an A+ on a curved Yonsei UIC or KAIST seminar rubric, isolate memory-chip price elasticity vs. foundry capex cycles using Bank of Korea and WTO trade disclosures.',
+    sampleStrategy:
+      'Replace broad policy recommendations with a testable analytical framework weighing subsidy efficiency against global demand cyclicality, cited in Chicago or APA 7th.',
+  },
+  india: {
+    countryCodeUpper: 'IN',
+    fullName: 'India',
+    demonym: 'Indian',
+    universities: 'IIT Bombay, IIT Delhi, IIT Madras, IISc Bengaluru, BITS Pilani, Delhi University (DU), Ashoka University, IIM Ahmedabad, and NMIMS',
+    referencingStyles: 'IEEE, APA (7th ed.), Harvard, Chicago, and ACM',
+    gradingLanguage: 'Indian 10.0 CGPA STEM/BTech rubrics, Ashoka/DU Honours descriptors, IIM MBA cases, and IB/Cambridge scales',
+    timezoneNote: 'India Standard Time (IST / UTC+5:30) evening, late-night & weekend slots',
+    sampleExcerptLabel: 'Indian BTech / Honours Capstone Excerpt (IEEE / APA 7th)',
+    sampleExcerpt:
+      '"UPI digital payments expanded financial inclusion across urban and rural India. Low transaction fees encouraged small merchants to adopt QR codes rapidly. Thus, cash dependency decreased."',
+    sampleDiagnosis:
+      'An Ashoka Honours or IIM strategy brief requires deeper empirical nuance—disaggregate urban vs. semi-urban ticket sizes using NPCI datasets and evaluate credit-layer monetization constraints.',
+    sampleStrategy:
+      'Cite longitudinal NPCI and RBI payment statistics, contrast merchant discount rate (MDR) policy trade-offs, and structure topic sentences around explicit analytical claims.',
+  },
+  'south-africa': {
+    countryCodeUpper: 'ZA',
+    fullName: 'South Africa',
+    demonym: 'South African',
+    universities: 'University of Cape Town (UCT), University of the Witwatersrand (Wits), Stellenbosch University, University of Pretoria (UP), UJ, and UKZN',
+    referencingStyles: 'UCT / Stellenbosch Harvard, APA (7th ed.), SALJ (South African Law Journal / OSCOLA-ZA), and IEEE',
+    gradingLanguage: 'South African NQF Levels 7–9 (Honours & Master’s), 75%+ Distinction standards, and IEB/NSC/Cambridge rubrics',
+    timezoneNote: 'South Africa Standard Time (SAST / UTC+2) Cape Town, Johannesburg & Durban slots',
+    sampleExcerptLabel: 'South African NQF Level 8 Honours Excerpt (UCT Harvard)',
+    sampleExcerpt:
+      '"Municipal grid constraints increased private embedded generation across South Africa. Commercial mines and factories adopted solar PV to stabilize operations. Therefore, energy markets are decentralizing."',
+    sampleDiagnosis:
+      'To achieve a 75%+ First-Class Distinction at UCT or Wits, engage critically with regulatory thresholds (NERSA licensing reform) and municipal revenue cross-subsidy risks.',
+    sampleStrategy:
+      'Integrate peer-reviewed South African energy policy scholarship alongside Eskom/NERSA capacity figures, and verify every in-text citation against UCT Harvard conventions.',
+  },
 };
 
 export function getCountryOnlineTutoringEditorialConfig(
@@ -1814,7 +2054,7 @@ export function getCountryOnlineTutoringEditorialConfig(
     hero: {
       badge: `university-tutors.com • ${data.flagEmoji} ${data.countryName} 1-on-1 Academic Mentorship`,
       titleStart: `${data.h1.replace(new RegExp(`in\\s+(the\\s+)?${data.countryName}$`, 'i'), '').trim()} in `,
-      titleAccent: data.countryKey === 'usa' || data.countryKey === 'uk' || data.countryKey === 'uae'
+      titleAccent: data.countryKey === 'usa' || data.countryKey === 'uk' || data.countryKey === 'uae' || data.countryKey === 'netherlands'
         ? `the ${data.countryName}`
         : data.countryName,
       paragraphs: [
@@ -2183,7 +2423,7 @@ export function getSpecializedServiceEditorialConfig(
       badge: `university-tutors.com • ${data.flagEmoji} ${countryDisplay} ${serviceDisplayName}`,
       titleStart: `${serviceDisplayName} in `,
       titleAccent:
-        data.countrySlug === 'usa' || data.countrySlug === 'uk' || data.countrySlug === 'uae'
+        data.countrySlug === 'usa' || data.countrySlug === 'uk' || data.countrySlug === 'uae' || data.countrySlug === 'netherlands'
           ? `the ${countryDisplay}`
           : countryDisplay,
       paragraphs: [

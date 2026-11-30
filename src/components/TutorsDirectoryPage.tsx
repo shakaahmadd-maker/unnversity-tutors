@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   GraduationCap, 
   Briefcase, 
@@ -119,8 +119,17 @@ export default function TutorsDirectoryPage({
   const [selectedSubject, setSelectedSubject] = useState<string>(subjectFilter || 'All Subjects');
   const [maxPrice, setMaxPrice] = useState<number>(MAX_PRICE_LIMIT);
   const [sortBy, setSortBy] = useState<'rating' | 'reviews' | 'price_low' | 'price_high'>('rating');
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(() => {
+    if (typeof window === 'undefined') return 1;
+    try {
+      const p = parseInt(new URLSearchParams(window.location.search).get('page') || '1', 10);
+      return Number.isFinite(p) && p >= 1 ? p : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [pageSize, setPageSize] = useState<number>(24);
+  const didMountFiltersRef = useRef<boolean>(false);
   const [showMobileFilters, setShowMobileFilters] = useState<boolean>(false);
   const [isSmUp, setIsSmUp] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -230,20 +239,29 @@ export default function TutorsDirectoryPage({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Sync URL search parameters and props on mount or change
+  // Sync URL search parameters and props on mount or popstate
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const urlQ = params.get('q') || params.get('search');
-      const urlCountry = params.get('location') || params.get('country');
-      const urlSubject = params.get('subject');
+    const syncFromUrl = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlQ = params.get('q') || params.get('search');
+        const urlCountry = params.get('location') || params.get('country');
+        const urlSubject = params.get('subject');
+        const urlPage = parseInt(params.get('page') || '1', 10);
 
-      if (urlQ) setSearchTerm(urlQ);
-      if (urlCountry) setSelectedCountry(urlCountry);
-      if (urlSubject) setSelectedSubject(urlSubject);
-    } catch {
-      // ignore in SSR or constrained environments
-    }
+        if (urlQ) setSearchTerm(urlQ);
+        if (urlCountry) setSelectedCountry(urlCountry);
+        if (urlSubject) setSelectedSubject(urlSubject);
+        if (Number.isFinite(urlPage) && urlPage >= 1) {
+          setCurrentPage(urlPage);
+        }
+      } catch {
+        // ignore in SSR or constrained environments
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
   useEffect(() => {
@@ -257,7 +275,11 @@ export default function TutorsDirectoryPage({
         setSelectedSubject('All Subjects');
       }
     }
-    setCurrentPage(1);
+    if (didMountFiltersRef.current) {
+      setCurrentPage(1);
+    } else {
+      didMountFiltersRef.current = true;
+    }
   }, [locationFilter, subjectFilter]);
 
   const isActiveTutorRecord = (u: User | undefined | null): u is User => {
@@ -736,10 +758,10 @@ export default function TutorsDirectoryPage({
                   aria-label="Tutors displayed per page"
                   className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-slate-700 outline-none focus:border-[#FF7A00] cursor-pointer"
                 >
-                  <option value={0}>Show All ({sortedTutors.length})</option>
-                  <option value={25}>25 / page</option>
+                  <option value={24}>24 / page</option>
                   <option value={50}>50 / page</option>
                   <option value={100}>100 / page</option>
+                  <option value={0}>Show All ({sortedTutors.length})</option>
                 </select>
                 <span className="text-[11px] font-bold text-slate-400 uppercase">Sort by:</span>
                 <select
@@ -1194,46 +1216,93 @@ export default function TutorsDirectoryPage({
             </div>
             )}
 
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-                <button
-                  disabled={safeCurrentPage === 1}
-                  onClick={() => {
-                    setCurrentPage(prev => Math.max(prev - 1, 1));
-                    window.scrollTo({ top: 120, behavior: 'smooth' });
-                  }}
-                  className={`flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-bold border transition-all ${
-                    safeCurrentPage === 1
-                      ? 'text-slate-300 border-slate-150 cursor-not-allowed'
-                      : 'text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer'
-                  }`}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Previous</span>
-                </button>
+            {/* Crawlable HTML Pagination Controls */}
+            {totalPages > 1 && (() => {
+              const buildPageHref = (pageNum: number) => (pageNum <= 1 ? '/tutors' : `/tutors?page=${pageNum}`);
+              const navigateToPage = (e: React.MouseEvent<HTMLAnchorElement>, pageNum: number) => {
+                if (isModifiedAnchorClick(e)) return;
+                e.preventDefault();
+                const bounded = Math.max(1, Math.min(pageNum, totalPages));
+                setCurrentPage(bounded);
+                if (typeof window !== 'undefined') {
+                  window.history.pushState(null, '', buildPageHref(bounded));
+                  window.scrollTo({ top: 120, behavior: 'smooth' });
+                }
+              };
 
-                <div className="text-xs font-bold text-slate-600">
-                  Page <span className="text-[#FF7A00]">{safeCurrentPage}</span> of {totalPages}
-                </div>
+              const visiblePages: number[] = [];
+              for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || Math.abs(p - safeCurrentPage) <= 2) {
+                  visiblePages.push(p);
+                }
+              }
 
-                <button
-                  disabled={safeCurrentPage === totalPages}
-                  onClick={() => {
-                    setCurrentPage(prev => Math.min(prev + 1, totalPages));
-                    window.scrollTo({ top: 120, behavior: 'smooth' });
-                  }}
-                  className={`flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-bold border transition-all ${
-                    safeCurrentPage === totalPages
-                      ? 'text-slate-300 border-slate-150 cursor-not-allowed'
-                      : 'text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer'
-                  }`}
+              return (
+                <nav
+                  aria-label="Tutor Directory Pagination"
+                  className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3"
                 >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+                  {safeCurrentPage > 1 ? (
+                    <a
+                      href={buildPageHref(safeCurrentPage - 1)}
+                      rel="prev"
+                      onClick={(e) => navigateToPage(e, safeCurrentPage - 1)}
+                      className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Previous</span>
+                    </a>
+                  ) : (
+                    <span className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-bold border border-slate-150 text-slate-300 cursor-not-allowed">
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Previous</span>
+                    </span>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    {visiblePages.map((p, idx) => {
+                      const prevPage = visiblePages[idx - 1];
+                      const showGap = prevPage && p - prevPage > 1;
+                      const isCurrent = p === safeCurrentPage;
+                      return (
+                        <React.Fragment key={p}>
+                          {showGap && <span className="px-1 text-xs text-slate-400">…</span>}
+                          <a
+                            href={buildPageHref(p)}
+                            aria-current={isCurrent ? 'page' : undefined}
+                            onClick={(e) => navigateToPage(e, p)}
+                            className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] px-2.5 rounded-xl text-xs font-bold border transition-all ${
+                              isCurrent
+                                ? 'bg-[#FF7A00] text-white border-[#FF7A00] shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-orange-50 hover:border-orange-300 hover:text-[#FF7A00]'
+                            }`}
+                          >
+                            {p}
+                          </a>
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+
+                  {safeCurrentPage < totalPages ? (
+                    <a
+                      href={buildPageHref(safeCurrentPage + 1)}
+                      rel="next"
+                      onClick={(e) => navigateToPage(e, safeCurrentPage + 1)}
+                      className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </a>
+                  ) : (
+                    <span className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-bold border border-slate-150 text-slate-300 cursor-not-allowed">
+                      <span>Next</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </span>
+                  )}
+                </nav>
+              );
+            })()}
 
           </div>
 

@@ -66,7 +66,18 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
     `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "focus_keyword" text;`,
     `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "long_tail_keywords" text;`,
     `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "lsi_keywords" text;`,
+    `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "seo_title" text;`,
+    `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "status" text NOT NULL DEFAULT 'PUBLISHED';`,
+    `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "language" text NOT NULL DEFAULT 'en';`,
+    `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "translation_group_id" text;`,
+    `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "short_tail_keywords" text;`,
+    `ALTER TABLE "blogs" ADD COLUMN IF NOT EXISTS "nlp_entities" text;`,
+    `UPDATE "blogs" SET "status" = 'PUBLISHED' WHERE "status" IS NULL;`,
+    `UPDATE "blogs" SET "language" = 'en' WHERE "language" IS NULL;`,
     `CREATE INDEX IF NOT EXISTS "idx_blogs_slug" ON "blogs" ("slug");`,
+    `CREATE INDEX IF NOT EXISTS "idx_blogs_status" ON "blogs" ("status");`,
+    `CREATE INDEX IF NOT EXISTS "idx_blogs_language" ON "blogs" ("language");`,
+    `CREATE INDEX IF NOT EXISTS "idx_blogs_translation_group_id" ON "blogs" ("translation_group_id");`,
   ];
 
   for (const sql of statements) {

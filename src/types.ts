@@ -177,10 +177,14 @@ export interface Payment {
   createdAt: string;
 }
 
+export type BlogLanguage = 'en' | 'de' | 'fr' | 'ar';
+export type BlogStatus = 'DRAFT' | 'PUBLISHED';
+
 export interface Blog {
   id: string;
   adminId?: string;
   title: string;
+  seoTitle?: string;
   slug?: string;
   excerpt?: string;
   content: string;
@@ -192,11 +196,17 @@ export interface Blog {
   tags: string[];
   readTime?: string;
   featured?: boolean;
+  status?: BlogStatus;
+  language?: BlogLanguage;
+  translationGroupId?: string;
   metaDescription?: string;
   focusKeyword?: string;
+  shortTailKeywords?: string;
   longTailKeywords?: string;
   lsiKeywords?: string;
+  nlpEntities?: string;
   publishedAt: string;
+  updatedAt?: string;
 }
 
 export interface FAQ {

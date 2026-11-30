@@ -568,7 +568,7 @@ function MarketingPages({
                   <ul className="space-y-1.5 text-slate-700">
                     <li><a href="/tutor/james-cook" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">James Cook — Computer Science &amp; Systems (Sydney)</a></li>
                     <li><a href="/tutor/dr-clara-stirling" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Dr. Clara Stirling — Quantitative Economics &amp; Stats</a></li>
-                    <li><a href="/tutor/liam-kennedy-m-sc" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Liam Kennedy, M.Sc — Applied Calculus &amp; Chemistry</a></li>
+                    <li><a href="/tutor/liam-kennedy" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Liam Kennedy, M.Sc — Applied Calculus &amp; Chemistry</a></li>
                     <li><a href="/tutor/dr-marcus-vance" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Dr. Marcus Vance — Python &amp; Machine Learning</a></li>
                     <li><a href="/tutors" className="touch-target-expand inline-block text-orange-700 font-bold hover:underline">Browse Full Tutor Directory →</a></li>
                   </ul>
@@ -578,10 +578,10 @@ function MarketingPages({
                   <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Blog &amp; Academic Guides</h3>
                   <ul className="space-y-1.5 text-slate-700">
                     <li><a href="/blog" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-bold text-orange-700">Academic Knowledge Hub (/blog)</a></li>
-                    <li><a href="/blog/the-ultimate-harvard-apa-7th-edition-formatting-checklist-for-2026" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Harvard &amp; APA 7th Formatting Checklist</a></li>
+                    <li><a href="/blog/the-harvard-and-apa-7th-edition-style-manual-navigating-tricky-in-text-rules" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Harvard &amp; APA 7th Style Manual</a></li>
                     <li><a href="/blog/mastering-the-undergraduate-dissertation-5-critical-roadmap-milestones" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">5-Milestone Dissertation Roadmap</a></li>
-                    <li><a href="/blog/active-recall-vs-passive-reading-why-high-achievers-tutor-one-on-one" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Active Recall vs Passive Reading</a></li>
-                    <li><a href="/blog/understanding-turnitin-similarity-scores-and-academic-integrity-boundaries" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Turnitin Similarity &amp; Integrity Guide</a></li>
+                    <li><a href="/blog/scientific-exam-preparation-cognitive-intervals-and-active-recall-strategies" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Scientific Exam Prep &amp; Active Recall</a></li>
+                    <li><a href="/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guidelines-for-2026" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Academic Integrity &amp; Turnitin Guidelines</a></li>
                   </ul>
                 </div>
 
