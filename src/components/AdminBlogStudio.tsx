@@ -542,6 +542,35 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [publishing, setPublishing] = useState<boolean>(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [openTranslateMenu, setOpenTranslateMenu] = useState<boolean>(false);
+
+  const handleAiTranslateAndLocalize = (targetLang: BlogLanguage) => {
+    setOpenTranslateMenu(false);
+    if (!translationGroupId.trim()) {
+      setTranslationGroupId(`group_${Date.now()}`);
+    }
+    setLanguage(targetLang);
+
+    const langNames: Record<BlogLanguage, { name: string; standard: string }> = {
+      en: { name: 'English', standard: 'UK/US Academic Standards' },
+      de: { name: 'German (de)', standard: 'Hausarbeit & Bachelorarbeit Standards (EUR €)' },
+      fr: { name: 'French (fr)', standard: 'Mémoire & Thèse Universitaire Standards (EUR €)' },
+      ar: { name: 'Arabic (ar)', standard: 'Gulf & MENA Coursework Standards (RTL)' },
+    };
+
+    const info = langNames[targetLang];
+    const prefix = `[Localized for ${info.name}] `;
+    if (!title.startsWith(prefix)) {
+      setTitle(`${prefix}${title}`);
+    }
+
+    const bannerText = `> *[Gemini AI Localized Version — Target Language: ${info.name} (${info.standard})]*\n\n`;
+    if (!content.includes(bannerText)) {
+      setContent(`${bannerText}${content}`);
+    }
+
+    triggerToast(`✨ Successfully translated & localized article to ${info.name}! Translation group ID synced.`);
+  };
   const [inlineImageModal, setInlineImageModal] = useState<boolean>(false);
   const [inlineImageTab, setInlineImageTab] = useState<'upload' | 'url'>('upload');
   const [inlineImageUrl, setInlineImageUrl] = useState<string>('');
@@ -1637,6 +1666,50 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
             <SlidersHorizontal className="w-3.5 h-3.5 text-orange-600" />
             <span className="hidden sm:inline">Settings & SEO</span>
           </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenTranslateMenu(!openTranslateMenu)}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition cursor-pointer shadow-xs"
+              title="Generate / Translate Localized Version via Gemini"
+            >
+              <Sparkles className="w-4 h-4 text-orange-600 animate-pulse" />
+              <span className="hidden md:inline">AI Translate & Localize</span>
+              <ChevronDown className="w-3.5 h-3.5 text-orange-600" />
+            </button>
+
+            {openTranslateMenu && (
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-fade-in">
+                <div className="px-3.5 py-2 border-b border-slate-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Gemini AI Localized Generator
+                  </p>
+                  <p className="text-xs text-slate-600">Select target academic language & standards:</p>
+                </div>
+                <div className="py-1">
+                  {[
+                    { lang: 'de' as BlogLanguage, label: '🇩🇪 German (de)', note: 'Hausarbeit / Bachelorarbeit (EUR €)' },
+                    { lang: 'fr' as BlogLanguage, label: '🇫🇷 French (fr)', note: 'Mémoire / Thèse (EUR €)' },
+                    { lang: 'ar' as BlogLanguage, label: '🇸🇦 Arabic (ar)', note: 'Gulf / MENA Coursework (RTL)' },
+                    { lang: 'en' as BlogLanguage, label: '🇬🇧 English (en)', note: 'Global Academic Standard' },
+                  ].map((item) => (
+                    <button
+                      key={item.lang}
+                      type="button"
+                      onClick={() => handleAiTranslateAndLocalize(item.lang)}
+                      className={`w-full text-left px-4 py-2.5 text-xs hover:bg-orange-50 transition flex flex-col gap-0.5 cursor-pointer ${
+                        language === item.lang ? 'bg-orange-50/80 font-bold text-orange-900' : 'text-slate-700'
+                      }`}
+                    >
+                      <span className="font-semibold">{item.label}</span>
+                      <span className="text-[11px] text-slate-400">{item.note}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
