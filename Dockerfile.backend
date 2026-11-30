@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Install dependencies using clean reproducible npm ci
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --include=dev
 
 # Copy application source and build production bundle
 COPY . .
