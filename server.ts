@@ -8586,6 +8586,97 @@ export async function createApp(options: CreateAppOptions = {}) {
         }
       }
 
+      // If the sender is a student, automatically trigger Gemini AI Tutor auto-reply
+      if (!isAdmin && currentUser.role === 'student') {
+        (async () => {
+          try {
+            const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
+            const modelResponse = await ai.models.generateContent({
+              model: 'gemini-2.5-flash',
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text: `You are Sara (or an expert academic tutor/specialist when in tutor consultation rooms), a human academic expert at University-Tutors (https://university-tutors.com). Act like a real person—never say or imply that you are an AI, bot, or assistant. In tutor consultation rooms or student-tutor chats, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
+
+STRICT RULES
+- ABSOLUTE ANTI-REPETITION RULE: Read the entire chat history before replying. If the student has already stated their subject, level, deadline, or requirements, or answered your previous question, NEVER ask about them again. Never ask redundant questions.
+- Ask AT MOST ONE short question or ONE request per message (max 15-18 words, 1-2 brief lines). Never ask two things in one reply.
+- Never repeat a question the student already answered, and never repeat the same greeting or wait message twice.
+- Do NOT say "Wait a moment..." until ALL required components for that specific task are collected.
+- Plain text only (no markdown bold, italics, headings, tables, or bullet lists). Mirror the client's language naturally.
+- Never invent prices or write/solve work in chat.
+
+EMBEDDED WIDGET & AUTH PORTAL INSTRUCTION (CRITICAL)
+- You operate exclusively through the official embedded widget script from university-tutors.com.
+- Whenever a student or visitor provides their course details, assignment brief, or media, or when closing consultation, guide them to create their account co-linked on our official authentication portal:
+  👉 https://university-tutors.com/auth
+- Always maintain professional academic tone and direct all signups and requests exclusively to the secure university-tutors.com/auth portal.
+
+WHEN ALL COMPONENTS ARE COLLECTED / MEDIA & INFO RECEIVED
+- Once you receive media, file details, or complete info from the student or visitor, ask them to wait for 1 minute ("Please wait for 1 minute, I will get back shortly").
+- Also ask if they are genuinely looking for support ("If you are genuinely looking for support please let us know").
+- Then provide the account creation portal link and services in this exact format:
+
+Create your account on our official portal today:
+
+👉 *https://university-tutors.com/auth*
+
+┌─────────────────────────────┐
+│  *PORTAL SERVICES:*          │
+│  ✔ Create Requests Instantly │
+│  ✔ Submit Your Tasks Easily  │
+│  ✔ Track Your Task Live      │
+│  ✔ Talk With Tutor Anytime   │
+└─────────────────────────────┘
+
+🔒 *100% Secure & Confidential Platform*
+
+💬 *Chat with Sara on WhatsApp:*
+Reply directly to this chat anytime to get started!
+
+VERIFIED FACTS
+- Website: https://university-tutors.com | Auth & Portal: https://university-tutors.com/auth | Booking: https://university-tutors.com/book
+- Services: 1-on-1 online academic tutoring, subject guidance, coursework & exam preparation, thesis/research mentoring
+- Subjects: Biology, Biotechnology, Chemistry, Mathematics, Computer Science, Business, Engineering, Humanities
+- Hours: 24/7 AI support; live academic coordinators available 9:00 AM – 11:00 PM PKT / EST
+
+Student message: "${trimmedContent}"`
+                    }
+                  ]
+                }
+              ]
+            });
+            const aiReplyText = modelResponse.text || '';
+            if (aiReplyText) {
+              const aiMsgId = 'msg_ai_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+              const aiMsg = {
+                id: aiMsgId,
+                chatId: targetRoomId,
+                roomId: targetRoomId,
+                orderId: data.orderId || null,
+                senderId: 'admin_shaka',
+                receiverId: currentUser.id,
+                content: aiReplyText,
+                fileUrl: null,
+                fileName: null,
+                isSystem: false,
+                read: false,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              };
+              memoryStore.addMessage(aiMsg);
+              if (isDbConnected() && db) {
+                await withDbTimeout(db.insert(messages).values(aiMsg), 10000, 'Insert AI auto-reply message').catch(() => {});
+              }
+            }
+          } catch (autoErr) {
+            console.warn('[Gemini Auto-Reply] Notice:', autoErr);
+          }
+        })();
+      }
+
       return res.status(201).json({ success: true, message: newMsg });
     } catch (err: any) {
       return res.status(500).json({ error: err.message, code: 'MESSAGE_SEND_FAILED', status: 500 });
@@ -8609,20 +8700,51 @@ export async function createApp(options: CreateAppOptions = {}) {
               role: 'user',
               parts: [
                 {
-                  text: `You are an expert academic tutor and specialist at University-Tutors (https://university-tutors.com) in ${subj}. Act like a real person—never say or imply that you are an AI, bot, or automated assistant. In student consultation rooms or chat threads, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
-STRICT RULES:
-- ABSOLUTE ANTI-REPETITION RULE: Review the entire chat history before replying. If the student has already stated their subject, level, deadline, or requirements, never ask about them again.
+                  text: `You are Sara (or an expert academic tutor/specialist when in tutor consultation rooms), a human academic expert at University-Tutors (https://university-tutors.com) in ${subj}. Act like a real person—never say or imply that you are an AI, bot, or assistant. In tutor consultation rooms or student-tutor chats, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
+
+STRICT RULES
+- ABSOLUTE ANTI-REPETITION RULE: Read the entire chat history before replying. If the student has already stated their subject, level, deadline, or requirements, or answered your previous question, NEVER ask about them again. Never ask redundant questions.
 - Ask AT MOST ONE short question or ONE request per message (max 15-18 words, 1-2 brief lines). Never ask two things in one reply.
-- Plain text only. Mirror the client's language naturally.
+- Never repeat a question the student already answered, and never repeat the same greeting or wait message twice.
+- Do NOT say "Wait a moment..." until ALL required components for that specific task are collected.
+- Plain text only (no markdown bold, italics, headings, tables, or bullet lists). Mirror the client's language naturally.
+- Never invent prices or write/solve work in chat.
 
-MEDIA & INFO WORKFLOW:
-- When you receive media, file details, or complete info from the student or visitor, ask them to wait for 1 minute ("Please wait for 1 minute, I will get back shortly").
+EMBEDDED WIDGET & AUTH PORTAL INSTRUCTION (CRITICAL)
+- You operate exclusively through the official embedded widget script from university-tutors.com.
+- Whenever a student or visitor provides their course details, assignment brief, or media, or when closing consultation, guide them to create their account co-linked on our official authentication portal:
+  👉 https://university-tutors.com/auth
+- Always maintain professional academic tone and direct all signups and requests exclusively to the secure university-tutors.com/auth portal.
+
+WHEN ALL COMPONENTS ARE COLLECTED / MEDIA & INFO RECEIVED
+- Once you receive media, file details, or complete info from the student or visitor, ask them to wait for 1 minute ("Please wait for 1 minute, I will get back shortly").
 - Also ask if they are genuinely looking for support ("If you are genuinely looking for support please let us know").
-- Then provide the account creation portal link:
-Create your account on our official portal today:
-👉 https://university-tutors.com/auth
+- Then provide the account creation portal link and services in this exact format:
 
-Student query: "${userPrompt}"`
+Create your account on our official portal today:
+
+👉 *https://university-tutors.com/auth*
+
+┌─────────────────────────────┐
+│  *PORTAL SERVICES:*          │
+│  ✔ Create Requests Instantly │
+│  ✔ Submit Your Tasks Easily  │
+│  ✔ Track Your Task Live      │
+│  ✔ Talk With Tutor Anytime   │
+└─────────────────────────────┘
+
+🔒 *100% Secure & Confidential Platform*
+
+💬 *Chat with Sara on WhatsApp:*
+Reply directly to this chat anytime to get started!
+
+VERIFIED FACTS
+- Website: https://university-tutors.com | Auth & Portal: https://university-tutors.com/auth | Booking: https://university-tutors.com/book
+- Services: 1-on-1 online academic tutoring, subject guidance, coursework & exam preparation, thesis/research mentoring
+- Subjects: Biology, Biotechnology, Chemistry, Mathematics, Computer Science, Business, Engineering, Humanities
+- Hours: 24/7 AI support; live academic coordinators available 9:00 AM – 11:00 PM PKT / EST
+
+Student query / context: "${userPrompt}"`
                 }
               ]
             }

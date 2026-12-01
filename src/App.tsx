@@ -2315,7 +2315,7 @@ export default function App() {
       const match = mentorsList.find((u) =>
         u.subjects?.some((s) => s.toLowerCase().includes(data.subject?.toLowerCase()))
       );
-      targetTutorId = match ? match.id : mentorsList[0]?.id || 'tutor_clara';
+      targetTutorId = match ? match.id : mentorsList[0]?.id || 'admin_shaka';
     }
     if (!data.tutorId && targetTutorId) {
       void store.assignTutorToAssignment(assignId, targetTutorId);
@@ -2341,13 +2341,17 @@ export default function App() {
   const handleOnCallConsultInput = useCallback((msg: string) => {
     const current = store.currentUser;
     if (current) {
-      const chat = store.getOrCreateChat(current.id, 'tutor_clara', 'General Inquiry');
+      const studentAssignments = storeState.assignments.filter((a) => a.studentId === current.id);
+      const latestAssignment = studentAssignments[studentAssignments.length - 1];
+      const assignedTutorId = latestAssignment?.tutorId || ((current as any).assignedTutors?.[0]?.id) || 'admin_shaka';
+
+      const chat = store.getOrCreateChat(current.id, assignedTutorId, latestAssignment ? latestAssignment.title : 'General Consultation');
       void store.sendMessage(chat.id, current.id, msg);
       setActiveChat(chat);
     } else {
       setActiveView('auth');
     }
-  }, []);
+  }, [storeState.assignments, storeState.currentUser]);
 
   const handleOpenBecomeTutor = useCallback(() => {
     setIsBecomeTutorOpen(true);

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { store } from '../lib/store';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -79,7 +80,7 @@ interface OperationalChatDeskProps {
   onSwitchAdminTab?: (tabId: string) => void;
 }
 
-type DirectoryTab = 'rooms' | 'all-users' | 'students' | 'tutors';
+type DirectoryTab = 'rooms' | 'all-users' | 'students' | 'tutors' | 'deleted';
 type ChatChannelMode = 'tutor' | 'csr';
 
 const TUTOR_QUICK_REPLIES = [
@@ -748,11 +749,11 @@ export default function OperationalChatDesk({
               </div>
 
               {/* Filter Tabs */}
-              <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl text-[11px] font-medium tabular-nums">
+              <div className="grid grid-cols-5 gap-1 p-1 bg-slate-100 rounded-xl text-[10px] font-medium tabular-nums">
                 <button
                   type="button"
                   onClick={() => setDirectoryTab('rooms')}
-                  className={`py-1.5 px-1.5 rounded-lg transition cursor-pointer truncate ${
+                  className={`py-1.5 px-1 rounded-lg transition cursor-pointer truncate ${
                     directoryTab === 'rooms'
                       ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
@@ -763,7 +764,7 @@ export default function OperationalChatDesk({
                 <button
                   type="button"
                   onClick={() => setDirectoryTab('all-users')}
-                  className={`py-1.5 px-1.5 rounded-lg transition cursor-pointer truncate ${
+                  className={`py-1.5 px-1 rounded-lg transition cursor-pointer truncate ${
                     directoryTab === 'all-users'
                       ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
@@ -774,7 +775,7 @@ export default function OperationalChatDesk({
                 <button
                   type="button"
                   onClick={() => setDirectoryTab('students')}
-                  className={`py-1.5 px-1.5 rounded-lg transition cursor-pointer truncate ${
+                  className={`py-1.5 px-1 rounded-lg transition cursor-pointer truncate ${
                     directoryTab === 'students'
                       ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
@@ -785,7 +786,7 @@ export default function OperationalChatDesk({
                 <button
                   type="button"
                   onClick={() => setDirectoryTab('tutors')}
-                  className={`py-1.5 px-1.5 rounded-lg transition cursor-pointer truncate ${
+                  className={`py-1.5 px-1 rounded-lg transition cursor-pointer truncate ${
                     directoryTab === 'tutors'
                       ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
@@ -793,12 +794,70 @@ export default function OperationalChatDesk({
                 >
                   Tutors
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectoryTab('deleted')}
+                  className={`py-1.5 px-1 rounded-lg transition cursor-pointer truncate ${
+                    directoryTab === 'deleted'
+                      ? 'bg-rose-600 text-white shadow-2xs font-semibold'
+                      : 'text-rose-700 hover:text-rose-900 bg-rose-50'
+                  }`}
+                >
+                  Trash ({store.deletedChats?.length || 0})
+                </button>
               </div>
             </div>
 
             {/* Scrollable List Container */}
             <div className="flex-1 overflow-y-auto p-2.5 space-y-2 min-h-0">
-              {directoryTab === 'rooms' ? (
+              {directoryTab === 'deleted' ? (
+                (store.deletedChats || []).length === 0 ? (
+                  <div className="text-center py-10 px-4 text-xs text-slate-400">
+                    <Trash2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                    <p className="font-semibold text-slate-600">No deleted chat history</p>
+                    <p className="mt-1">Chats deleted from active rooms appear here for restoration or 30-day auto-purge.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="p-2.5 bg-amber-50 border border-amber-200 text-amber-900 text-[11px] rounded-xl mb-2 leading-relaxed">
+                      <strong>Deleted History Policy:</strong> Soft-deleted chats can be restored anytime within 30 days. After 30 days, they are permanently purged automatically.
+                    </div>
+                    {store.deletedChats.map((c) => (
+                      <div key={c.id} className="p-3 bg-white border border-slate-200 rounded-xl space-y-2 shadow-2xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800">{c.subject || 'Consultation Room'}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {c.deletedAt ? new Date(c.deletedAt).toLocaleDateString() : 'Recently'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 font-mono">ID: {c.id}</p>
+                        <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              store.restoreChat(c.id);
+                              showToast('Chat thread restored successfully.');
+                            }}
+                            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3 rounded-lg text-[11px] transition cursor-pointer"
+                          >
+                            Restore Chat
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              store.permanentlyDeleteChat(c.id);
+                              showToast('Chat permanently purged from system.');
+                            }}
+                            className="bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold py-1.5 px-3 rounded-lg text-[11px] transition cursor-pointer"
+                          >
+                            Delete Permanently
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : directoryTab === 'rooms' ? (
                 filteredRooms.length === 0 ? (
                   <div className="text-center py-10 px-4 text-xs text-slate-400">
                     <MessageSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />

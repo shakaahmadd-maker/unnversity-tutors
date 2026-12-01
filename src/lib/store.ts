@@ -196,6 +196,20 @@ export class AppStore {
   blogs: Blog[] = [];
   faqs: FAQ[] = INITIAL_FAQS;
   chats: Chat[] = [];
+  deletedChats: (Chat & { deletedAt?: string })[] = [];
+
+
+
+  purgeExpiredDeletedChats() {
+    const now = Date.now();
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    this.deletedChats = this.deletedChats.filter((c) => {
+      if (!c.deletedAt) return true;
+      const deletedTime = new Date(c.deletedAt).getTime();
+      return now - deletedTime < thirtyDaysMs;
+    });
+  }
+
   chatRooms: any[] = [];
   messages: Message[] = [];
   isLoadingRooms: boolean = false;
@@ -300,6 +314,7 @@ export class AppStore {
     } else {
       window.addEventListener('load', runIdleSync, { once: true });
     }
+    this.purgeExpiredDeletedChats();
   }
 
   public ensureBackgroundTimersStarted() {
@@ -1114,7 +1129,29 @@ export class AppStore {
   }
 
   deleteChat(chatId: string) {
-    this.chats = this.chats.filter((c) => c.id !== chatId);
+    const chatToDel = this.chats.find((c) => c.id === chatId);
+    if (chatToDel) {
+      this.chats = this.chats.filter((c) => c.id !== chatId);
+      this.deletedChats.unshift({
+        ...chatToDel,
+        deletedAt: new Date().toISOString(),
+      });
+      this.notify();
+    }
+  }
+
+  restoreChat(chatId: string) {
+    const chatToRest = this.deletedChats.find((c) => c.id === chatId);
+    if (chatToRest) {
+      this.deletedChats = this.deletedChats.filter((c) => c.id !== chatId);
+      const { deletedAt: _, ...rest } = chatToRest;
+      this.chats.unshift(rest);
+      this.notify();
+    }
+  }
+
+  permanentlyDeleteChat(chatId: string) {
+    this.deletedChats = this.deletedChats.filter((c) => c.id !== chatId);
     this.messages = this.messages.filter((m) => m.chatId !== chatId);
     this.notify();
   }
