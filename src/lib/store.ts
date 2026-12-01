@@ -176,8 +176,8 @@ export class AppStore {
     {
       id: 'admin_emily',
       role: UserRole.ADMIN,
-      name: 'Emily Vance (Platform Admin)',
-      email: 'emily@example.com',
+      name: 'Sara Baker (CSR)',
+      email: 'sara.baker@university-tutors.com',
       avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
       createdAt: '2025-01-10T00:00:00.000Z',
       verified: true,
@@ -185,7 +185,7 @@ export class AppStore {
     {
       id: 'admin_shaka',
       role: UserRole.ADMIN,
-      name: 'Shaka Ahmad',
+      name: 'Edward Sagarin',
       email: 'shaka.ahmadd@gmail.com',
       avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
       createdAt: '2025-01-10T00:00:00.000Z',

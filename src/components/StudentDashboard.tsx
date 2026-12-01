@@ -993,7 +993,7 @@ export default function StudentDashboard({
     if (tutorId === 'admin_emily' || tutorId.startsWith('admin_') || tutorId === 'admin_shaka') {
       return {
         id: tutorId,
-        name: tutorId === 'admin_shaka' ? 'Shaka Ahmad (Head Admin)' : 'Platform Support Desk',
+        name: tutorId === 'admin_shaka' ? 'Edward Sagarin (Head Admin)' : 'Sara Baker (CSR)',
         avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
         role: UserRole.ADMIN,
         bio: '24/7 Platform Support & Customer Service Representative Desk.'
@@ -3096,8 +3096,8 @@ export default function StudentDashboard({
                 const participantUser = getTutor(chat.tutorId) || chat.pairedTutor;
                 const displayName = isSupport
                   ? chat.tutorId === 'admin_shaka'
-                    ? 'Shaka Ahmad · Support Admin'
-                    : 'Platform Support Desk'
+                    ? 'Edward Sagarin · Support Admin'
+                    : 'Sara Baker (CSR)'
                   : participantUser?.name || 'Academic Tutor';
                 const primarySubj = isSupport
                   ? '24/7 Student Support Desk'
@@ -3146,7 +3146,7 @@ export default function StudentDashboard({
               .filter((id) => !existingParticipantIds.has(id))
               .map((id) => ({
                 id,
-                name: id === 'admin_shaka' ? 'Shaka Ahmad · Support Admin' : 'Platform Support Desk (Emily)',
+                name: id === 'admin_shaka' ? 'Edward Sagarin · Support Admin' : 'Sara Baker (CSR)',
                 roleLabel: 'Support Desk · 24/7 Available',
                 avatarUrl:
                   id === 'admin_shaka'
@@ -3192,7 +3192,7 @@ export default function StudentDashboard({
             const selectedChatPeer = selectedChat
               ? isAdminParticipant(selectedChat.tutorId)
                 ? {
-                    name: selectedChat.tutorId === 'admin_shaka' ? 'Shaka Ahmad · Support Admin' : 'Platform Support Desk',
+                    name: selectedChat.tutorId === 'admin_shaka' ? 'Edward Sagarin · Support Admin' : 'Sara Baker (CSR)',
                     subtitle: '24/7 Academic Support Desk',
                     avatarUrl:
                       selectedChat.tutorId === 'admin_shaka'

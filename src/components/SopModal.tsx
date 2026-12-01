@@ -121,7 +121,7 @@ export default function SopModal({ isOpen, onClose, onGoogleConnect }: SopModalP
             <div className="bg-orange-50 p-3 rounded-xl flex items-start gap-2.5">
               <UserCheck className="w-5 h-5 text-orange-600 shrink-0" />
               <span className="text-xs text-orange-850 leading-relaxed text-left">
-                <strong>Need Support?</strong> All disputes are resolved manually by Admin Emily in the arbitration panel.
+                <strong>Need Support?</strong> All disputes are resolved manually by Admin Edward &amp; CSR Sara in the arbitration panel.
               </span>
             </div>
           </div>

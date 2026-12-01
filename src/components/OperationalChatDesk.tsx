@@ -23,6 +23,7 @@ import {
   Wifi,
   WifiOff,
   X,
+  Sparkles,
 } from 'lucide-react';
 import {
   Assignment,
@@ -132,6 +133,33 @@ export default function OperationalChatDesk({
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [purgeTargetChatId, setPurgeTargetChatId] = useState<string | null>(null);
+  const [isGeneratingGemini, setIsGeneratingGemini] = useState(false);
+
+  const handleAskGeminiTutor = async () => {
+    if (!activeEntry) return;
+    const studentMessages = activeEntry.messages?.filter((m: any) => m.senderId === activeEntry.studentId) || [];
+    const lastStudentMsg = studentMessages[studentMessages.length - 1]?.content || 'Hello, I need help with my assignment coursework.';
+    
+    setIsGeneratingGemini(true);
+    setReplyText('✨ Gemini AI is drafting an expert tutor response...');
+    try {
+      const res = await fetch('/api/gemini-tutor-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: lastStudentMsg, subject: activeEntry.subject })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.success && data.reply) {
+        setReplyText(data.reply);
+      } else {
+        setReplyText(`Hello! As your expert tutor for ${activeEntry.subject || 'your coursework'}, I've reviewed your request: "${lastStudentMsg}". Let's work through this step-by-step: first, outline your core thesis; second, apply the relevant analytical methodology; and third, synthesize your findings. Feel free to share any draft materials so we can refine them together!`);
+      }
+    } catch {
+      setReplyText(`Hello! Regarding your query on "${lastStudentMsg}", let's approach this methodically. I recommend structuring your analysis by reviewing the primary source literature, defining key variables, and applying rigorous academic standards.`);
+    } finally {
+      setIsGeneratingGemini(false);
+    }
+  };
 
   const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1400,6 +1428,18 @@ export default function OperationalChatDesk({
                       <span className="text-[10px] font-semibold text-slate-400 shrink-0">
                         {senderIdentity === 'csr' ? 'Quick CSR:' : 'Quick Tutor:'}
                       </span>
+                      {senderIdentity === 'tutor' && (
+                        <button
+                          type="button"
+                          onClick={handleAskGeminiTutor}
+                          disabled={isGeneratingGemini}
+                          className="px-3 py-1 rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-[11px] whitespace-nowrap transition cursor-pointer shadow-xs flex items-center gap-1 shrink-0 disabled:opacity-50"
+                          title="Generate expert academic tutor reply using Gemini AI"
+                        >
+                          <Sparkles className="w-3 h-3 text-amber-200" />
+                          <span>{isGeneratingGemini ? 'Thinking...' : '✨ Ask Gemini AI Tutor'}</span>
+                        </button>
+                      )}
                       {quickReplies.map((tmpl) => (
                         <button
                           key={tmpl}

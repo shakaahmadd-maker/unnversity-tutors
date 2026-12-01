@@ -113,7 +113,7 @@ export default function ChatWindow({
     (t.name && t.name.toLowerCase() === chat.tutorId.toLowerCase())
   ) || (chat.tutorId?.startsWith('admin_') || chat.tutorId === 'admin_emily' ? {
     id: chat.tutorId,
-    name: chat.tutorId === 'admin_shaka' ? 'Shaka Ahmad (Head Admin)' : 'Platform Support Desk',
+    name: chat.tutorId === 'admin_shaka' ? 'Edward Sagarin (Head Admin)' : 'Sara Baker (CSR)',
     email: 'support@university-tutors.com',
     avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
     role: UserRole.ADMIN

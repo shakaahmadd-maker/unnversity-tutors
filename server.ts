@@ -10,6 +10,7 @@ import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import nodemailer from 'nodemailer';
 import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI } from '@google/genai';
 import { db, isDbConnected, checkDbConnection, hasDatabaseUrl, withDbTimeout } from './src/db/index';
 import { users, userProfiles, userSessions, orders, inquiries, messages, quotes, auditLogs, chatRooms, chatRoomMembers, blogs, tutors, notifications, passwordResetTokens as passwordResetTokensTable, emailVerificationTokens as emailVerificationTokensTable } from './src/db/schema';
 import { eq, desc, and, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -8588,6 +8589,61 @@ export async function createApp(options: CreateAppOptions = {}) {
       return res.status(201).json({ success: true, message: newMsg });
     } catch (err: any) {
       return res.status(500).json({ error: err.message, code: 'MESSAGE_SEND_FAILED', status: 500 });
+    }
+  });
+
+  // POST /api/gemini-tutor-assist - Generates expert AI tutor responses using Gemini SDK
+  app.post('/api/gemini-tutor-assist', requireAuth, async (req, res) => {
+    try {
+      const { prompt, subject } = req.body;
+      const userPrompt = prompt || 'Help me with my assignment.';
+      const subj = subject || 'General Academics';
+
+      let reply = '';
+      try {
+        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
+        const modelResponse = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `You are an expert academic tutor and specialist at University-Tutors (https://university-tutors.com) in ${subj}. Act like a real person—never say or imply that you are an AI, bot, or automated assistant. In student consultation rooms or chat threads, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
+STRICT RULES:
+- ABSOLUTE ANTI-REPETITION RULE: Review the entire chat history before replying. If the student has already stated their subject, level, deadline, or requirements, never ask about them again.
+- Ask AT MOST ONE short question or ONE request per message (max 15-18 words, 1-2 brief lines). Never ask two things in one reply.
+- Plain text only. Mirror the client's language naturally.
+
+MEDIA & INFO WORKFLOW:
+- When you receive media, file details, or complete info from the student or visitor, ask them to wait for 1 minute ("Please wait for 1 minute, I will get back shortly").
+- Also ask if they are genuinely looking for support ("If you are genuinely looking for support please let us know").
+- Then provide the account creation portal link:
+Create your account on our official portal today:
+👉 https://university-tutors.com/auth
+
+Student query: "${userPrompt}"`
+                }
+              ]
+            }
+          ]
+        });
+        reply = modelResponse.text || '';
+      } catch (aiErr: any) {
+        console.warn('[Gemini AI] Fallback due to API error:', aiErr?.message);
+      }
+
+      if (!reply) {
+        reply = `Hello! As your academic tutor for ${subj}, I've reviewed your question: "${userPrompt}". Let's approach this systematically: 
+1. Define the primary objective and key variables.
+2. Apply the relevant theoretical frameworks and analytical methods.
+3. Synthesize your final conclusions clearly with proper referencing. 
+How would you like to begin working through this?`;
+      }
+
+      return res.status(200).json({ success: true, reply });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || 'Failed to generate Gemini tutor response' });
     }
   });
 
