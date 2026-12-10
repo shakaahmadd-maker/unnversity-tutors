@@ -6,10 +6,14 @@ import {
 import { User } from '../types';
 import ServiceEditorialTemplate from './ServiceEditorialTemplate';
 import { EditorialServicePageConfig } from '../data/editorialServiceContent';
-import editorial1on1Img from '../assets/images/editorial_1on1_tutoring_1795258884119.jpg';
-import editorialCourseworkImg from '../assets/images/editorial_coursework_track_1795258883218.jpg';
-import editorialEssayImg from '../assets/images/editorial_essay_rhetoric_1795258884842.jpg';
-import editorialGlobalImg from '../assets/images/editorial_global_tutoring_1795258885459.jpg';
+import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
+
+const HERO_MEDIA = getServiceSectionImageSources('hero');
+const CHALLENGES_MEDIA = getServiceSectionImageSources('challenges');
+const PROCESS_MEDIA = getServiceSectionImageSources('process');
+const INTEGRITY_MEDIA = getServiceSectionImageSources('integrity');
+const PACKAGES_MEDIA = getServiceSectionImageSources('packages');
+const FINAL_CTA_MEDIA = getServiceSectionImageSources('final_cta');
 
 interface LocalizedHubPageProps {
   langKey: 'de' | 'fr' | 'ar';
@@ -34,10 +38,10 @@ export function buildLocalizedEditorialConfig(hub: LocalizedHubConfig): Editoria
       paragraphs: hub.paragraphs,
       primaryCta: primaryCtaText,
       secondaryCta: secondaryCtaText,
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: HERO_MEDIA.src,
       illustrationAlt: hub.seoTitle,
-      illustrationFallback: editorial1on1Img,
-      isCutout: false,
+      illustrationFallback: HERO_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     challenges: {
       badge: isArabic ? 'التحديات الأكاديمية' : hub.lang === 'de' ? 'Akademische Herausforderungen' : 'Défis Académiques',
@@ -45,9 +49,9 @@ export function buildLocalizedEditorialConfig(hub: LocalizedHubConfig): Editoria
       intro: hub.paragraphs[0],
       bullets: hub.features.map((f) => ({ title: f.title, body: f.description })),
       summaryHighlight: hub.hourlyRateDisplay,
-      illustrationSrc: editorial1on1Img,
+      illustrationSrc: CHALLENGES_MEDIA.src,
       illustrationAlt: hub.badge,
-      illustrationFallback: editorialCourseworkImg,
+      illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
       isCutout: true,
     },
     process: {
@@ -60,9 +64,9 @@ export function buildLocalizedEditorialConfig(hub: LocalizedHubConfig): Editoria
         { title: isArabic ? 'جلسة تفاعلية مباشرة' : hub.lang === 'de' ? 'Live-Sitzung & Whiteboard' : 'Session interactive en direct', body: isArabic ? 'مناقشة المفاهيم وحل المسائل عبر السبورة التفاعلية.' : 'Diskutieren Sie Konzepte über unser interaktives Whiteboard.' },
         { title: isArabic ? 'تحقيق التميز الأكاديمي' : hub.lang === 'de' ? 'Akademische Exzellenz' : 'Excellence académique', body: isArabic ? 'ارتقِ بمستواك وأنجز مهامك بثقة تامة.' : 'Erreichen Sie Ihre Ziele mit vollständigem Verständnis.' },
       ],
-      illustrationSrc: editorialCourseworkImg,
+      illustrationSrc: PROCESS_MEDIA.src,
       illustrationAlt: hub.h1,
-      illustrationFallback: editorialGlobalImg,
+      illustrationFallback: PROCESS_MEDIA.fallbackSrc,
       isCutout: true,
     },
     formats: {
@@ -100,9 +104,9 @@ export function buildLocalizedEditorialConfig(hub: LocalizedHubConfig): Editoria
         { title: isArabic ? 'الشفافية والوضوح' : 'Transparenz', body: isArabic ? 'أسعار واضحة وعمل مؤسسي موثوق.' : 'Transparente Konditionen und geschützte Meilensteine.' },
       ],
       closingBox: isArabic ? 'جميع الأعمال مقدمة كإرشاد أكاديمي بحت.' : 'Alle Sitzungen dienen dem akademischen Lernerfolg.',
-      illustrationSrc: editorialEssayImg,
+      illustrationSrc: INTEGRITY_MEDIA.src,
       illustrationAlt: hub.badge,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
       isCutout: true,
     },
     audience: {
@@ -122,6 +126,10 @@ export function buildLocalizedEditorialConfig(hub: LocalizedHubConfig): Editoria
         { name: isArabic ? 'جلسة فردية (60 دقيقة)' : '1-on-1 Live-Sitzung (60 Min.)', description: hub.hourlyRateDisplay, cta: primaryCtaText },
         { name: isArabic ? 'إشراف فصلي متواصل' : 'Semesterbegleitung', description: isArabic ? 'دعم أسبوعي منتظم' : 'Wöchentliches Mentoring für alle Module', cta: secondaryCtaText },
       ],
+      illustrationSrc: PACKAGES_MEDIA.src,
+      illustrationAlt: PACKAGES_MEDIA.alt,
+      illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     faqs: hub.faqs.map((f) => ({ question: f.q, answer: f.a })),
     quickEnquiry: {
@@ -155,9 +163,9 @@ export function buildLocalizedEditorialConfig(hub: LocalizedHubConfig): Editoria
       primaryCta: primaryCtaText,
       secondaryCta: secondaryCtaText,
       tertiaryCta: isArabic ? 'الاستفسار عبر واتساب' : 'WhatsApp Support',
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: FINAL_CTA_MEDIA.src,
       illustrationAlt: hub.seoTitle,
-      illustrationFallback: editorialEssayImg,
+      illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
       isCutout: true,
     },
     sampleModal: {

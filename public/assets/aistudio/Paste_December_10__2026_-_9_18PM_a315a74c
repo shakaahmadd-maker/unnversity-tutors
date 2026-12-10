@@ -1,0 +1,1091 @@
+. NORTHEASTERN UNIVERSITY (CPS / D'AMORE-MCKIM)
+
+Hub: /myuniversity/northeastern-university/
+
+  Course: /myuniversity/northeastern-university/pjm-5900/ (PJM 5900 — Foundations of Project Management)
+
+    - /myuniversity/northeastern-university/pjm-5900/project-charter-stakeholder-register/
+
+    - /myuniversity/northeastern-university/pjm-5900/wbs-hierarchy-dictionary/
+
+    - /myuniversity/northeastern-university/pjm-5900/ms-project-cpm-gantt-schedule/
+
+  Course: /myuniversity/northeastern-university/info-5100/ (INFO 5100 — Application Engineering & Development)
+
+    - /myuniversity/northeastern-university/info-5100/java-oop-swing-ui-labs/
+
+    - /myuniversity/northeastern-university/info-5100/multi-role-enterprise-ecosystem-project/
+
+  Course: /myuniversity/northeastern-university/damg-6210/ (DAMG 6210 — Data Management & Database Design)
+
+    - /myuniversity/northeastern-university/damg-6210/erd-3nf-normalization-lab/
+
+    - /myuniversity/northeastern-university/damg-6210/tsql-stored-procedures-triggers/
+
+  Course: /myuniversity/northeastern-university/acct-6272/ (ACCT 6272 — Financial Statement Analysis)
+
+    - /myuniversity/northeastern-university/acct-6272/gaap-ifrs-ratio-valuation-report/
+
+
+
+3. WESTERN GOVERNORS UNIVERSITY (WGU)
+
+Hub: /myuniversity/western-governors-university/
+
+  Course: /myuniversity/western-governors-university/c949/ (C949 — Data Structures and Algorithms I)
+
+    - /myuniversity/western-governors-university/c949/big-o-recursion-hash-tables-oa/
+
+    - /myuniversity/western-governors-university/c949/binary-search-trees-sorting-zybooks/
+
+  Course: /myuniversity/western-governors-university/c950/ (C950 — Data Structures and Algorithms II)
+
+    - /myuniversity/western-governors-university/c950/wgups-routing-dijkstra-python-pa/
+
+  Course: /myuniversity/western-governors-university/c715/ (C715 — Organizational Behavior)
+
+    - /myuniversity/western-governors-university/c715/personality-motivation-leadership-oa/
+
+  Course: /myuniversity/western-governors-university/c720/ (C720 — Operations and Supply Chain Management)
+
+    - /myuniversity/western-governors-university/c720/six-sigma-eoq-bottleneck-oa-prep/
+
+  Course: /myuniversity/western-governors-university/d072/ (D072 — Fundamentals for Success in Business)
+
+    - /myuniversity/western-governors-university/d072/emotional-intelligence-ethics-oa/
+
+
+
+4. SOUTHERN NEW HAMPSHIRE UNIVERSITY (SNHU)
+
+Hub: /myuniversity/southern-new-hampshire-university/
+
+  Course: /myuniversity/southern-new-hampshire-university/it-140/ (IT-140 — Introduction to Scripting in Python)
+
+    - /myuniversity/southern-new-hampshire-university/it-140/zybooks-loops-dictionaries-labs/
+
+    - /myuniversity/southern-new-hampshire-university/it-140/text-based-adventure-game-project-two/
+
+  Course: /myuniversity/southern-new-hampshire-university/mat-240/ (MAT-240 — Applied Statistics)
+
+    - /myuniversity/southern-new-hampshire-university/mat-240/regional-real-estate-regression-project-1/
+
+    - /myuniversity/southern-new-hampshire-university/mat-240/national-housing-hypothesis-testing-project-2/
+
+  Course: /myuniversity/southern-new-hampshire-university/fin-550/ (FIN-550 — Corporate Financial Management)
+
+    - /myuniversity/southern-new-hampshire-university/fin-550/corporate-valuation-wacc-final-project/
+
+  Course: /myuniversity/southern-new-hampshire-university/acc-201/ (ACC-201 — Financial Accounting)
+
+    - /myuniversity/southern-new-hampshire-university/acc-201/accounting-cycle-workbook-project/
+
+
+
+5. GEORGIA INSTITUTE OF TECHNOLOGY (OMSCS / OMSA)
+
+Hub: /myuniversity/georgia-tech/
+
+  Course: /myuniversity/georgia-tech/cs-6515/ (CS 6515 — Introduction to Graduate Algorithms)
+
+    - /myuniversity/georgia-tech/cs-6515/dynamic-programming-knapsack-lis/
+
+    - /myuniversity/georgia-tech/cs-6515/divide-conquer-fft-max-flow-np/
+
+  Course: /myuniversity/georgia-tech/cs-6200/ (CS 6200 — Graduate Operating Systems)
+
+    - /myuniversity/georgia-tech/cs-6200/multithreaded-socket-rpc-grpc-projects/
+
+  Course: /myuniversity/georgia-tech/cse-6242/ (CSE 6242 — Data and Visual Analytics)
+
+    - /myuniversity/georgia-tech/cse-6242/d3js-visualization-pagerank-spark-aws/
+
+
+
+6. ARIZONA STATE UNIVERSITY (ASU ONLINE)
+
+Hub: /myuniversity/arizona-state-university/
+
+  Course: /myuniversity/arizona-state-university/cis-505/ (CIS 505 — Introduction to Enterprise Analytics)
+
+    - /myuniversity/arizona-state-university/cis-505/sql-data-warehousing-etl-lab/
+
+  Course: /myuniversity/arizona-state-university/cis-509/ (CIS 509 — Analytics for Unstructured Data)
+
+    - /myuniversity/arizona-state-university/cis-509/python-nlp-sentiment-classification/
+
+  Course: /myuniversity/arizona-state-university/scm-517/ (SCM 517 — Business Process Analytics)
+
+    - /myuniversity/arizona-state-university/scm-517/linear-programming-supply-chain-solver/
+
+
+
+7. UNIVERSITY OF MARYLAND GLOBAL CAMPUS (UMGC)
+
+Hub: /myuniversity/university-of-maryland-global-campus/
+
+  Course: /myuniversity/university-of-maryland-global-campus/ctch-605/ (CTCH 605 — Introduction to Cybersecurity)
+
+    - /myuniversity/university-of-maryland-global-campus/ctch-605/nist-framework-risk-assessment-brief/
+
+  Course: /myuniversity/university-of-maryland-global-campus/ctch-615/ (CTCH 615 — Cybersecurity Threats & Analysis)
+
+    - /myuniversity/university-of-maryland-global-campus/ctch-615/wireshark-packet-capture-mitre-attack-lab/
+
+  Course: /myuniversity/university-of-maryland-global-campus/ctch-690/ (CTCH 690 — Cybersecurity Technology Capstone)
+
+    - /myuniversity/university-of-maryland-global-campus/ctch-690/enterprise-incident-response-capstone/
+
+
+
+8. UNIVERSITY OF ILLINOIS URBANA-CHAMPAIGN (UIUC iMBA)
+
+Hub: /myuniversity/university-of-illinois-urbana-champaign/
+
+  Course: /myuniversity/university-of-illinois-urbana-champaign/mba-500/ (MBA 500 — Issues in Business)
+
+    - /myuniversity/university-of-illinois-urbana-champaign/mba-500/executive-strategic-case-synthesis/
+
+  Course: /myuniversity/university-of-illinois-urbana-champaign/mba-501/ (MBA 501 — Foundations of Business I)
+
+    - /myuniversity/university-of-illinois-urbana-champaign/mba-501/financial-accounting-managerial-econ-lab/
+
+  Course: /myuniversity/university-of-illinois-urbana-champaign/mba-520/ (MBA 520 — Corporate & Global Strategy)
+
+    - /myuniversity/university-of-illinois-urbana-champaign/mba-520/global-market-entry-capstone/
+
+
+
+9. BOSTON UNIVERSITY (MET ONLINE)
+
+Hub: /myuniversity/boston-university/
+
+  Course: /myuniversity/boston-university/met-cs-521/ (MET CS 521 — Information Structures with Python)
+
+    - /myuniversity/boston-university/met-cs-521/python-oop-classes-file-io-project/
+
+  Course: /myuniversity/boston-university/met-cs-526/ (MET CS 526 — Data Structures & Algorithms)
+
+    - /myuniversity/boston-university/met-cs-526/java-graphs-shortest-path-term-project/
+
+  Course: /myuniversity/boston-university/met-cs-544/ (MET CS 544 — Foundations of Analytics with R)
+
+    - /myuniversity/boston-university/met-cs-544/r-ggplot2-probability-sampling-project/
+
+
+
+10. JOHNS HOPKINS UNIVERSITY (ENGINEERING FOR PROFESSIONALS)
+
+Hub: /myuniversity/johns-hopkins-university/
+
+  Course: /myuniversity/johns-hopkins-university/en-605-601/ (EN.605.601 — Foundations of Software Engineering)
+
+    - /myuniversity/johns-hopkins-university/en-605-601/uml-srs-architecture-design-document/
+
+  Course: /myuniversity/johns-hopkins-university/en-605-621/ (EN.605.621 — Foundations of Algorithms)
+
+    - /myuniversity/johns-hopkins-university/en-605-621/amortized-analysis-dp-proofs/
+
+  Course: /myuniversity/johns-hopkins-university/en-605-740/ (EN.605.740 — Machine Learning: Deep Learning)
+
+    - /myuniversity/johns-hopkins-university/en-605-740/pytorch-cnn-transformer-research-project/
+
+
+
+11. UNIVERSITY OF COLORADO BOULDER (CU ONLINE / COURSERA)
+
+Hub: /myuniversity/university-of-colorado-boulder/
+
+  Course: /myuniversity/university-of-colorado-boulder/dtsc-5301/ (DTSC 5301 — Data Science as a Field)
+
+    - /myuniversity/university-of-colorado-boulder/dtsc-5301/nypd-shooting-covid19-rmarkdown-project/
+
+  Course: /myuniversity/university-of-colorado-boulder/stat-5000/ (STAT 5000 — Statistical Methods & Applications I)
+
+    - /myuniversity/university-of-colorado-boulder/stat-5000/jupyter-hypothesis-confidence-intervals-lab/
+
+  Course: /myuniversity/university-of-colorado-boulder/csci-5612/ (CSCI 5612 — Machine Learning for Data Science)
+
+    - /myuniversity/university-of-colorado-boulder/csci-5612/supervised-unsupervised-ml-capstone/
+
+
+
+12. UNIVERSITY OF FLORIDA (UF ONLINE)
+
+Hub: /myuniversity/university-of-florida/
+
+  Course: /myuniversity/university-of-florida/acg-2021/ (ACG 2021 — Introduction to Financial Accounting)
+
+    - /myuniversity/university-of-florida/acg-2021/adjusting-entries-trial-balance-lab/
+
+  Course: /myuniversity/university-of-florida/fin-3403/ (FIN 3403 — Business Finance)
+
+    - /myuniversity/university-of-florida/fin-3403/tvm-bond-yield-npv-problem-sets/
+
+  Course: /myuniversity/university-of-florida/qmb-3250/ (QMB 3250 — Statistics for Business Decisions)
+
+    - /myuniversity/university-of-florida/qmb-3250/jmp-regression-anova-case-project/
+
+
+
+13. PENN STATE WORLD CAMPUS
+
+Hub: /myuniversity/penn-state-world-campus/
+
+  Course: /myuniversity/penn-state-world-campus/daan-545/ (DAAN 545 — Data Mining)
+
+    - /myuniversity/penn-state-world-campus/daan-545/association-rules-clustering-python-lab/
+
+  Course: /myuniversity/penn-state-world-campus/daan-575/ (DAAN 575 — Foundations of Predictive Analytics)
+
+    - /myuniversity/penn-state-world-campus/daan-575/logistic-regression-random-forest-model/
+
+  Course: /myuniversity/penn-state-world-campus/stat-500/ (STAT 500 — Applied Statistics)
+
+    - /myuniversity/penn-state-world-campus/stat-500/minitab-r-anova-chi-square-labs/
+
+
+
+14. OREGON STATE UNIVERSITY (OSU ECAMPUS)
+
+Hub: /myuniversity/oregon-state-university/
+
+  Course: /myuniversity/oregon-state-university/cs-161/ (CS 161 — Introduction to Computer Science I)
+
+    - /myuniversity/oregon-state-university/cs-161/python-oop-board-game-portfolio-project/
+
+  Course: /myuniversity/oregon-state-university/cs-261/ (CS 261 — Data Structures)
+
+    - /myuniversity/oregon-state-university/cs-261/avl-tree-min-heap-hashmap-implementation/
+
+  Course: /myuniversity/oregon-state-university/cs-325/ (CS 325 — Analysis of Algorithms)
+
+    - /myuniversity/oregon-state-university/cs-325/tsp-dynamic-programming-backtracking-lab/
+
+
+
+15. COLORADO STATE UNIVERSITY GLOBAL (CSU GLOBAL)
+
+Hub: /myuniversity/colorado-state-university-global/
+
+  Course: /myuniversity/colorado-state-university-global/mgt-500/ (MGT 500 — Organizational Behavior)
+
+    - /myuniversity/colorado-state-university-global/mgt-500/critical-thinking-leadership-portfolio-project/
+
+  Course: /myuniversity/colorado-state-university-global/pjm-500/ (PJM 500 — Project Management)
+
+    - /myuniversity/colorado-state-university-global/pjm-500/agile-waterfall-charter-wbs-portfolio/
+
+  Course: /myuniversity/colorado-state-university-global/fin-520/ (FIN 520 — Financial Reporting and Analysis)
+
+    - /myuniversity/colorado-state-university-global/fin-520/corporate-financial-health-portfolio-project/
+
+
+
+16. LIBERTY UNIVERSITY ONLINE
+
+Hub: /myuniversity/liberty-university-online/
+
+  Course: /myuniversity/liberty-university-online/busi-520/ (BUSI 520 — Strategic Marketing Management)
+
+    - /myuniversity/liberty-university-online/busi-520/harvard-case-study-marketing-plan/
+
+  Course: /myuniversity/liberty-university-online/busi-530/ (BUSI 530 — Managerial Finance)
+
+    - /myuniversity/liberty-university-online/busi-530/capm-wacc-capital-structure-case/
+
+  Course: /myuniversity/liberty-university-online/busi-690/ (BUSI 690 — Policy & Strategy in Global Competition)
+
+    - /myuniversity/liberty-university-online/busi-690/bsg-business-strategy-game-capstone/
+
+
+
+17. EXCELSIOR UNIVERSITY
+
+Hub: /myuniversity/excelsior-university/
+
+  Course: /myuniversity/excelsior-university/it-211/ (IT 211 — Fundamentals of Programming)
+
+    - /myuniversity/excelsior-university/it-211/python-control-structures-functions-lab/
+
+  Course: /myuniversity/excelsior-university/cys-345/ (CYS 345 — Cybersecurity Defense in Depth)
+
+    - /myuniversity/excelsior-university/cys-345/network-hardening-firewall-policy-lab/
+
+  Course: /myuniversity/excelsior-university/it-406/ (IT 406 — Computer Forensics)
+
+    - /myuniversity/excelsior-university/it-406/autopsy-disk-image-chain-of-custody-report/
+
+
+
+18. LOUISIANA STATE UNIVERSITY (LSU ONLINE)
+
+Hub: /myuniversity/louisiana-state-university/
+
+  Course: /myuniversity/louisiana-state-university/badm-7030/ (BADM 7030 — Financial Accounting)
+
+    - /myuniversity/louisiana-state-university/badm-7030/income-statement-cash-flow-case/
+
+  Course: /myuniversity/louisiana-state-university/badm-7020/ (BADM 7020 — Managerial Statistics)
+
+    - /myuniversity/louisiana-state-university/badm-7020/excel-regression-forecasting-project/
+
+  Course: /myuniversity/louisiana-state-university/badm-7190/ (BADM 7190 — Strategic Management)
+
+    - /myuniversity/louisiana-state-university/badm-7190/competitive-strategy-industry-capstone/
+
+
+
+19. UNIVERSITY OF ILLINOIS SPRINGFIELD (UIS ONLINE)
+
+Hub: /myuniversity/university-of-illinois-springfield/
+
+  Course: /myuniversity/university-of-illinois-springfield/csc-225/ (CSC 225 — Computer Programming Concepts I)
+
+    - /myuniversity/university-of-illinois-springfield/csc-225/java-classes-arrays-programming-labs/
+
+  Course: /myuniversity/university-of-illinois-springfield/csc-385/ (CSC 385 — Data Structures and Algorithms)
+
+    - /myuniversity/university-of-illinois-springfield/csc-385/linked-lists-trees-sorting-benchmark-lab/
+
+  Course: /myuniversity/university-of-illinois-springfield/csc-389/ (CSC 389 — Introduction to Operating Systems)
+
+    - /myuniversity/university-of-illinois-springfield/csc-389/cpu-scheduling-deadlock-memory-simulation/
+
+
+
+20. NEW YORK UNIVERSITY (NYU TANDON ONLINE)
+
+Hub: /myuniversity/new-york-university/
+
+  Course: /myuniversity/new-york-university/cs-gy-6233/ (CS-GY 6233 — Introduction to Operating Systems)
+
+    - /myuniversity/new-york-university/cs-gy-6233/xv6-kernel-system-calls-scheduler-lab/
+
+  Course: /myuniversity/new-york-university/cs-gy-6843/ (CS-GY 6843 — Computer Networking)
+
+    - /myuniversity/new-york-university/cs-gy-6843/python-tcp-udp-socket-wireshark-labs/
+
+  Course: /myuniversity/new-york-university/cs-gy-6813/ (CS-GY 6813 — Information, Security and Privacy)
+
+    - /myuniversity/new-york-university/cs-gy-6813/reference-monitor-threat-modeling-project/
+
+
+
+21. GRAND CANYON UNIVERSITY (GCU ONLINE)
+
+Hub: /myuniversity/grand-canyon-university/
+
+  Course: /myuniversity/grand-canyon-university/mgt-605/ (MGT-605 — Leadership and Organizations)
+
+    - /myuniversity/grand-canyon-university/mgt-605/servant-leadership-organizational-culture-paper/
+
+  Course: /myuniversity/grand-canyon-university/acc-650/ (ACC-650 — Managerial Accounting)
+
+    - /myuniversity/grand-canyon-university/acc-650/abc-costing-variance-analysis-excel/
+
+  Course: /myuniversity/grand-canyon-university/mgt-655/ (MGT-655 — Operations Management)
+
+    - /myuniversity/grand-canyon-university/mgt-655/supply-chain-quality-benchmark-paper/
+
+
+
+22. PURDUE UNIVERSITY GLOBAL
+
+Hub: /myuniversity/purdue-university-global/
+
+  Course: /myuniversity/purdue-university-global/gb-500/ (GB 500 — Business Perspectives)
+
+    - /myuniversity/purdue-university-global/gb-500/swot-competitive-analysis-paper/
+
+  Course: /myuniversity/purdue-university-global/gb-550/ (GB 550 — Financial Management)
+
+    - /myuniversity/purdue-university-global/gb-550/ratio-analysis-capital-budgeting-excel/
+
+  Course: /myuniversity/purdue-university-global/gb-580/ (GB 580 — Strategic Management)
+
+    - /myuniversity/purdue-university-global/gb-580/mba-strategic-capstone-presentation/
+
+
+
+23. CAPELLA UNIVERSITY (GUIDEDPATH & FLEXPATH)
+
+Hub: /myuniversity/capella-university/
+
+  Course: /myuniversity/capella-university/mba-fpx5002/ (MBA-FPX5002 — Leadership)
+
+    - /myuniversity/capella-university/mba-fpx5002/assessment-1-leadership-self-reflection/
+
+    - /myuniversity/capella-university/mba-fpx5002/assessment-3-ethical-change-strategy/
+
+  Course: /myuniversity/capella-university/mba-fpx5006/ (MBA-FPX5006 — Business Strategy)
+
+    - /myuniversity/capella-university/mba-fpx5006/assessment-2-competitive-market-analysis/
+
+  Course: /myuniversity/capella-university/mba-fpx5008/ (MBA-FPX5008 — Applied Business Analytics)
+
+    - /myuniversity/capella-university/mba-fpx5008/assessment-1-excel-data-visualization-report/
+
+  Course: /myuniversity/capella-university/nurs-fpx4010/ (NURS-FPX4010 — Leading People, Processes & Organizations)
+
+    - /myuniversity/capella-university/nurs-fpx4010/assessment-2-interdisciplinary-plan-proposal/
+
+
+
+24. UMASS GLOBAL / UMASS ONLINE
+
+Hub: /myuniversity/umass-global/
+
+  Course: /myuniversity/umass-global/olcu-301/ (OLCU 301 — Foundations of Organizational Leadership)
+
+    - /myuniversity/umass-global/olcu-301/leadership-philosophy-signature-assignment/
+
+  Course: /myuniversity/umass-global/busu-305/ (BUSU 305 — Principles of Finance & Accounting)
+
+    - /myuniversity/umass-global/busu-305/financial-statement-npv-workbook/
+
+  Course: /myuniversity/umass-global/cscu-200/ (CSCU 200 — Introduction to Cybersecurity & Networks)
+
+    - /myuniversity/umass-global/cscu-200/network-vulnerability-audit-lab/
+
+
+
+25. DEVRY UNIVERSITY ONLINE
+
+Hub: /myuniversity/devry-university/
+
+  Course: /myuniversity/devry-university/tech-110/ (TECH 110 — Coding and Scripting with Python)
+
+    - /myuniversity/devry-university/tech-110/python-automation-script-course-project/
+
+  Course: /myuniversity/devry-university/netw-212/ (NETW 212 — Introduction to Cloud Computing)
+
+    - /myuniversity/devry-university/netw-212/aws-azure-virtual-network-lab/
+
+  Course: /myuniversity/devry-university/acct-212/ (ACCT 212 — Financial Accounting)
+
+    - /myuniversity/devry-university/acct-212/general-ledger-financial-statements-project/
+
+
+
+26. WALDEN UNIVERSITY
+
+Hub: /myuniversity/walden-university/
+
+  Course: /myuniversity/walden-university/nurs-6052/ (NURS 6052 — Essentials of Evidence-Based Practice)
+
+    - /myuniversity/walden-university/nurs-6052/picot-critical-appraisal-matrix/
+
+  Course: /myuniversity/walden-university/nurs-6501/ (NURS 6501 — Advanced Pathophysiology)
+
+    - /myuniversity/walden-university/nurs-6501/cardiovascular-endocrine-case-study/
+
+  Course: /myuniversity/walden-university/rsch-8110/ (RSCH 8110 — Research Theory, Design & Methods)
+
+    - /myuniversity/walden-university/rsch-8110/spss-quantitative-research-alignment-paper/
+
+
+
+27. UNIVERSITY OF ARIZONA GLOBAL CAMPUS / ASHFORD UNIVERSITY (UAGC)
+
+Hub: /myuniversity/uagc-ashford/
+
+  Course: /myuniversity/uagc-ashford/bus-119/ (BUS 119 — Principles of Personal & Organizational Leadership)
+
+    - /myuniversity/uagc-ashford/bus-119/leadership-development-plan-final-paper/
+
+  Course: /myuniversity/uagc-ashford/acc-205/ (ACC 205 — Principles of Accounting I)
+
+    - /myuniversity/uagc-ashford/acc-205/financial-ratio-analysis-workbook/
+
+  Course: /myuniversity/uagc-ashford/gen-103/ (GEN 103 — Information Literacy)
+
+    - /myuniversity/uagc-ashford/gen-103/annotated-bibliography-apa-paper/
+
+
+
+================================================================================
+
+REGION 2: UNITED KINGDOM (UK) — 3 UNIVERSITIES
+
+================================================================================
+
+
+
+28. THE OPEN UNIVERSITY (UK)
+
+Hub: /myuniversity/the-open-university-uk/
+
+  Course: /myuniversity/the-open-university-uk/b870/ (B870 — Managing in a Changing World MBA)
+
+    - /myuniversity/the-open-university-uk/b870/tma01-stakeholder-strategy-report/
+
+    - /myuniversity/the-open-university-uk/b870/ema-organizational-change-capstone/
+
+  Course: /myuniversity/the-open-university-uk/m250/ (M250 — Object-Oriented Java Programming)
+
+    - /myuniversity/the-open-university-uk/m250/tma02-bluej-inheritance-collections-lab/
+
+  Course: /myuniversity/the-open-university-uk/tm354/ (TM354 — Software Engineering)
+
+    - /myuniversity/the-open-university-uk/tm354/uml-use-case-sequence-diagram-tma/
+
+
+
+29. UNIVERSITY OF LONDON WORLDWIDE
+
+Hub: /myuniversity/university-of-london-worldwide/
+
+  Course: /myuniversity/university-of-london-worldwide/cm1005/ (CM1005 — Introduction to Programming I)
+
+    - /myuniversity/university-of-london-worldwide/cm1005/p5js-interactive-game-coursework/
+
+  Course: /myuniversity/university-of-london-worldwide/cm2015/ (CM2015 — Programming with Data)
+
+    - /myuniversity/university-of-london-worldwide/cm2015/python-pandas-api-data-pipeline/
+
+  Course: /myuniversity/university-of-london-worldwide/mbam010/ (MBAM010 — Accounting and Finance)
+
+    - /myuniversity/university-of-london-worldwide/mbam010/ifrs-financial-valuation-coursework/
+
+
+
+30. MIDDLESEX UNIVERSITY LONDON (UK)
+
+Hub: /myuniversity/middlesex-university/
+
+  Course: /myuniversity/middlesex-university/mgt4810/ (MGT4810 — Strategic Management & Leadership)
+
+    - /myuniversity/middlesex-university/mgt4810/corporate-strategy-case-report/
+
+  Course: /myuniversity/middlesex-university/cst4070/ (CST4070 — Applied Data Analytics & Machine Learning)
+
+    - /myuniversity/middlesex-university/cst4070/python-predictive-modeling-coursework/
+
+  Course: /myuniversity/middlesex-university/law4110/ (LAW4110 — International Commercial Law)
+
+    - /myuniversity/middlesex-university/law4110/oscola-commercial-dissertation-proposal/
+
+
+
+================================================================================
+
+REGION 3: CANADA — 4 UNIVERSITIES
+
+================================================================================
+
+
+
+31. ATHABASCA UNIVERSITY
+
+Hub: /myuniversity/athabasca-university/
+
+  Course: /myuniversity/athabasca-university/comp-268/ (COMP 268 — Introduction to Computer Programming Java)
+
+    - /myuniversity/athabasca-university/comp-268/java-oop-assignments-1-to-4/
+
+  Course: /myuniversity/athabasca-university/acct-253/ (ACCT 253 — Introductory Financial Accounting)
+
+    - /myuniversity/athabasca-university/acct-253/lyryx-accounting-cycle-assignments/
+
+  Course: /myuniversity/athabasca-university/math-215/ (MATH 215 — Introduction to Statistics)
+
+    - /myuniversity/athabasca-university/math-215/hypothesis-testing-regression-assignments/
+
+
+
+32. THOMPSON RIVERS UNIVERSITY (OPEN LEARNING — TRU-OL)
+
+Hub: /myuniversity/thompson-rivers-university/
+
+  Course: /myuniversity/thompson-rivers-university/comp-1131/ (COMP 1131 — Computer Programming 1)
+
+    - /myuniversity/thompson-rivers-university/comp-1131/java-arrays-exceptions-assignments/
+
+  Course: /myuniversity/thompson-rivers-university/acct-2211/ (ACCT 2211 — Financial Accounting)
+
+    - /myuniversity/thompson-rivers-university/acct-2211/ifrs-financial-statements-project/
+
+  Course: /myuniversity/thompson-rivers-university/fnce-3711/ (FNCE 3711 — Corporate Finance)
+
+    - /myuniversity/thompson-rivers-university/fnce-3711/npv-wacc-capital-budgeting-assignment/
+
+
+
+33. QUEEN'S UNIVERSITY (ARTS & SCIENCE ONLINE)
+
+Hub: /myuniversity/queens-university-online/
+
+  Course: /myuniversity/queens-university-online/cisc-121/ (CISC 121 — Introduction to Computing Science I)
+
+    - /myuniversity/queens-university-online/cisc-121/python-recursion-sorting-assignments/
+
+  Course: /myuniversity/queens-university-online/econ-110/ (ECON 110 — Principles of Economics)
+
+    - /myuniversity/queens-university-online/econ-110/micro-macro-policy-analysis-papers/
+
+  Course: /myuniversity/queens-university-online/psyc-100/ (PSYC 100 — Principles of Psychology)
+
+    - /myuniversity/queens-university-online/psyc-100/empirical-research-critique-apa-paper/
+
+
+
+34. UNIVERSITY OF WATERLOO (EXTENDED LEARNING — CEL)
+
+Hub: /myuniversity/university-of-waterloo-online/
+
+  Course: /myuniversity/university-of-waterloo-online/cs-115/ (CS 115 — Introduction to Computer Science 1)
+
+    - /myuniversity/university-of-waterloo-online/cs-115/drracket-functional-recursion-assignments/
+
+  Course: /myuniversity/university-of-waterloo-online/stat-230/ (STAT 230 — Probability)
+
+    - /myuniversity/university-of-waterloo-online/stat-230/discrete-continuous-distributions-problem-sets/
+
+  Course: /myuniversity/university-of-waterloo-online/afm-101/ (AFM 101 — Introduction to Financial Accounting)
+
+    - /myuniversity/university-of-waterloo-online/afm-101/financial-reporting-case-workbook/
+
+
+
+================================================================================
+
+REGION 4: AUSTRALIA — 6 UNIVERSITIES
+
+================================================================================
+
+
+
+35. DEAKIN UNIVERSITY (CLOUD CAMPUS)
+
+Hub: /myuniversity/deakin-university/
+
+  Course: /myuniversity/deakin-university/sit719/ (SIT719 — Analytics for Security and Privacy)
+
+    - /myuniversity/deakin-university/sit719/python-intrusion-detection-hd-portfolio/
+
+  Course: /myuniversity/deakin-university/sit720/ (SIT720 — Machine Learning)
+
+    - /myuniversity/deakin-university/sit720/scikit-learn-classification-clustering-report/
+
+  Course: /myuniversity/deakin-university/mpf753/ (MPF753 — Finance & Financial Management)
+
+    - /myuniversity/deakin-university/mpf753/asx-company-valuation-excel-assignment/
+
+
+
+36. CHARLES STURT UNIVERSITY (CSU ONLINE)
+
+Hub: /myuniversity/charles-sturt-university/
+
+  Course: /myuniversity/charles-sturt-university/itc504/ (ITC504 — Interface Useability)
+
+    - /myuniversity/charles-sturt-university/itc504/ux-heuristic-evaluation-wireframe-report/
+
+  Course: /myuniversity/charles-sturt-university/mgt501/ (MGT501 — Management Theory and Practice)
+
+    - /myuniversity/charles-sturt-university/mgt501/organizational-leadership-case-essay/
+
+  Course: /myuniversity/charles-sturt-university/itc595/ (ITC595 — Information Security)
+
+    - /myuniversity/charles-sturt-university/itc595/iso27001-enterprise-security-audit/
+
+
+
+37. UNIVERSITY OF NEW ENGLAND (UNE ONLINE — AUSTRALIA)
+
+Hub: /myuniversity/university-of-new-england/
+
+  Course: /myuniversity/university-of-new-england/cosc110/ (COSC110 — Introduction to Programming & UNIX)
+
+    - /myuniversity/university-of-new-england/cosc110/python-bash-scripting-practical-assignments/
+
+  Course: /myuniversity/university-of-new-england/afm101/ (AFM101 — Introduction to Financial Accounting)
+
+    - /myuniversity/university-of-new-england/afm101/aasb-financial-statements-assignment/
+
+  Course: /myuniversity/university-of-new-england/gsb751/ (GSB751 — Corporate Finance)
+
+    - /myuniversity/university-of-new-england/gsb751/capital-budgeting-dividend-policy-report/
+
+
+
+38. SWINBURNE ONLINE
+
+Hub: /myuniversity/swinburne-online/
+
+  Course: /myuniversity/swinburne-online/cos10009/ (COS10009 — Introduction to Programming)
+
+    - /myuniversity/swinburne-online/cos10009/ruby-c-custom-program-hd-portfolio/
+
+  Course: /myuniversity/swinburne-online/acc10007/ (ACC10007 — Financial Information for Decision Making)
+
+    - /myuniversity/swinburne-online/acc10007/annual-report-ratio-analysis-essay/
+
+  Course: /myuniversity/swinburne-online/mgt10001/ (MGT10001 — Introduction to Management)
+
+    - /myuniversity/swinburne-online/mgt10001/harvard-referenced-management-case-report/
+
+
+
+39. UNIVERSITY OF SOUTH AUSTRALIA (UNISA ONLINE)
+
+Hub: /myuniversity/university-of-south-australia/
+
+  Course: /myuniversity/university-of-south-australia/comp-1043/ (COMP 1043 — Problem Solving and Programming)
+
+    - /myuniversity/university-of-south-australia/comp-1043/python-algorithm-design-assignments/
+
+  Course: /myuniversity/university-of-south-australia/acct-1008/ (ACCT 1008 — Accounting for Business)
+
+    - /myuniversity/university-of-south-australia/acct-1008/myob-financial-statements-workbook/
+
+  Course: /myuniversity/university-of-south-australia/buss-1057/ (BUSS 1057 — Business and Society)
+
+    - /myuniversity/university-of-south-australia/buss-1057/csr-stakeholder-ethics-essay/
+
+
+
+40. RMIT ONLINE (AUSTRALIA)
+
+Hub: /myuniversity/rmit-online/
+
+  Course: /myuniversity/rmit-online/acct2289/ (ACCT2289 — Accounting for Management Decisions)
+
+    - /myuniversity/rmit-online/acct2289/cvp-relevant-costing-business-case/
+
+  Course: /myuniversity/rmit-online/cosc2673/ (COSC2673 — Machine Learning & Data Science)
+
+    - /myuniversity/rmit-online/cosc2673/python-classification-clustering-pipeline/
+
+  Course: /myuniversity/rmit-online/busm1542/ (BUSM1542 — Global Innovation Management)
+
+    - /myuniversity/rmit-online/busm1542/innovation-commercialization-pitch-report/
+
+
+
+================================================================================
+
+REGION 5: NEW ZEALAND — 3 UNIVERSITIES
+
+================================================================================
+
+
+
+41. MASSEY UNIVERSITY (DISTANCE LEARNING)
+
+Hub: /myuniversity/massey-university/
+
+  Course: /myuniversity/massey-university/158-100/ (158.100 — Information Technology Principles)
+
+    - /myuniversity/massey-university/158-100/database-sql-web-fundamentals-assignment/
+
+  Course: /myuniversity/massey-university/115-112/ (115.112 — Accounting for Business)
+
+    - /myuniversity/massey-university/115-112/nzx-company-financial-analysis-report/
+
+  Course: /myuniversity/massey-university/159-101/ (159.101 — Applied Programming)
+
+    - /myuniversity/massey-university/159-101/c-python-algorithms-programming-assignments/
+
+
+
+42. OPEN POLYTECHNIC OF NEW ZEALAND
+
+Hub: /myuniversity/open-polytechnic-new-zealand/
+
+  Course: /myuniversity/open-polytechnic-new-zealand/bit501/ (BIT501 — Professional IT Practice)
+
+    - /myuniversity/open-polytechnic-new-zealand/bit501/it-ethics-stakeholder-communication-portfolio/
+
+  Course: /myuniversity/open-polytechnic-new-zealand/bit502/ (BIT502 — Fundamentals of Programming & Problem Solving)
+
+    - /myuniversity/open-polytechnic-new-zealand/bit502/python-modular-application-assessment/
+
+  Course: /myuniversity/open-polytechnic-new-zealand/bus501/ (BUS501 — Organisations in a New Zealand Context)
+
+    - /myuniversity/open-polytechnic-new-zealand/bus501/nz-business-environment-pestel-report/
+
+
+
+43. UNIVERSITY OF WAIKATO (ONLINE)
+
+Hub: /myuniversity/university-of-waikato/
+
+  Course: /myuniversity/university-of-waikato/compx101/ (COMPX101 — Introduction to Programming)
+
+    - /myuniversity/university-of-waikato/compx101/csharp-graphics-loops-practical-labs/
+
+  Course: /myuniversity/university-of-waikato/acctn101/ (ACCTN101 — Accounting for Management)
+
+    - /myuniversity/university-of-waikato/acctn101/budgeting-variance-decision-report/
+
+  Course: /myuniversity/university-of-waikato/stmgt101/ (STMGT101 — Introduction to Management)
+
+    - /myuniversity/university-of-waikato/stmgt101/strategic-management-case-essay/
+
+
+
+================================================================================
+
+REGION 6: UNITED ARAB EMIRATES (UAE) — 3 UNIVERSITIES
+
+================================================================================
+
+
+
+44. HAMDAN BIN MOHAMMED SMART UNIVERSITY (HBMSU DUBAI)
+
+Hub: /myuniversity/hamdan-bin-mohammed-smart-university/
+
+  Course: /myuniversity/hamdan-bin-mohammed-smart-university/mgt601/ (MGT601 — Organizational Behavior and Leadership)
+
+    - /myuniversity/hamdan-bin-mohammed-smart-university/mgt601/gcc-leadership-culture-case-paper/
+
+  Course: /myuniversity/hamdan-bin-mohammed-smart-university/qlt602/ (QLT602 — Total Quality Management & Excellence)
+
+    - /myuniversity/hamdan-bin-mohammed-smart-university/qlt602/efqm-dubai-quality-award-audit/
+
+  Course: /myuniversity/hamdan-bin-mohammed-smart-university/fin610/ (FIN610 — Corporate Financial Management)
+
+    - /myuniversity/hamdan-bin-mohammed-smart-university/fin610/dfm-adx-equity-valuation-project/
+
+
+
+45. AMERICAN UNIVERSITY IN DUBAI (AUD ONLINE)
+
+Hub: /myuniversity/american-university-in-dubai/
+
+  Course: /myuniversity/american-university-in-dubai/mba-610/ (MBA 610 — Managerial Economics)
+
+    - /myuniversity/american-university-in-dubai/mba-610/mena-market-demand-elasticity-case/
+
+  Course: /myuniversity/american-university-in-dubai/mba-625/ (MBA 625 — Strategic Marketing Management)
+
+    - /myuniversity/american-university-in-dubai/mba-625/uae-luxury-digital-brand-plan/
+
+  Course: /myuniversity/american-university-in-dubai/comp-201/ (COMP 201 — Introduction to Programming)
+
+    - /myuniversity/american-university-in-dubai/comp-201/cpp-java-oop-programming-labs/
+
+
+
+46. UNIVERSITY OF WOLLONGONG IN DUBAI (UOWD)
+
+Hub: /myuniversity/university-of-wollongong-in-dubai/
+
+  Course: /myuniversity/university-of-wollongong-in-dubai/mba901/ (MBA901 — Accounting for Managerial Decisions)
+
+    - /myuniversity/university-of-wollongong-in-dubai/mba901/financial-performance-costing-report/
+
+  Course: /myuniversity/university-of-wollongong-in-dubai/csci814/ (CSCI814 — IT Project Management)
+
+    - /myuniversity/university-of-wollongong-in-dubai/csci814/agile-scrum-charter-risk-plan/
+
+  Course: /myuniversity/university-of-wollongong-in-dubai/mark922/ (MARK922 — Marketing Management)
+
+    - /myuniversity/university-of-wollongong-in-dubai/mark922/middle-east-market-entry-strategy/
+
+
+
+================================================================================
+
+REGION 7: KINGDOM OF SAUDI ARABIA (KSA) — 3 UNIVERSITIES
+
+================================================================================
+
+
+
+47. SAUDI ELECTRONIC UNIVERSITY (SEU)
+
+Hub: /myuniversity/saudi-electronic-university/
+
+  Course: /myuniversity/saudi-electronic-university/mgt-101/ (MGT 101 — Principles of Management)
+
+    - /myuniversity/saudi-electronic-university/mgt-101/vision-2030-organizational-planning-assignment/
+
+  Course: /myuniversity/saudi-electronic-university/acct-101/ (ACCT 101 — Principles of Financial Accounting)
+
+    - /myuniversity/saudi-electronic-university/acct-101/adjusting-entries-trial-balance-project/
+
+  Course: /myuniversity/saudi-electronic-university/it-101/ (IT 101 — Computer Programming I)
+
+    - /myuniversity/saudi-electronic-university/it-101/java-oop-methods-arrays-lab/
+
+
+
+48. ARAB OPEN UNIVERSITY — SAUDI ARABIA (AOU KSA)
+
+Hub: /myuniversity/arab-open-university-ksa/
+
+  Course: /myuniversity/arab-open-university-ksa/m251/ (M251 — Object-Oriented Programming using Java)
+
+    - /myuniversity/arab-open-university-ksa/m251/tma-java-inheritance-polymorphism-project/
+
+  Course: /myuniversity/arab-open-university-ksa/b207a/ (B207A — Shaping Business Opportunities)
+
+    - /myuniversity/arab-open-university-ksa/b207a/tma-value-chain-business-model-report/
+
+  Course: /myuniversity/arab-open-university-ksa/tm351/ (TM351 — Data Management and Analysis)
+
+    - /myuniversity/arab-open-university-ksa/tm351/jupyter-pandas-postgresql-tma-lab/
+
+
+
+49. KING ABDULAZIZ UNIVERSITY (DEANSHIP OF E-LEARNING — KAU)
+
+Hub: /myuniversity/king-abdulaziz-university/
+
+  Course: /myuniversity/king-abdulaziz-university/bus-201/ (BUS 201 — Principles of Business Administration)
+
+    - /myuniversity/king-abdulaziz-university/bus-201/management-functions-case-report/
+
+  Course: /myuniversity/king-abdulaziz-university/econ-101/ (ECON 101 — Principles of Microeconomics)
+
+    - /myuniversity/king-abdulaziz-university/econ-101/market-equilibrium-elasticity-problem-set/
+
+  Course: /myuniversity/king-abdulaziz-university/mis-205/ (MIS 205 — Information Systems in Business)
+
+    - /myuniversity/king-abdulaziz-university/mis-205/erp-database-systems-case-study/
+
+
+
+================================================================================
+
+REGION 8: GERMANY — 3 UNIVERSITIES
+
+================================================================================
+
+
+
+50. IU INTERNATIONAL UNIVERSITY OF APPLIED SCIENCES (GERMANY)
+
+Hub: /myuniversity/iu-international-university/
+
+  Course: /myuniversity/iu-international-university/dlbcsia01/ (DLBCSIA01 — Introduction to Academic Work)
+
+    - /myuniversity/iu-international-university/dlbcsia01/workbook-literature-research-citation/
+
+  Course: /myuniversity/iu-international-university/dlbcsp01/ (DLBCSP01 — Object-Oriented & Functional Programming with Python)
+
+    - /myuniversity/iu-international-university/dlbcsp01/python-oop-pandas-portfolio-project/
+
+  Course: /myuniversity/iu-international-university/dlmba01/ (DLMBA01 — Leadership & Corporate Governance)
+
+    - /myuniversity/iu-international-university/dlmba01/corporate-governance-case-study-paper/
+
+
+
+51. FERNUNIVERSITÄT IN HAGEN
+
+Hub: /myuniversity/fernuniversitaet-in-hagen/
+
+  Course: /myuniversity/fernuniversitaet-in-hagen/mod-1613/ (MOD 1613 — Introduction to Imperative Programming)
+
+    - /myuniversity/fernuniversitaet-in-hagen/mod-1613/pascal-c-algorithms-einsendeaufgaben/
+
+  Course: /myuniversity/fernuniversitaet-in-hagen/mod-31001/ (MOD 31001 — Introduction to Economics)
+
+    - /myuniversity/fernuniversitaet-in-hagen/mod-31001/bwl-vwl-micro-macro-problem-sets/
+
+  Course: /myuniversity/fernuniversitaet-in-hagen/mod-1661/ (MOD 1661 — Data Structures and Algorithms)
+
+    - /myuniversity/fernuniversitaet-in-hagen/mod-1661/trees-graphs-complexity-proofs/
+
+
+
+52. SRH FERNHOCHSCHULE — THE MOBILE UNIVERSITY
+
+Hub: /myuniversity/srh-fernhochschule/
+
+  Course: /myuniversity/srh-fernhochschule/bw-101/ (BW 101 — Foundations of Business Administration)
+
+    - /myuniversity/srh-fernhochschule/bw-101/einsendeaufgabe-business-plan-case/
+
+  Course: /myuniversity/srh-fernhochschule/wi-204/ (WI 204 — Digital Transformation & IT Management)
+
+    - /myuniversity/srh-fernhochschule/wi-204/enterprise-digitalization-roadmap-paper/
+
+  Course: /myuniversity/srh-fernhochschule/psy-102/ (PSY 102 — Organizational & Work Psychology)
+
+    - /myuniversity/srh-fernhochschule/psy-102/workplace-motivation-empirical-report/
+
+
+
+================================================================================
+
+REGION 9: IRELAND — 3 UNIVERSITIES
+
+================================================================================
+
+
+
+53. DUBLIN CITY UNIVERSITY (DCU CONNECTED)
+
+Hub: /myuniversity/dublin-city-university-connected/
+
+  Course: /myuniversity/dublin-city-university-connected/it101/ (IT101 — Computer Systems & Programming Fundamentals)
+
+    - /myuniversity/dublin-city-university-connected/it101/python-linux-shell-scripting-assignment/
+
+  Course: /myuniversity/dublin-city-university-connected/mgmt301/ (MGMT301 — Strategic Management & Innovation)
+
+    - /myuniversity/dublin-city-university-connected/mgmt301/harvard-referenced-strategic-audit/
+
+  Course: /myuniversity/dublin-city-university-connected/his102/ (HIS102 — Modern European History & Society)
+
+    - /myuniversity/dublin-city-university-connected/his102/primary-source-historiography-essay/
+
+
+
+54. HIBERNIA COLLEGE DUBLIN
+
+Hub: /myuniversity/hibernia-college/
+
+  Course: /myuniversity/hibernia-college/edu-501/ (EDU 501 — Foundations of Education & Pedagogy)
+
+    - /myuniversity/hibernia-college/edu-501/reflective-teaching-curriculum-portfolio/
+
+  Course: /myuniversity/hibernia-college/res-510/ (RES 510 — Research Methods in Practice)
+
+    - /myuniversity/hibernia-college/res-510/action-research-ethics-proposal/
+
+  Course: /myuniversity/hibernia-college/mgt-520/ (MGT 520 — Leadership in Educational & Corporate Settings)
+
+    - /myuniversity/hibernia-college/mgt-520/change-leadership-case-analysis/
+
+
+
+55. ATLANTIC TECHNOLOGICAL UNIVERSITY (ATU ONLINE — SPRINGBOARD+)
+
+Hub: /myuniversity/atlantic-technological-university/
+
+  Course: /myuniversity/atlantic-technological-university/comp-0701/ (COMP 0701 — Data Analytics & Visualization)
+
+    - /myuniversity/atlantic-technological-university/comp-0701/powerbi-python-exploratory-data-project/
+
+  Course: /myuniversity/atlantic-technological-university/qual-0802/ (QUAL 0802 — Quality Management & Regulatory Affairs)
+
+    - /myuniversity/atlantic-technological-university/qual-0802/iso-13485-medtech-capa-audit-report/
+
+  Course: /myuniversity/atlantic-technological-university/bus-0604/ (BUS 0604 — Project Management Principles)
+
+    - /myuniversity/atlantic-technological-university/bus-0604/pmbok-gantt-risk-management-plan/
+
+
+
+================================================================================
+
+TOTALS SUMMARY
+
+================================================================================
+
+- Global Directory Hub (/myuniversity/): 1 Page
+
+- University Hub Pages (/myuniversity/{university}/): 55 Pages
+
+- Course Pages (/myuniversity/{university}/{course}/): 172 Pages
+
+- Assignment, Lab & Exam Subpages (/myuniversity/{university}/{course}/{deliverable}/): 201 Pages
+
+- TOTAL ACADEMIC SILO PAGES: 429 Pages

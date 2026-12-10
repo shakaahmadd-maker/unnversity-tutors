@@ -25,10 +25,7 @@ import {
 } from 'lucide-react';
 import { User, Blog, FAQ } from '../types';
 import { store } from '../lib/store';
-import hero1on1Img from '../assets/images/hero_1on1_tutoring_1787387369345.jpg';
-import heroAssignmentImg from '../assets/images/hero_assignment_guidance_1787387387028.jpg';
-import heroCourseworkImg from '../assets/images/hero_coursework_tracks_1787387403661.jpg';
-import heroEssayImg from '../assets/images/hero_essay_rhetoric_1787387419893.jpg';
+import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
 import '../data/serviceHeroesMedia';
 import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
 import {
@@ -48,6 +45,14 @@ import {
 } from '../utils/blogSlug';
 import { apiFetch } from '../lib/apiClient';
 import { renderBlogStudioMarkdown } from '../utils/blogMarkdown';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
+
+const SERVICE_HUB_HERO_PNG = getServiceSectionImageSources('hero');
+const SERVICE_HUB_LIVE_PNG = getServiceSectionImageSources('process');
+const SERVICE_HUB_ASSIGNMENT_PNG = getServiceSectionImageSources('final_cta');
+const SERVICE_HUB_COURSEWORK_PNG = getServiceSectionImageSources('packages');
+const SERVICE_HUB_ESSAY_PNG = getServiceSectionImageSources('challenges');
+const SERVICE_HUB_INTEGRITY_PNG = getServiceSectionImageSources('integrity');
 
 const DedicatedServicePages = React.lazy(() => import('./DedicatedServicePages'));
 
@@ -215,6 +220,9 @@ export default function MarketingSubpages({
   // Contact Form State
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [contactCountryIso, setContactCountryIso] = useState('US');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactPhoneFull, setContactPhoneFull] = useState('');
   const [contactSubject, setContactSubject] = useState('service inquiry');
   const [contactMessage, setContactMessage] = useState('');
   const [contactFile, setContactFile] = useState<string>('');
@@ -425,13 +433,17 @@ export default function MarketingSubpages({
 
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneSuffix = contactPhoneFull ? ` | Phone: ${contactPhoneFull}` : '';
     onRaisedConsult(
-      `Inquiry raised by ${contactName} (${contactEmail}) under category: ${contactSubject}.\nMessage: ${contactMessage}`
+      `Inquiry raised by ${contactName} (${contactEmail}${phoneSuffix}) under category: ${contactSubject}.\nMessage: ${contactMessage}`
     );
     setContactSuccess(true);
     setTimeout(() => {
       setContactName('');
       setContactEmail('');
+      setContactCountryIso('US');
+      setContactPhone('');
+      setContactPhoneFull('');
       setContactMessage('');
       setContactFile('');
       setContactSuccess(false);
@@ -633,29 +645,32 @@ export default function MarketingSubpages({
                   </div>
                 </div>
 
-                {/* Right Hero Image Column */}
-                <div className="lg:col-span-5 relative">
-                  <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-gray-100">
-                    <ResponsivePicture
-                      src={hero1on1Img}
-                      alt="University study collaboration group with expert tutor"
-                      width={800}
-                      height={533}
-                      loading="eager"
-                      sizes="(max-width: 1024px) 94vw, 420px"
-                      className="w-full h-80 object-cover hover:scale-105 transition-transform duration-500"
-                    />
-
-                    <div className="absolute top-4 left-4 bg-gray-950/80 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/20 text-[10px] sm:text-xs text-white font-bold tracking-wider uppercase flex items-center gap-1.5">
+                {/* Right Hero Image Column: Transparent PNG (No Background) */}
+                <div className="lg:col-span-5 relative flex flex-col items-center justify-center bg-transparent">
+                  <div className="w-full flex items-center justify-between gap-2 mb-3">
+                    <div className="bg-gray-950/90 px-3 py-1.5 rounded-xl text-[10px] sm:text-xs text-white font-bold tracking-wider uppercase flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
                       <span>352 Experts Online</span>
                     </div>
-
-                    <div className="absolute bottom-4 right-4 bg-[#FDF8F0]/95 backdrop-blur-md px-3 py-2 rounded-xl border border-orange-200/50 text-[10px] text-orange-950 font-bold tracking-wider uppercase flex flex-col items-end leading-none">
-                      <span className="text-orange-700 text-xs mb-0.5 font-sans font-black">4.97★ RATING</span>
-                      <span>Average score</span>
+                    <div className="bg-orange-50 px-3 py-1.5 rounded-xl border border-orange-200/70 text-[10px] text-orange-950 font-bold tracking-wider uppercase flex items-center gap-1.5">
+                      <span className="text-orange-700 text-xs font-sans font-black">4.97★ RATING</span>
                     </div>
                   </div>
+                  <img
+                    src={SERVICE_HUB_HERO_PNG.src}
+                    alt={SERVICE_HUB_HERO_PNG.alt}
+                    width={SERVICE_HUB_HERO_PNG.width}
+                    height={SERVICE_HUB_HERO_PNG.height}
+                    loading="eager"
+                    className="w-full max-w-md h-auto object-contain bg-transparent drop-shadow-[0_12px_20px_rgba(27,36,50,0.12)] hover:scale-105 transition-transform duration-500"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.endsWith(SERVICE_HUB_HERO_PNG.fallbackSrc)) {
+                        target.onerror = null;
+                        target.src = SERVICE_HUB_HERO_PNG.fallbackSrc;
+                      }
+                    }}
+                  />
                 </div>
               </div>
 
@@ -672,29 +687,31 @@ export default function MarketingSubpages({
                 {/* 1. 1-on-1 LIVE TUTORING */}
                 <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="relative rounded-2xl overflow-hidden h-44 w-full border border-gray-100 shadow-xs">
-                      <ResponsivePicture
-                        src={hero1on1Img}
-                        alt="1-on-1 Live Online Tutoring with Interactive Digital Whiteboard"
-                        width={600}
-                        height={352}
-                        loading="lazy"
-                        sizes="(max-width: 768px) 92vw, 540px"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-gray-950/75 via-transparent to-transparent"></div>
-                      <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm p-2 rounded-xl text-orange-650 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
                         <Video className="w-4 h-4 stroke-[2.5]" />
-                      </div>
-                      <div className="absolute top-3 right-3">
-                        <span className="text-[10px] bg-emerald-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shadow-xs">
-                          Active Whiteboard 24/7
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold">
                         <span>HD Video &amp; LaTeX Derivations</span>
-                        <span className="flex items-center gap-1 text-amber-300">★ 4.98</span>
                       </div>
+                      <span className="text-[10px] bg-emerald-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                        Active Whiteboard 24/7
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-center py-2 bg-transparent">
+                      <img
+                        src={SERVICE_HUB_LIVE_PNG.src}
+                        alt="1-on-1 Live Online Tutoring with Interactive Digital Whiteboard"
+                        width={SERVICE_HUB_LIVE_PNG.width}
+                        height={SERVICE_HUB_LIVE_PNG.height}
+                        loading="lazy"
+                        className="w-full h-48 object-contain bg-transparent drop-shadow-[0_10px_16px_rgba(27,36,50,0.1)] group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (!target.src.endsWith(SERVICE_HUB_LIVE_PNG.fallbackSrc)) {
+                            target.onerror = null;
+                            target.src = SERVICE_HUB_LIVE_PNG.fallbackSrc;
+                          }
+                        }}
+                      />
                     </div>
 
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
@@ -732,29 +749,31 @@ export default function MarketingSubpages({
                 {/* 2. ASSIGNMENT TUTORING */}
                 <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="relative rounded-2xl overflow-hidden h-44 w-full border border-gray-100 shadow-xs">
-                      <ResponsivePicture
-                        src={heroAssignmentImg}
-                        alt="Assignment Guidance & Reference Outlines"
-                        width={600}
-                        height={352}
-                        loading="lazy"
-                        sizes="(max-width: 768px) 92vw, 540px"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-gray-950/75 via-transparent to-transparent"></div>
-                      <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm p-2 rounded-xl text-orange-650 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
                         <FileText className="w-4 h-4 stroke-[2.5]" />
-                      </div>
-                      <div className="absolute top-3 right-3">
-                        <span className="text-[10px] bg-red-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shadow-xs">
-                          Turnitin-Safe Rubrics
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold">
                         <span>Formula Derivations &amp; Logic Maps</span>
-                        <span className="text-emerald-300">100% Ethical</span>
                       </div>
+                      <span className="text-[10px] bg-red-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                        Turnitin-Safe Rubrics
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-center py-2 bg-transparent">
+                      <img
+                        src={SERVICE_HUB_ASSIGNMENT_PNG.src}
+                        alt="Assignment Guidance & Reference Outlines"
+                        width={SERVICE_HUB_ASSIGNMENT_PNG.width}
+                        height={SERVICE_HUB_ASSIGNMENT_PNG.height}
+                        loading="lazy"
+                        className="w-full h-48 object-contain bg-transparent drop-shadow-[0_10px_16px_rgba(27,36,50,0.1)] group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (!target.src.endsWith(SERVICE_HUB_ASSIGNMENT_PNG.fallbackSrc)) {
+                            target.onerror = null;
+                            target.src = SERVICE_HUB_ASSIGNMENT_PNG.fallbackSrc;
+                          }
+                        }}
+                      />
                     </div>
 
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
@@ -792,29 +811,31 @@ export default function MarketingSubpages({
                 {/* 3. COURSEWORK TUTORING */}
                 <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="relative rounded-2xl overflow-hidden h-44 w-full border border-gray-100 shadow-xs">
-                      <ResponsivePicture
-                        src={heroCourseworkImg}
-                        alt="Semester-Long Coursework Tracks"
-                        width={600}
-                        height={352}
-                        loading="lazy"
-                        sizes="(max-width: 768px) 92vw, 540px"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-gray-950/75 via-transparent to-transparent"></div>
-                      <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm p-2 rounded-xl text-orange-650 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
                         <Calendar className="w-4 h-4 stroke-[2.5]" />
-                      </div>
-                      <div className="absolute top-3 right-3">
-                        <span className="text-[10px] bg-indigo-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shadow-xs">
-                          14-Week Term Support
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold">
                         <span>Syllabus-Mapped Milestones</span>
-                        <span className="text-indigo-200">GPA Boost</span>
                       </div>
+                      <span className="text-[10px] bg-indigo-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                        14-Week Term Support
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-center py-2 bg-transparent">
+                      <img
+                        src={SERVICE_HUB_COURSEWORK_PNG.src}
+                        alt="Semester-Long Coursework Tracks"
+                        width={SERVICE_HUB_COURSEWORK_PNG.width}
+                        height={SERVICE_HUB_COURSEWORK_PNG.height}
+                        loading="lazy"
+                        className="w-full h-48 object-contain bg-transparent drop-shadow-[0_10px_16px_rgba(27,36,50,0.1)] group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (!target.src.endsWith(SERVICE_HUB_COURSEWORK_PNG.fallbackSrc)) {
+                            target.onerror = null;
+                            target.src = SERVICE_HUB_COURSEWORK_PNG.fallbackSrc;
+                          }
+                        }}
+                      />
                     </div>
 
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
@@ -852,29 +873,31 @@ export default function MarketingSubpages({
                 {/* 4. ESSAY WRITING TUTORING */}
                 <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="relative rounded-2xl overflow-hidden h-44 w-full border border-gray-100 shadow-xs">
-                      <ResponsivePicture
-                        src={heroEssayImg}
-                        alt="Essay Rhetoric & Citations"
-                        width={600}
-                        height={352}
-                        loading="lazy"
-                        sizes="(max-width: 768px) 92vw, 540px"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-gray-950/75 via-transparent to-transparent"></div>
-                      <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm p-2 rounded-xl text-orange-650 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
                         <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                      </div>
-                      <div className="absolute top-3 right-3">
-                        <span className="text-[10px] bg-amber-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shadow-xs">
-                          Editorial Prose Review
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold">
                         <span>APA, MLA, Harvard &amp; Chicago</span>
-                        <span className="text-amber-200">Thesis Flow</span>
                       </div>
+                      <span className="text-[10px] bg-amber-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                        Editorial Prose Review
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-center py-2 bg-transparent">
+                      <img
+                        src={SERVICE_HUB_ESSAY_PNG.src}
+                        alt="Essay Rhetoric & Citations"
+                        width={SERVICE_HUB_ESSAY_PNG.width}
+                        height={SERVICE_HUB_ESSAY_PNG.height}
+                        loading="lazy"
+                        className="w-full h-48 object-contain bg-transparent drop-shadow-[0_10px_16px_rgba(27,36,50,0.1)] group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (!target.src.endsWith(SERVICE_HUB_ESSAY_PNG.fallbackSrc)) {
+                            target.onerror = null;
+                            target.src = SERVICE_HUB_ESSAY_PNG.fallbackSrc;
+                          }
+                        }}
+                      />
                     </div>
 
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
@@ -910,14 +933,33 @@ export default function MarketingSubpages({
                 </div>
               </div>
 
-              {/* Integrity Statement / System Guidelines */}
-              <div className="p-6 bg-amber-50/40 border border-amber-200/50 rounded-2xl text-left space-y-2">
-                <span className="text-xs font-bold text-amber-900 block uppercase tracking-wide">
-                  🔒 Strict Academic Integrity Escrow Lock
-                </span>
-                <p className="text-xs text-amber-950 leading-relaxed italic font-semibold">
-                  "Our system enforces strict compliance parameters. We provide structural tutoring, formula derivations guides, and editorial prose coaching. Our advisors are strictly prohibited from writing assignments or taking proctored exams for you. We help you learn to secure genuine high marks safely."
-                </p>
+              {/* Integrity Statement / System Guidelines with Unique Transparent PNG */}
+              <div className="p-6 sm:p-8 bg-amber-50/40 border border-amber-200/50 rounded-2xl grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                <div className="md:col-span-8 text-left space-y-2">
+                  <span className="text-xs font-bold text-amber-900 block uppercase tracking-wide">
+                    🔒 Strict Academic Integrity Escrow Lock
+                  </span>
+                  <p className="text-xs sm:text-sm text-amber-950 leading-relaxed italic font-semibold">
+                    "Our system enforces strict compliance parameters. We provide structural tutoring, formula derivations guides, and editorial prose coaching. Our advisors are strictly prohibited from writing assignments or taking proctored exams for you. We help you learn to secure genuine high marks safely."
+                  </p>
+                </div>
+                <div className="md:col-span-4 flex items-center justify-center bg-transparent">
+                  <img
+                    src={SERVICE_HUB_INTEGRITY_PNG.src}
+                    alt={SERVICE_HUB_INTEGRITY_PNG.alt}
+                    width={SERVICE_HUB_INTEGRITY_PNG.width}
+                    height={SERVICE_HUB_INTEGRITY_PNG.height}
+                    loading="lazy"
+                    className="w-full max-w-[260px] h-auto object-contain bg-transparent drop-shadow-[0_10px_16px_rgba(27,36,50,0.1)]"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.endsWith(SERVICE_HUB_INTEGRITY_PNG.fallbackSrc)) {
+                        target.onerror = null;
+                        target.src = SERVICE_HUB_INTEGRITY_PNG.fallbackSrc;
+                      }
+                    }}
+                  />
+                </div>
               </div>
             </div>
           ) : (
@@ -1095,6 +1137,29 @@ export default function MarketingSubpages({
                         className="w-full bg-gray-50 border border-gray-200 focus:bg-white focus:border-orange-500 focus:outline-hidden py-2.5 px-3 min-h-[44px] rounded-lg text-xs"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="contact-input-phone" className="text-xs font-bold text-gray-700 block mb-1">
+                      Phone / WhatsApp Number
+                    </label>
+                    <CountryCodePhoneInput
+                      id="contact-input-phone"
+                      countryIso={contactCountryIso}
+                      value={contactPhone}
+                      onChange={(local, full, country) => {
+                        setContactPhone(local);
+                        setContactPhoneFull(full);
+                        setContactCountryIso(country.iso);
+                      }}
+                      onCountryChange={(country, full) => {
+                        setContactCountryIso(country.iso);
+                        setContactPhoneFull(full);
+                      }}
+                      placeholder="WhatsApp or phone number"
+                      size="sm"
+                      variant="slate"
+                    />
                   </div>
 
                   <div>

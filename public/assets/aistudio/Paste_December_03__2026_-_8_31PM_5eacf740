@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University of Phoenix Online Tutoring &amp; Coursework Help | University-Tutors</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brandOrange: '#F97316',
+            brandOrangeDark: '#EA580C',
+            brandCream: '#FAF6F0',
+            brandNavy: '#1B2432',
+            brandInk: '#0F172A',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+  </style>
+</head>
+<body class="bg-white text-brandInk font-sans antialiased selection:bg-brandOrange selection:text-white">
+
+  <!-- 1. Top Breadcrumb Navigation (Tier 1 -> Tier 2 -> Tier 3) -->
+  <nav aria-label="Breadcrumb" class="bg-brandCream border-b border-orange-100 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2">
+      <ol class="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+        <li><a href="/" onclick="event.preventDefault(); showToast('Navigating to Home (/)')" class="hover:text-brandOrange font-medium transition">Home</a></li>
+        <li class="text-slate-300">/</li>
+        <li><a href="/universities/" onclick="event.preventDefault(); showToast('Navigating to All Online Universities (/universities/)')" class="hover:text-brandOrange font-medium transition">Online Universities</a></li>
+        <li class="text-slate-300">/</li>
+        <li class="font-bold text-brandNavy">University of Phoenix</li>
+      </ol>
+      <a href="#instant-intake" class="text-xs font-bold text-brandOrange hover:text-brandOrangeDark transition">
+        Get UoP Coursework Quote ↓
+      </a>
+    </div>
+  </nav>
+
+  <!-- 2. Editorial Split Hero Section -->
+  <header class="relative bg-gradient-to-br from-[#FAF6F0] via-[#FFF9F2] to-white border-b border-orange-100/80 overflow-hidden">
+    <div class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-orange-200/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 left-10 w-80 h-80 rounded-full bg-amber-100/40 blur-3xl"></div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+        <!-- Left 7 Cols: University Identity, Value Proposition & Trust Metrics -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-rose-800 text-white flex flex-col items-center justify-center shadow-sm select-none shrink-0">
+              <span class="text-xs font-extrabold tracking-tight leading-none">UoP</span>
+              <span class="text-[7px] uppercase tracking-widest opacity-80 mt-0.5">UNIV</span>
+            </div>
+            <div class="inline-flex items-center gap-2 bg-white border border-orange-200/80 px-4 py-1.5 rounded-full shadow-2xs">
+              <span class="w-2 h-2 rounded-full bg-brandOrange animate-pulse"></span>
+              <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-brandNavy">
+                USA • Blackboard Ultra • 5 &amp; 6-Week Accelerated Terms
+              </span>
+            </div>
+          </div>
+
+          <h1 class="font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-extrabold text-brandNavy tracking-tight leading-[1.12]">
+            University of Phoenix <span class="text-brandOrange">Online Tutoring</span> &amp; Coursework Help
+          </h1>
+
+          <p class="text-base sm:text-[1.05rem] text-slate-600 leading-relaxed max-w-2xl">
+            Complete curriculum guidance, Learning Team coaching, and rubric-aligned assignment support across <strong class="text-brandNavy">80+ University of Phoenix online courses</strong>—including <a href="/universities/university-of-phoenix/ldr-531/" onclick="event.preventDefault(); showToast('Opening Course Page → /universities/university-of-phoenix/ldr-531/')" class="text-brandOrange font-bold underline hover:text-brandOrangeDark">LDR/531</a>, <strong class="text-brandNavy">QRB/501</strong>, <strong class="text-brandNavy">FIN/571</strong>, and <strong class="text-brandNavy">ACC/561</strong>.
+          </p>
+
+          <!-- Trust Metrics Strip -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 max-w-xl pt-1">
+            <div class="bg-white/95 border border-orange-100 rounded-2xl p-4 shadow-2xs">
+              <div class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-brandOrange">98.2%</div>
+              <p class="text-xs font-semibold text-slate-600 mt-1">Deadlines Met On Time</p>
+            </div>
+            <div class="bg-white/95 border border-orange-100 rounded-2xl p-4 shadow-2xs">
+              <div class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-brandNavy">82+</div>
+              <p class="text-xs font-semibold text-slate-600 mt-1">UoP Courses Covered</p>
+            </div>
+            <div class="bg-white/95 border border-orange-100 rounded-2xl p-4 shadow-2xs">
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-brandNavy">4.9</span>
+                <span class="text-amber-400 text-lg">★</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-600 mt-1">Verified Student Rating</p>
+            </div>
+          </div>
+
+          <!-- Key Guarantees -->
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-1 text-xs sm:text-[13px] font-semibold text-slate-700">
+            <span class="inline-flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">✓</span>
+              APA 7th Edition &amp; Rubric Aligned
+            </span>
+            <span class="inline-flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">✓</span>
+              Plagiarism-Free Guarantee
+            </span>
+            <span class="inline-flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">✓</span>
+              24/7 Working-Adult Support
+            </span>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Clean Horizontal 3-Field Form Card -->
+        <div id="instant-intake" class="lg:col-span-5">
+          <div class="bg-white rounded-3xl p-7 sm:p-9 shadow-[0_18px_45px_rgba(15,23,42,0.08)] border border-slate-100/90">
+            <h2 class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-slate-800 text-center mb-7">
+              Get Assignment Instantly
+            </h2>
+
+            <form onsubmit="handleQuickQuote(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                <label for="emailField" class="sm:col-span-4 text-sm font-bold text-slate-800">Email</label>
+                <div class="sm:col-span-8">
+                  <input type="email" id="emailField" required placeholder="Your Email"
+                    class="w-full text-sm bg-[#EBF3FA] text-slate-800 placeholder-slate-400 border border-transparent focus:border-brandOrange focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                <label for="courseField" class="sm:col-span-4 text-sm font-bold text-slate-800">Subject</label>
+                <div class="sm:col-span-8">
+                  <input type="text" id="courseField" required value="University of Phoenix - LDR/531" placeholder="Enter Subject"
+                    class="w-full text-sm bg-[#EBF3FA] text-slate-800 placeholder-slate-400 border border-transparent focus:border-brandOrange focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                <label for="deadlineField" class="sm:col-span-4 text-sm font-bold text-slate-800">Deadline</label>
+                <div class="sm:col-span-8">
+                  <input type="text" id="deadlineField" required placeholder="Select Deadline"
+                    onfocus="(this.type='date')" onblur="if(!this.value)this.type='text'"
+                    class="w-full text-sm bg-[#EBF3FA] text-slate-800 placeholder-slate-400 border border-transparent focus:border-brandOrange focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 pt-3">
+                <div class="hidden sm:block sm:col-span-4"></div>
+                <div class="sm:col-span-8 space-y-2.5">
+                  <button type="submit"
+                    class="w-full bg-[#CD6B53] hover:bg-[#b85a43] text-white font-bold text-xs sm:text-sm tracking-wide uppercase py-3.5 px-5 rounded-lg shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>GET FREE PRICE QUOTE</span>
+                    <span class="text-base leading-none">&rsaquo;</span>
+                  </button>
+                  <button type="button" onclick="openWhatsApp()"
+                    class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>💬 Instant WhatsApp Pre-Filled Chat</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. Main Content-Driven Body + Floating Right Sidebar -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+
+      <!-- Left 8 Cols: Deep-Dive University Guide -->
+      <article class="lg:col-span-8 space-y-14 text-slate-700 leading-relaxed">
+
+        <!-- Jump-Link Table of Contents -->
+        <section class="bg-brandCream rounded-2xl p-6 border border-orange-100">
+          <h2 class="font-display text-lg font-extrabold text-brandNavy mb-3 flex items-center gap-2">
+            <span class="text-brandOrange">📑</span> University of Phoenix Quick Navigation
+          </h2>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm font-medium">
+            <li><a href="#uop-overview" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Academic Model &amp; 5/6-Week Structure</a></li>
+            <li><a href="#uop-course-directory" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Complete Supported Coursework Catalog</a></li>
+            <li><a href="#colleges-schools" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Colleges &amp; Online Degree Tracks</a></li>
+            <li><a href="#blackboard-guide" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Blackboard Ultra &amp; Learning Team Guide</a></li>
+            <li><a href="#admissions-grading" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Admissions, Transfer Credits &amp; Grading Scale</a></li>
+            <li><a href="#working-adult-support" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> How We Support Working UoP Students</a></li>
+            <li><a href="#student-reviews" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Verified Student Outcomes &amp; Reviews</a></li>
+            <li><a href="#uop-faqs" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> University of Phoenix Student FAQs</a></li>
+          </ul>
+        </section>
+
+        <!-- Section 01: Academic Overview & 5/6-Week Pacing -->
+        <section id="uop-overview" class="space-y-4 scroll-mt-20">
+          <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">01 • University Overview &amp; Term Structure</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy">
+            Understanding University of Phoenix’s Online Learning Model
+          </h2>
+          <p>
+            <strong>University of Phoenix (UoP)</strong> is one of the largest accredited distance-learning institutions in the United States, specifically structured around working adults, military service members, and career-advancing professionals. Unlike traditional 16-week semester universities, UoP delivers courses sequentially—one course at a time—in accelerated <strong>5-week undergraduate</strong> and <strong>6-week graduate blocks</strong>.
+          </p>
+          <p>
+            Because each week compresses nearly three weeks of conventional university material into seven calendar days, falling behind on a single Thursday discussion post or Monday Learning Team charter can quickly impact your final grade. Our subject specialists know the exact cadence of UoP rubrics, McGraw-Hill Connect / WileyPLUS quantitative labs, and APA 7th formatting expectations.
+          </p>
+
+          <!-- Image Placeholder Slot 01 -->
+          <div class="group relative bg-brandCream/60 border-2 border-dashed border-orange-300 hover:border-brandOrange rounded-2xl p-4 my-2 transition cursor-pointer" onclick="triggerImageUpload('uop-banner')">
+            <input type="file" id="upload-uop-banner" accept="image/*" class="hidden" onchange="previewUploadedImage(event, 'img-uop-banner')" />
+            <div class="relative overflow-hidden rounded-xl bg-white">
+              <img
+                id="img-uop-banner"
+                src="https://placehold.co/800x320/FFF7ED/1B2432?text=University+of+Phoenix+Online+Banner+%28800x320%29"
+                alt="University of Phoenix Online Learning Model Placeholder"
+                class="w-full h-44 sm:h-52 object-cover rounded-xl"
+              />
+              <div class="absolute inset-0 bg-brandNavy/55 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                <span class="bg-brandOrange text-white text-xs font-bold px-4 py-2 rounded-full shadow-md">
+                  + Click to Upload University Banner (800×320)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- At-a-Glance University Fact Table -->
+          <div class="overflow-x-auto pt-2">
+            <table class="w-full text-left border-collapse rounded-xl overflow-hidden border border-slate-200 text-sm">
+              <tbody class="divide-y divide-slate-200">
+                <tr class="bg-slate-50">
+                  <th class="py-3 px-4 font-bold text-brandNavy w-1/3">Institution &amp; Accreditation</th>
+                  <td class="py-3 px-4">University of Phoenix (Higher Learning Commission — HLC Accredited)</td>
+                </tr>
+                <tr>
+                  <th class="py-3 px-4 font-bold text-brandNavy">Primary LMS &amp; Tools</th>
+                  <td class="py-3 px-4">Blackboard Ultra, McGraw-Hill Connect, WileyPLUS, MyFinanceLab, Turnitin</td>
+                </tr>
+                <tr class="bg-slate-50">
+                  <th class="py-3 px-4 font-bold text-brandNavy">Course Block Length</th>
+                  <td class="py-3 px-4">5 Weeks (Undergraduate) • 6 Weeks (MBA, MSN &amp; Graduate Tracks)</td>
+                </tr>
+                <tr>
+                  <th class="py-3 px-4 font-bold text-brandNavy">Weekly Due-Date Rhythm</th>
+                  <td class="py-3 px-4">Initial Discussion (Thursday) • Peer Replies &amp; Individual/Team Papers (Monday)</td>
+                </tr>
+                <tr class="bg-slate-50">
+                  <th class="py-3 px-4 font-bold text-brandNavy">Required Style Guide</th>
+                  <td class="py-3 px-4">APA 7th Edition (Title Page, Running Headers, Peer-Reviewed References)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 02: Searchable & Filterable University of Phoenix Coursework Directory -->
+        <section id="uop-course-directory" class="space-y-5 scroll-mt-20">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">02 • Exact Coursework Catalog</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy mt-1">
+                Supported University of Phoenix Courses &amp; Assignments
+              </h2>
+            </div>
+          </div>
+
+          <p class="text-sm sm:text-base text-slate-600">
+            Filter by school/department or search by exact UoP course code (such as <strong class="text-brandNavy">LDR/531</strong>, <strong class="text-brandNavy">QRB/501</strong>, or <strong class="text-brandNavy">FIN/571</strong>). Each course entry below outlines the exact weekly deliverables, lab tools, and signature assignments we guide you through.
+          </p>
+
+          <!-- Filter & Search Controls -->
+          <div class="bg-brandCream rounded-2xl p-4 border border-orange-100 space-y-3">
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                id="courseSearchInput"
+                oninput="filterCourses()"
+                placeholder="Search course code, deliverable, or tool (e.g., LDR/531, NPV, Excel, Nursing, Kotter)..."
+                class="flex-1 text-sm bg-white text-brandNavy placeholder-slate-400 border border-orange-200 focus:border-brandOrange rounded-xl px-4 py-2.5 focus:outline-none"
+              />
+              <select
+                id="deptFilterSelect"
+                onchange="filterCourses()"
+                class="text-sm font-semibold bg-white text-brandNavy border border-orange-200 focus:border-brandOrange rounded-xl px-3.5 py-2.5 focus:outline-none"
+              >
+                <option value="ALL">All Departments (12 Core Courses)</option>
+                <option value="Leadership & HR">Leadership, Management &amp; HR</option>
+                <option value="Finance & Accounting">Finance, Accounting &amp; Economics</option>
+                <option value="Quant & Operations">Quantitative &amp; Operations</option>
+                <option value="Law, Marketing & Health">Law, Marketing &amp; Nursing/Health</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Detailed Course Cards List -->
+          <div id="uopCourseGrid" class="space-y-4">
+
+            <!-- 1. Featured Course: LDR/531 -->
+            <div class="course-card bg-white border-2 border-brandOrange/60 rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md transition" data-dept="Leadership & HR" data-search="ldr/531 ldr 531 organizational leadership disc kotter mentor interview final exam">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-brandOrange text-white px-2.5 py-1 rounded-md">LDR/531</span>
+                    <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">Full 6-Week Guide Live</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • MBA Core</span>
+                  </div>
+                  <h3 class="font-display text-lg sm:text-xl font-extrabold text-brandNavy pt-0.5">
+                    <a href="/universities/university-of-phoenix/ldr-531/" onclick="event.preventDefault(); showToast('Opening Full Course Page → /universities/university-of-phoenix/ldr-531/')" class="hover:text-brandOrange transition">
+                      Organizational Leadership
+                    </a>
+                  </h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Examines leadership behaviors, motivational psychology, conflict negotiation, and organizational change strategy across global enterprises.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/ldr-531/" onclick="event.preventDefault(); showToast('Opening /universities/university-of-phoenix/ldr-531/')" class="text-xs font-extrabold bg-brandNavy hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition text-center">
+                    View Full Syllabus →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - LDR/531 Organizational Leadership')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-orange-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> DISC Behavioral Assessment, Mentorship Agreement &amp; Learning Team Reflection</li>
+                    <li><strong>Wk 3–4:</strong> Leadership Style Comparison Paper &amp; 3-Scenario Conflict Resolution Paper</li>
+                    <li><strong>Wk 5–6:</strong> Mentor Interview Performance Plan, Kotter’s 8-Step Change Paper &amp; 30-Q Final Exam</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">APA 7th citations (minimum 3–5 peer-reviewed sources per paper), Learning Team alignment, and applied scenario justification.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Blackboard Ultra • DISC Profile • APA 7th</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. QRB/501 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Quant & Operations" data-search="qrb/501 qrb 501 quantitative reasoning for business excel statistics regression connect">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">QRB/501</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Quantitative Foundation</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Quantitative Reasoning for Business</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Builds executive spreadsheet fluency, statistical literacy, and quantitative decision modeling for non-technical graduate managers.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/qrb-501/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/qrb-501/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - QRB/501 Quantitative Reasoning for Business')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Descriptive Statistics &amp; Data Visualization Charts in Microsoft Excel</li>
+                    <li><strong>Wk 3–4:</strong> Probability Distributions, Confidence Intervals &amp; Linear Regression Forecasting</li>
+                    <li><strong>Wk 5–6:</strong> Time-Value-of-Money (TVM) Loan Amortization &amp; Signature Quantitative Briefing</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Dynamic Excel formula accuracy (no hard-coded numbers), clear chart labeling, and executive interpretation memos.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Microsoft Excel Data Analysis ToolPak • McGraw-Hill Connect</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. HRM/531 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Leadership & HR" data-search="hrm/531 hrm 531 human capital management hr workforce compensation retention">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">HRM/531</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Human Capital</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Human Capital Management</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Aligns strategic talent acquisition, total rewards compensation, employee engagement, and employment law compliance with business outcomes.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/hrm-531/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/hrm-531/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - HRM/531 Human Capital Management')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Strategic Workforce Planning Audit &amp; Competency-Based Job Description</li>
+                    <li><strong>Wk 3–4:</strong> Total Rewards Compensation Matrix &amp; 360-Degree Performance Appraisal Rubric</li>
+                    <li><strong>Wk 5–6:</strong> Diversity, Equity &amp; Retention Strategy Proposal + Executive Presentation Deck</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">SHRM-aligned HR metrics (turnover cost, time-to-fill), EEOC regulatory citations, and speaker-note slide decks.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Blackboard Ultra • PowerPoint + Speaker Notes • APA 7th</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. FIN/571 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Finance & Accounting" data-search="fin/571 fin 571 corporate finance npv irr wacc capital budgeting myfinancelab">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">FIN/571</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • MBA Finance Core</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Corporate Finance</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Covers corporate valuation, risk-return trade-offs, Weighted Average Cost of Capital (WACC), and capital budgeting decisions for publicly traded firms.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/fin-571/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/fin-571/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - FIN/571 Corporate Finance')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> SEC 10-K Financial Ratio Benchmarking (Liquidity, Leverage &amp; ROE DuPont Analysis)</li>
+                    <li><strong>Wk 3–4:</strong> Bond &amp; Stock Valuation Models + CAPM Cost of Equity &amp; WACC Spreadsheet</li>
+                    <li><strong>Wk 5–6:</strong> Capital Budgeting Proposal (NPV, IRR &amp; Payback Period) + MyFinanceLab Quizzes</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Live SEC EDGAR 10-K filings, accurate Excel <code>=NPV()</code> and <code>=IRR()</code> functions, and boardroom capital recommendations.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Excel Financial Functions • Pearson MyFinanceLab • SEC 10-K</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. ACC/561 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Finance & Accounting" data-search="acc/561 acc 561 accounting managerial financial statements wileyplus cvp">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">ACC/561</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Managerial &amp; Financial Accounting</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Accounting</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Focuses on interpreting GAAP financial statements, managerial cost behavior, budgeting variances, and internal control frameworks.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/acc-561/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/acc-561/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - ACC/561 Accounting')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Balance Sheet, Income Statement &amp; Cash Flow Horizontal/Vertical Analysis</li>
+                    <li><strong>Wk 3–4:</strong> Cost-Volume-Profit (CVP) Break-Even Analysis &amp; Master Operating Budget</li>
+                    <li><strong>Wk 5–6:</strong> Flexible Budget Variance Report &amp; Sarbanes-Oxley (SOX) Internal Control Memo</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Step-by-step journal entries, contribution margin calculations, and clear variance explanations for non-accountants.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: WileyPLUS • Excel Accounting Templates • GAAP Standards</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. ECO/561 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Finance & Accounting" data-search="eco/561 eco 561 economics microeconomics macroeconomics elasticity gdp">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">ECO/561</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Managerial Economics</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Economics</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Applies microeconomic pricing and market-structure theory alongside macroeconomic GDP, inflation, and Federal Reserve policy analysis.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/eco-561/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/eco-561/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - ECO/561 Economics')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Supply &amp; Demand Equilibrium Shifts + Price Elasticity of Demand Pricing Case</li>
+                    <li><strong>Wk 3–4:</strong> Market Structure Evaluation (Perfect Competition, Oligopoly &amp; Monopoly Pricing)</li>
+                    <li><strong>Wk 5–6:</strong> Monetary/Fiscal Policy Executive Briefing &amp; Global Trade Impact Assessment</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">FRED macroeconomic data citations, elasticity formulas, and strategic pricing recommendations.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: McGraw-Hill Connect • St. Louis FRED Data • APA 7th</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. OPS/571 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Quant & Operations" data-search="ops/571 ops 571 operations management supply chain six sigma eoq">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">OPS/571</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Operations &amp; Supply Chain</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Operations Management</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Covers Lean Six Sigma quality control, capacity planning, global supply chain logistics, and Economic Order Quantity (EOQ) inventory optimization.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/ops-571/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/ops-571/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - OPS/571 Operations Management')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Process Flowcharting, Bottleneck Identification &amp; Capacity Utilization Analysis</li>
+                    <li><strong>Wk 3–4:</strong> Lean Six Sigma DMAIC Quality Audit &amp; Statistical Process Control (SPC) Charts</li>
+                    <li><strong>Wk 5–6:</strong> Supply Chain Risk Mitigation Plan &amp; EOQ Inventory Cost Optimization Model</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Visual swimlane/process diagrams, accurate EOQ &amp; safety-stock math, and Learning Team operations audits.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Excel QM / Solver • Visio / Lucidchart • DMAIC Templates</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8. QNT/561 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Quant & Operations" data-search="qnt/561 qnt 561 applied business research and statistics hypothesis testing anova">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">QNT/561</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Inferential Statistics</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Applied Business Research &amp; Statistics</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Trains graduate learners to formulate research hypotheses, select sampling methods, run inferential tests, and defend data-backed executive decisions.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/qnt-561/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/qnt-561/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - QNT/561 Applied Business Research & Statistics')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Business Problem Statement, Null/Alternative Hypotheses &amp; Sampling Design</li>
+                    <li><strong>Wk 3–4:</strong> One-Sample &amp; Two-Sample t-Tests, One-Way ANOVA &amp; Chi-Square Output Tables</li>
+                    <li><strong>Wk 5–6:</strong> Multiple Regression Data Analysis &amp; Final Executive Research Report</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Correct p-value interpretation ($\alpha = 0.05$), APA-formatted statistical tables, and survey bias evaluation.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Excel Data Analysis • SPSS / StatCrunch • APA 7th Tables</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 9. LAW/531 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Law, Marketing & Health" data-search="law/531 law 531 business law contracts compliance ethics irac">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">LAW/531</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Legal &amp; Regulatory Environment</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Business Law</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Examines contract formation, tort liability, intellectual property protection, corporate governance, and federal employment regulations.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/law-531/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/law-531/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - LAW/531 Business Law')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Alternative Dispute Resolution (ADR) Memo &amp; Tort/Negligence Risk Assessment</li>
+                    <li><strong>Wk 3–4:</strong> UCC Contract Enforceability Brief &amp; Intellectual Property (Patent/Trademark) Audit</li>
+                    <li><strong>Wk 5–6:</strong> Title VII Employment Compliance Case &amp; Corporate Governance Ethics Paper</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Structured IRAC legal reasoning (Issue, Rule, Application, Conclusion) and statutory citations.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: IRAC Case Brief Format • University Law Library • APA 7th</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 10. MKT/571 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Law, Marketing & Health" data-search="mkt/571 mkt 571 marketing plan segmentation branding swot 4ps">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">MKT/571</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Strategic Marketing</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Marketing</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Guides students through building an end-to-end commercial marketing plan—from customer segmentation and brand positioning to digital channel ROI.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/mkt-571/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/mkt-571/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - MKT/571 Marketing')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Environmental Scan (PESTEL + SWOT) &amp; Target Persona Segmentation Matrix</li>
+                    <li><strong>Wk 3–4:</strong> Value Proposition Positioning Map &amp; Integrated 4Ps Pricing/Channel Strategy</li>
+                    <li><strong>Wk 5–6:</strong> Complete Go-To-Market Plan (Cumulative Capstone) &amp; KPI Budget Forecast</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">IBISWorld/Statista industry data citations, cohesive week-over-week capstone build, and CAC/LTV metrics.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: IBISWorld Market Reports • Capstone Marketing Template</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 11. MGT/521 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Leadership & HR" data-search="mgt/521 mgt 521 management polc planning organizing leading controlling">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">MGT/521</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • Foundations of Management</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Management</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Introduces graduate management functions (Planning, Organizing, Leading, Controlling), corporate social responsibility, and global team dynamics.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/mgt-521/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/mgt-521/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - MGT/521 Management')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> POLC Framework Self-Reflection &amp; Organizational Culture Case Diagnosis</li>
+                    <li><strong>Wk 3–4:</strong> Strategic Goal-Setting Balanced Scorecard &amp; Cross-Cultural Communication Plan</li>
+                    <li><strong>Wk 5–6:</strong> Operational Control Dashboard &amp; Comprehensive Management Simulation</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">Clear linkage between SMART operational goals and KPI control metrics in APA 7th format.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: Blackboard Ultra • McGraw-Hill SmartBook • APA 7th</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 12. NSG/510 -->
+            <div class="course-card bg-white border border-slate-200 hover:border-brandOrange rounded-2xl p-5 sm:p-6 transition" data-dept="Law, Marketing & Health" data-search="nsg/510 nsg 510 nursing theory research evidence based practice picot msn">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold bg-orange-100 text-brandOrangeDark px-2.5 py-1 rounded-md">NSG/510</span>
+                    <span class="text-xs text-slate-400 font-semibold">3 Credits • 6 Weeks • MSN Core</span>
+                  </div>
+                  <h3 class="font-display text-lg font-extrabold text-brandNavy">Theoretical Foundations of Nursing Practice</h3>
+                  <p class="text-xs sm:text-sm text-slate-600">
+                    Connects nursing grand and middle-range theories to clinical quality improvement, PICOT question formulation, and evidence-based patient care.
+                  </p>
+                </div>
+                <div class="flex sm:flex-col gap-2 shrink-0">
+                  <a href="/universities/university-of-phoenix/nsg-510/" onclick="event.preventDefault(); showToast('Course Route → /universities/university-of-phoenix/nsg-510/')" class="text-xs font-bold text-brandOrange hover:underline px-2 py-1 text-right">
+                    Course Guide →
+                  </a>
+                  <button type="button" onclick="selectCourse('University of Phoenix - NSG/510 Theoretical Foundations of Nursing Practice')" class="text-xs font-bold bg-brandCream hover:bg-orange-100 text-brandNavy border border-orange-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                    Get Quote
+                  </button>
+                </div>
+              </div>
+              <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-brandCream/60 rounded-xl p-3">
+                  <span class="font-extrabold text-brandNavy block mb-1">Key Weekly Assignments:</span>
+                  <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                    <li><strong>Wk 1–2:</strong> Nursing Metaparadigm Analysis &amp; Clinical Practice Problem PICOT Worksheet</li>
+                    <li><strong>Wk 3–4:</strong> Middle-Range Nursing Theory Comparison Matrix &amp; Literature Synthesis Table</li>
+                    <li><strong>Wk 5–6:</strong> Evidence-Based Practice (EBP) Clinical Implementation Proposal</li>
+                  </ul>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 flex flex-col justify-between">
+                  <div>
+                    <span class="font-extrabold text-brandNavy block mb-1">Grading &amp; Rubric Focus:</span>
+                    <p class="text-slate-600">CINAHL/PubMed peer-reviewed nursing journals (published within 5 years) and strict APA 7th headings.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-brandOrange mt-2">Tools: CINAHL / PubMed • PICOT Framework • APA 7th</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- Section 03: Colleges & Online Degree Tracks Supported -->
+        <section id="colleges-schools" class="space-y-5 scroll-mt-20">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">03 • Academic Divisions</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy mt-1">
+              University of Phoenix Colleges &amp; Degree Tracks We Cover
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-brandCream/70 border border-orange-100 rounded-2xl p-5 space-y-2">
+              <h3 class="font-display font-extrabold text-brandNavy text-base">College of Business &amp; Information Technology</h3>
+              <p class="text-xs sm:text-sm text-slate-600">
+                MBA, Master of Management (MM), BS in Business, and BS in Information Technology—covering Leadership, Finance, Accounting, Cybersecurity, and Data Analytics.
+              </p>
+            </div>
+
+            <div class="bg-brandCream/70 border border-orange-100 rounded-2xl p-5 space-y-2">
+              <h3 class="font-display font-extrabold text-brandNavy text-base">College of Nursing &amp; Health Professions</h3>
+              <p class="text-xs sm:text-sm text-slate-600">
+                RN to BSN, Master of Science in Nursing (MSN), and Master of Health Administration (MHA)—supporting evidence-based practice papers, PICOT proposals, and healthcare policy briefs.
+              </p>
+            </div>
+
+            <div class="bg-brandCream/70 border border-orange-100 rounded-2xl p-5 space-y-2">
+              <h3 class="font-display font-extrabold text-brandNavy text-base">College of Social and Behavioral Sciences</h3>
+              <p class="text-xs sm:text-sm text-slate-600">
+                BS in Psychology, Human Services, and Criminal Justice—covering literature reviews, case analyses, ethical dilemma papers, and statistical research reports.
+              </p>
+            </div>
+
+            <div class="bg-brandCream/70 border border-orange-100 rounded-2xl p-5 space-y-2">
+              <h3 class="font-display font-extrabold text-brandNavy text-base">College of Doctoral Studies</h3>
+              <p class="text-xs sm:text-sm text-slate-600">
+                DBA, DHA, and EdD methodology coaching—helping doctoral candidates structure problem statements, conceptual frameworks, and APA 7th dissertation chapters.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 04: Blackboard Ultra & Learning Team Mastery Guide -->
+        <section id="blackboard-guide" class="space-y-4 scroll-mt-20">
+          <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">04 • LMS &amp; Team Success</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy">
+            Mastering Blackboard Ultra, Learning Teams &amp; UoP Rubrics
+          </h2>
+          <p>
+            Every University of Phoenix class relies on three grading pillars inside <strong>Blackboard Ultra</strong>. Understanding how points are weighted prevents last-minute surprises:
+          </p>
+
+          <div class="space-y-3">
+            <div class="p-5 rounded-2xl border border-slate-200 bg-white">
+              <h3 class="font-display font-bold text-brandNavy text-base">1. Substantive Weekly Discussion Posts (Thursday + Monday)</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                UoP faculty grade discussions using strict substantive-participation rubrics—requiring an initial 175–250 word response by Thursday plus two peer replies citing peer-reviewed University Library sources by Monday.
+              </p>
+            </div>
+
+            <div class="p-5 rounded-2xl border border-slate-200 bg-white">
+              <h3 class="font-display font-bold text-brandNavy text-base">2. Learning Team Charters &amp; Collaborative Deliverables</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                In courses like <a href="/universities/university-of-phoenix/ldr-531/" onclick="event.preventDefault(); showToast('Opening LDR/531 Page')" class="text-brandOrange font-bold underline">LDR/531</a> and <strong class="text-brandNavy">OPS/571</strong>, you collaborate with a 3- to 5-person Learning Team. We help you structure your assigned section cleanly so your team’s combined deliverable reads in a unified voice.
+              </p>
+            </div>
+
+            <div class="p-5 rounded-2xl border border-slate-200 bg-white">
+              <h3 class="font-display font-bold text-brandNavy text-base">3. Signature Assignments &amp; Quantitative Simulations</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Week 5 or Week 6 culminates in a Signature Assignment or timed assessment (such as Kotter’s 8-Step Change Strategy or a Corporate Finance valuation model) carrying 25%–35% of your final course grade.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 05: Admissions, Transfer Credits & Grading Scale -->
+        <section id="admissions-grading" class="space-y-5 scroll-mt-20">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">05 • Admissions, Credits &amp; Grading Policy</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy mt-1">
+              Enrollment Steps, Prior Learning Credits &amp; UoP Grading Scale
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600 mt-2">
+              University of Phoenix offers year-round monthly start dates and evaluates prior college transcripts, military training, and workplace certifications for transfer credit. Knowing the exact GPA thresholds is critical—especially for graduate learners who must maintain a <strong>3.0 cumulative GPA</strong>.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Enrollment Checklist -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+              <h3 class="font-display font-extrabold text-brandNavy text-base">5-Step UoP Online Enrollment Overview</h3>
+              <ol class="list-decimal pl-5 space-y-2 text-xs sm:text-sm text-slate-700">
+                <li><strong>Submit Application:</strong> Complete the online admissions form with no application fee.</li>
+                <li><strong>Official Transcript Evaluation:</strong> Request free credit evaluation for prior college coursework, CLEP/DSST exams, or ACE-recommended corporate training.</li>
+                <li><strong>Financial Aid &amp; Employer Tuition:</strong> Verify FAFSA eligibility, military benefits, or corporate tuition reimbursement.</li>
+                <li><strong>Orientation Workshop:</strong> Complete the complimentary Blackboard Ultra classroom orientation.</li>
+                <li><strong>Begin First 5/6-Week Course:</strong> Start your first sequential course—or pair up with our <a href="/coursework-management" onclick="event.preventDefault(); showToast('Internal Link → /coursework-management')" class="text-brandOrange font-bold underline">Coursework Management</a> team from Week 1.</li>
+              </ol>
+            </div>
+
+            <!-- Grading Scale Table -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div class="bg-brandNavy text-white px-4 py-3 text-xs font-extrabold uppercase tracking-wider">
+                University of Phoenix Standard Grading Scale
+              </div>
+              <table class="w-full text-left text-xs sm:text-sm divide-y divide-slate-200">
+                <thead class="bg-slate-50 text-brandNavy font-bold">
+                  <tr>
+                    <th class="py-2.5 px-4">Letter Grade</th>
+                    <th class="py-2.5 px-4">Percentage</th>
+                    <th class="py-2.5 px-4">Quality Points</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                  <tr><td class="py-2 px-4 font-bold text-emerald-700">A / A-</td><td class="py-2 px-4">90% – 100%</td><td class="py-2 px-4">4.00 / 3.67</td></tr>
+                  <tr><td class="py-2 px-4 font-bold text-brandNavy">B+ / B / B-</td><td class="py-2 px-4">80% – 89%</td><td class="py-2 px-4">3.33 / 3.00 / 2.67</td></tr>
+                  <tr><td class="py-2 px-4 font-bold text-amber-700">C+ / C / C-</td><td class="py-2 px-4">70% – 79%</td><td class="py-2 px-4">2.33 / 2.00 / 1.67 (Min Grad Pass: C)</td></tr>
+                  <tr><td class="py-2 px-4 font-bold text-rose-700">D / F</td><td class="py-2 px-4">Below 70%</td><td class="py-2 px-4">1.00 / 0.00 (Retake Required)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 06: How University-Tutors Supports Working UoP Students -->
+        <section id="working-adult-support" class="bg-brandCream rounded-3xl p-6 sm:p-8 border border-orange-100 space-y-5 scroll-mt-20">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div class="md:col-span-7 space-y-2">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">06 • Built for Working Adults</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy">
+                How University-Tutors Helps You Stay Ahead Every Week
+              </h2>
+              <p class="text-sm sm:text-base text-slate-600">
+                Whether you are working overtime shifts, traveling for business, or returning to school after years away, our academic mentors plug directly into your weekly UoP schedule:
+              </p>
+            </div>
+
+            <!-- Image Placeholder Slot 02 -->
+            <div class="md:col-span-5">
+              <div class="group relative bg-white rounded-2xl p-2.5 border-2 border-dashed border-orange-300 hover:border-brandOrange shadow-sm overflow-hidden cursor-pointer transition" onclick="triggerImageUpload('uop-working')">
+                <input type="file" id="upload-uop-working" accept="image/*" class="hidden" onchange="previewUploadedImage(event, 'img-uop-working')" />
+                <div class="relative overflow-hidden rounded-xl">
+                  <img
+                    id="img-uop-working"
+                    src="https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/Gemini_Generated_Image_y8pn5ry8pn5ry8pn.jfif?alt=media&token=9e58732b-6753-4138-b4cb-483022c8b7e3"
+                    alt="Working adult studying University of Phoenix online coursework"
+                    onerror="this.onerror=null;this.src='https://placehold.co/600x400/FAF6F0/1B2432?text=Working+Adult+Support+%28600x400%29';"
+                    class="w-full h-44 object-cover rounded-xl"
+                  />
+                  <div class="absolute inset-0 bg-brandNavy/55 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                    <span class="bg-brandOrange text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-md">
+                      + Swap Image (600×400)
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <a href="/tutoring" onclick="event.preventDefault(); showToast('Service Link → /tutoring')" class="bg-white p-5 rounded-2xl border border-orange-100 hover:border-brandOrange transition block">
+              <h3 class="font-display font-bold text-brandNavy text-base">1-on-1 Live Concept Tutoring →</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Evening &amp; weekend walkthroughs for Excel financial models, statistical tests, and leadership case frameworks.
+              </p>
+            </a>
+
+            <a href="/coursework-management" onclick="event.preventDefault(); showToast('Service Link → /coursework-management')" class="bg-white p-5 rounded-2xl border border-orange-100 hover:border-brandOrange transition block">
+              <h3 class="font-display font-bold text-brandNavy text-base">6-Week Coursework Management →</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Weekly milestone planning so you never miss a Thursday discussion or Monday Learning Team deadline.
+              </p>
+            </a>
+
+            <a href="/assignment-help" onclick="event.preventDefault(); showToast('Service Link → /assignment-help')" class="bg-white p-5 rounded-2xl border border-orange-100 hover:border-brandOrange transition block">
+              <h3 class="font-display font-bold text-brandNavy text-base">Rubric-Aligned Assignment Help →</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Structured outlines, case analyses, and quantitative problem-solving aligned to your exact UoP prompt.
+              </p>
+            </a>
+
+            <a href="/essay-referencing-checks" onclick="event.preventDefault(); showToast('Service Link → /essay-referencing-checks')" class="bg-white p-5 rounded-2xl border border-orange-100 hover:border-brandOrange transition block">
+              <h3 class="font-display font-bold text-brandNavy text-base">APA 7th &amp; Referencing Checks →</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Title pages, in-text citations, scholarly journal verification, and originality checks before submission.
+              </p>
+            </a>
+          </div>
+        </section>
+
+        <!-- Section 07: Verified Student Reviews & Outcomes -->
+        <section id="student-reviews" class="space-y-5 scroll-mt-20">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">07 • Verified Student Outcomes</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy mt-1">
+              What University of Phoenix Students Say About Our Support
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-brandOrange">LDR/531 &amp; HRM/531</span>
+                <span class="text-amber-400 text-xs font-bold">★★★★★</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 italic leading-relaxed">
+                “My tutor helped me organize my Week 5 mentor interview plan and Kotter’s 8-step change strategy paper while I was working 50-hour retail shifts.”
+              </p>
+              <p class="text-xs font-bold text-brandNavy">— Brianna K., UoP MBA Student</p>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-brandOrange">QRB/501 &amp; FIN/571</span>
+                <span class="text-amber-400 text-xs font-bold">★★★★★</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 italic leading-relaxed">
+                “Quantitative Reasoning and NPV spreadsheets in FIN/571 were my biggest hurdle. Two evening walkthroughs made the formulas click immediately.”
+              </p>
+              <p class="text-xs font-bold text-brandNavy">— Devon M., Healthcare Operations Mgr</p>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-2xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-brandOrange">ACC/561 &amp; QNT/561</span>
+                <span class="text-amber-400 text-xs font-bold">★★★★★</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 italic leading-relaxed">
+                “Every outline matched the Blackboard rubric down to the APA 7th peer-reviewed source count. Finished my 6-week block with an A.”
+              </p>
+              <p class="text-xs font-bold text-brandNavy">— Carlos R., UoP Graduate Learner</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 08: University of Phoenix FAQs -->
+        <section id="uop-faqs" class="space-y-4 scroll-mt-20">
+          <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">08 • Frequently Asked Questions</span>
+          <h2 class="font-display text-2xl font-extrabold text-brandNavy">
+            University of Phoenix Online Tutoring &amp; Coursework FAQs
+          </h2>
+
+          <div class="space-y-3">
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5" open>
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>Do you complete assignments for online classes?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes, you can hire one of our experts to complete your assignments related to your online classes.
+              </p>
+            </details>
+
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5" open>
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>I am doing a part-time or full-time job and cannot keep up with my University of Phoenix weekly deadlines. Can you help?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes, we support working professionals across the full 5- or 6-week University of Phoenix block—covering weekly deliverables, rubric checks, and quantitative labs on your schedule.
+              </p>
+            </details>
+
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5">
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>What if my University of Phoenix course code is not listed in the table above?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                We cover over 80+ undergraduate, MBA, MSN, and doctoral courses at University of Phoenix. Enter your exact course code (e.g., MGT/521, CMGT/410, or NSG/510) in the quote form to match with a subject specialist.
+              </p>
+            </details>
+
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5">
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>Do you format all papers in APA 7th Edition?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes. Every University of Phoenix outline, case study, and research paper follows current APA 7th Edition guidelines, including properly formatted title pages, headings, and peer-reviewed references.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <!-- Sibling Universities & Regional Hub Internal Link Strip -->
+        <section class="pt-6 border-t border-slate-200 space-y-4">
+          <h3 class="font-display text-lg font-bold text-brandNavy">
+            Explore Other Accredited Online Universities &amp; Regional Hubs
+          </h3>
+          <div class="flex flex-wrap gap-2 text-xs font-semibold">
+            <a href="/online-tutoring-usa" onclick="event.preventDefault(); showToast('Regional Hub → /online-tutoring-usa')" class="bg-brandNavy text-white hover:bg-slate-800 px-3 py-2 rounded-lg transition">Online Tutoring USA Hub</a>
+            <a href="/universities/northeastern-university/" onclick="event.preventDefault(); showToast('Hub Link → /universities/northeastern-university/')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Northeastern University</a>
+            <a href="/universities/western-governors-university/" onclick="event.preventDefault(); showToast('Hub Link → /universities/western-governors-university/')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Western Governors University (WGU)</a>
+            <a href="/universities/southern-new-hampshire-university/" onclick="event.preventDefault(); showToast('Hub Link → /universities/southern-new-hampshire-university/')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Southern New Hampshire University (SNHU)</a>
+            <a href="/universities/capella-university/" onclick="event.preventDefault(); showToast('Hub Link → /universities/capella-university/')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Capella University (FlexPath)</a>
+            <a href="/universities/purdue-university-global/" onclick="event.preventDefault(); showToast('Hub Link → /universities/purdue-university-global/')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Purdue University Global</a>
+            <a href="/universities/grand-canyon-university/" onclick="event.preventDefault(); showToast('Hub Link → /universities/grand-canyon-university/')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Grand Canyon University (GCU)</a>
+            <a href="/universities/" onclick="event.preventDefault(); showToast('Directory Link → /universities/')" class="bg-brandOrange text-white px-3 py-2 rounded-lg transition">View All 45+ Universities →</a>
+          </div>
+        </section>
+
+      </article>
+
+      <!-- Right 4 Cols: Floating / Sticky Sidebar -->
+      <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-16">
+
+        <!-- Featured Course Spotlight Card -->
+        <div class="bg-brandNavy text-white rounded-2xl p-6 shadow-xl space-y-3">
+          <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-brandOrange text-white px-2.5 py-1 rounded-md">
+            Most Requested UoP Course
+          </span>
+          <h3 class="font-display font-extrabold text-xl">
+            LDR/531: Organizational Leadership
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            View our complete Week 1–6 assignment breakdown, DISC assessment guide, Kotter’s 8-Step Change paper rubric, and 30-question Final Exam prep.
+          </p>
+          <a href="/universities/university-of-phoenix/ldr-531/" onclick="event.preventDefault(); showToast('Opening Full LDR/531 Page → /universities/university-of-phoenix/ldr-531/')"
+            class="block text-center bg-brandOrange hover:bg-brandOrangeDark text-white font-bold text-xs py-3 px-4 rounded-xl transition">
+            Open LDR/531 Full Course Guide →
+          </a>
+        </div>
+
+        <!-- Verified UoP Student Review -->
+        <div class="bg-brandCream rounded-2xl p-6 border border-orange-100">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brandOrange">Verified UoP Student</span>
+            <span class="text-amber-500 text-sm font-bold">★★★★★ 4.9</span>
+          </div>
+          <p class="text-sm text-slate-700 italic leading-relaxed">
+            “Between my full-time job and 6-week MBA blocks at University of Phoenix, QRB/501 and LDR/531 felt impossible. My tutor broke down every Excel rubric and APA paper clearly.”
+          </p>
+          <p class="text-xs font-bold text-brandNavy mt-3">— Marcus T., UoP MBA Graduate</p>
+        </div>
+
+        <!-- Quick Course Selector Widget -->
+        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+          <h3 class="font-display font-bold text-brandNavy text-base">
+            Quick-Select Your UoP Course
+          </h3>
+          <p class="text-xs text-slate-500">
+            Click a course code to pre-fill the quote form at the top:
+          </p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="selectCourse('University of Phoenix - LDR/531')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">LDR/531</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - QRB/501')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">QRB/501</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - HRM/531')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">HRM/531</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - FIN/571')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">FIN/571</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - ACC/561')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">ACC/561</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - ECO/561')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">ECO/561</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - OPS/571')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">OPS/571</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - QNT/561')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">QNT/561</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - LAW/531')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">LAW/531</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - MKT/571')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">MKT/571</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - MGT/521')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">MGT/521</button>
+            <button type="button" onclick="selectCourse('University of Phoenix - NSG/510')" class="text-xs font-bold bg-brandCream hover:bg-brandOrange text-brandNavy hover:text-white border border-orange-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer">NSG/510</button>
+          </div>
+        </div>
+
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-brandNavy text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-xl border border-slate-700">
+    <p id="toastMessage" class="font-medium"></p>
+  </div>
+
+  <script>
+    function triggerImageUpload(slotId) {
+      const input = document.getElementById('upload-' + slotId);
+      if (input) input.click();
+    }
+
+    function previewUploadedImage(event, imgId) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.getElementById(imgId);
+        if (img) img.src = e.target.result;
+        showToast('Image updated successfully.');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function filterCourses() {
+      const q = document.getElementById('courseSearchInput').value.toLowerCase().trim();
+      const dept = document.getElementById('deptFilterSelect').value;
+      const cards = document.querySelectorAll('.course-card');
+
+      cards.forEach((card) => {
+        const cardDept = card.getAttribute('data-dept');
+        const cardSearch = card.getAttribute('data-search');
+        const matchesDept = dept === 'ALL' || cardDept === dept;
+        const matchesQuery = !q || cardSearch.includes(q);
+        card.style.display = matchesDept && matchesQuery ? 'block' : 'none';
+      });
+    }
+
+    function selectCourse(courseTitle) {
+      const field = document.getElementById('courseField');
+      if (field) {
+        field.value = courseTitle;
+        document.getElementById('instant-intake').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      showToast('Pre-filled quote form with: ' + courseTitle);
+    }
+
+    function handleQuickQuote(e) {
+      e.preventDefault();
+      const course = document.getElementById('courseField').value;
+      const deadline = document.getElementById('deadlineField').value || 'Upcoming Deadline';
+      showToast('Quote request received for ' + course + ' (Deadline: ' + deadline + ').');
+    }
+
+    function openWhatsApp() {
+      const course = document.getElementById('courseField').value;
+      showToast('WhatsApp Ready: "Hi University-Tutors, I need help with ' + course + '."');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+  </script>
+</body>
+</html>

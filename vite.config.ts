@@ -100,8 +100,10 @@ export default defineConfig(({ command }) => {
       ],
     },
     server: {
-      hmr: process.env.DISABLE_HMR !== 'true',
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      allowedHosts: true,
+      ...(process.env.DISABLE_HMR === 'true'
+        ? { hmr: false, watch: null }
+        : { watch: {} }),
     },
     esbuild: {
       legalComments: 'none',

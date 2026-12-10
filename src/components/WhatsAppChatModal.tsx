@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { MessageCircle, X, Send, User, Mail, MessageSquare, CheckCircle2, ShieldCheck, Clock, ExternalLink, Copy, Check, Sparkles } from 'lucide-react';
+import { MessageCircle, X, Send, User, Phone, MessageSquare, CheckCircle2, ShieldCheck, Clock, ExternalLink, Copy, Check, Sparkles } from 'lucide-react';
 import { User as UserType } from '../types';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface WhatsAppChatModalProps {
   isOpen: boolean;
@@ -16,7 +17,9 @@ export default function WhatsAppChatModal({
   whatsappNumber = '19178094906'
 }: WhatsAppChatModalProps) {
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [countryIso, setCountryIso] = useState('US');
+  const [phoneLocal, setPhoneLocal] = useState('');
+  const [phoneFull, setPhoneFull] = useState('');
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -31,7 +34,6 @@ export default function WhatsAppChatModal({
   useEffect(() => {
     if (currentUser) {
       if (currentUser.name) setName(currentUser.name);
-      if (currentUser.email) setEmail(currentUser.email);
     }
   }, [currentUser, isOpen]);
 
@@ -47,7 +49,7 @@ export default function WhatsAppChatModal({
 
   const handleDirectLaunch = (textPrompt?: string) => {
     const msg = textPrompt || query.trim() || 'Hello University Tutors Support!';
-    const formattedMessage = `Hello University Tutors Support! 👋\n\n${name ? `*Name:* ${name.trim()}\n` : ''}${email ? `*Email/Phone:* ${email.trim()}\n` : ''}*Query:* ${msg}`;
+    const formattedMessage = `Hello University Tutors Support! 👋\n\n${name ? `*Name:* ${name.trim()}\n` : ''}${phoneFull ? `*WhatsApp / Phone:* ${phoneFull.trim()}\n` : ''}*Query:* ${msg}`;
     const encodedMsg = encodeURIComponent(formattedMessage);
     const waUrl = `https://wa.me/${whatsappNumber}?text=${encodedMsg}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -55,7 +57,7 @@ export default function WhatsAppChatModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !query.trim()) return;
+    if (!name.trim() || !phoneLocal.trim() || !query.trim()) return;
 
     handleDirectLaunch(query.trim());
 
@@ -165,19 +167,29 @@ export default function WhatsAppChatModal({
                   />
                 </div>
 
-                {/* Email / WhatsApp Field */}
+                {/* WhatsApp / Phone Field */}
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-700 uppercase tracking-wider mb-0.5 flex items-center gap-1">
-                    <Mail className="w-3 h-3 text-emerald-600" />
-                    <span>Email or WhatsApp Number <span className="text-red-500">*</span></span>
+                  <label htmlFor="wa-chat-phone" className="block text-[10px] font-bold text-gray-700 uppercase tracking-wider mb-0.5 flex items-center gap-1">
+                    <Phone className="w-3 h-3 text-emerald-600" />
+                    <span>WhatsApp / Phone Number <span className="text-red-500">*</span></span>
                   </label>
-                  <input
-                    type="text"
+                  <CountryCodePhoneInput
+                    id="wa-chat-phone"
+                    countryIso={countryIso}
+                    value={phoneLocal}
+                    onChange={(local, full, country) => {
+                      setPhoneLocal(local);
+                      setPhoneFull(full);
+                      setCountryIso(country.iso);
+                    }}
+                    onCountryChange={(country, full) => {
+                      setCountryIso(country.iso);
+                      setPhoneFull(full);
+                    }}
+                    placeholder="555-0199"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. +1 555-0199 or email"
-                    className="w-full px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-md text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-all"
+                    size="xs"
+                    variant="emerald"
                   />
                 </div>
 

@@ -1,0 +1,1818 @@
+import React, { useState, useMemo, useRef } from 'react';
+import {
+  Search,
+  GraduationCap,
+  BookOpen,
+  Clock,
+  CheckCircle2,
+  ArrowRight,
+  Globe,
+  MessageSquare,
+  ChevronDown,
+  Sparkles,
+  FileCheck2,
+  Layers,
+  X
+} from 'lucide-react';
+
+// ============================================================================
+// Prisma / PostgreSQL Compatible TypeScript Interfaces
+// ============================================================================
+
+export type CountryRegion =
+  | 'USA'
+  | 'UK'
+  | 'Canada'
+  | 'Australia'
+  | 'New Zealand'
+  | 'UAE'
+  | 'KSA'
+  | 'Germany'
+  | 'Ireland';
+
+export type ProgramFormatCategory =
+  | 'Competency & Self-Paced'
+  | 'Public Research Online'
+  | 'Private & Graduate';
+
+export interface CourseBadge {
+  id: string;
+  code: string;
+  title: string;
+  slug: string;
+}
+
+export interface UniversityItem {
+  id: string;
+  name: string;
+  shortName: string;
+  logoText: string;
+  logoAccent: string;
+  slug: string;
+  country: CountryRegion;
+  category: ProgramFormatCategory;
+  termFormatBadge: string;
+  schoolDivision: string;
+  lmsPlatform: string;
+  totalSupportedCourses: number;
+  popularCourses: CourseBadge[];
+}
+
+// ============================================================================
+// Seed Data (USA, UK, Canada, Australia, New Zealand, UAE, KSA, Germany & Ireland)
+// ============================================================================
+
+const UNIVERSITIES_DATA: UniversityItem[] = [
+  {
+    id: 'neu',
+    name: 'Northeastern University',
+    shortName: 'NEU',
+    logoText: 'NEU',
+    logoAccent: 'bg-red-700',
+    slug: 'northeastern-university',
+    country: 'USA',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Quarter & Accelerated Tracks',
+    schoolDivision: "College of Professional Studies & D'Amore-McKim Business",
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 64,
+    popularCourses: [
+      { id: 'pjm-5900', code: 'PJM 5900', title: 'Foundations of Project Management', slug: 'pjm-5900' },
+      { id: 'info-5100', code: 'INFO 5100', title: 'Application Engineering & Development', slug: 'info-5100' },
+      { id: 'damg-6210', code: 'DAMG 6210', title: 'Data Management & Database Design', slug: 'damg-6210' },
+      { id: 'acct-6272', code: 'ACCT 6272', title: 'Financial Statement Analysis', slug: 'acct-6272' },
+    ],
+  },
+  {
+    id: 'uop',
+    name: 'University of Phoenix',
+    shortName: 'UoP',
+    logoText: 'UoP',
+    logoAccent: 'bg-rose-800',
+    slug: 'university-of-phoenix',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '5 & 6-Week Accelerated Blocks',
+    schoolDivision: 'College of Business & Information Technology',
+    lmsPlatform: 'Blackboard Ultra',
+    totalSupportedCourses: 82,
+    popularCourses: [
+      { id: 'ldr-531', code: 'LDR/531', title: 'Organizational Leadership', slug: 'ldr-531' },
+      { id: 'qrb-501', code: 'QRB/501', title: 'Quantitative Reasoning for Business', slug: 'qrb-501' },
+      { id: 'hrm-531', code: 'HRM/531', title: 'Human Capital Management', slug: 'hrm-531' },
+      { id: 'fin-571', code: 'FIN/571', title: 'Corporate Finance', slug: 'fin-571' },
+    ],
+  },
+  {
+    id: 'wgu',
+    name: 'Western Governors University',
+    shortName: 'WGU',
+    logoText: 'WGU',
+    logoAccent: 'bg-sky-900',
+    slug: 'western-governors-university',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '6-Month Competency Terms',
+    schoolDivision: 'School of Technology, Business & Health',
+    lmsPlatform: 'WGU Portal / ZyBooks',
+    totalSupportedCourses: 95,
+    popularCourses: [
+      { id: 'c949', code: 'C949', title: 'Data Structures and Algorithms I', slug: 'c949' },
+      { id: 'c950', code: 'C950', title: 'Data Structures and Algorithms II', slug: 'c950' },
+      { id: 'c952', code: 'C952', title: 'Computer Architecture', slug: 'c952' },
+      { id: 'c959', code: 'C959', title: 'Discrete Mathematics I', slug: 'c959' },
+    ],
+  },
+  {
+    id: 'snhu',
+    name: 'Southern New Hampshire University',
+    shortName: 'SNHU',
+    logoText: 'SNHU',
+    logoAccent: 'bg-blue-900',
+    slug: 'southern-new-hampshire-university',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '8-Week Online Terms',
+    schoolDivision: 'SNHU Global Campus — School of Business & Liberal Arts',
+    lmsPlatform: 'D2L Brightspace',
+    totalSupportedCourses: 110,
+    popularCourses: [
+      { id: 'fin-550', code: 'FIN-550', title: 'Corporate Financial Management', slug: 'fin-550' },
+      { id: 'fin-640', code: 'FIN-640', title: 'Investment Analysis & Portfolio Mgmt', slug: 'fin-640' },
+      { id: 'mkt-500', code: 'MKT-500', title: 'Marketing Strategies', slug: 'mkt-500' },
+      { id: 'int-620', code: 'INT-620', title: 'Global Corporate Finance', slug: 'int-620' },
+    ],
+  },
+  {
+    id: 'gatech',
+    name: 'Georgia Institute of Technology',
+    shortName: 'Georgia Tech',
+    logoText: 'GT',
+    logoAccent: 'bg-amber-600',
+    slug: 'georgia-tech',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Semester OMSCS & Analytics',
+    schoolDivision: 'College of Computing (OMSCS / OMSA)',
+    lmsPlatform: 'Canvas & Ed Lessons',
+    totalSupportedCourses: 48,
+    popularCourses: [
+      { id: 'cs-6515', code: 'CS 6515', title: 'Introduction to Graduate Algorithms', slug: 'cs-6515' },
+      { id: 'cs-6200', code: 'CS 6200', title: 'Graduate Operating Systems', slug: 'cs-6200' },
+      { id: 'cs-6601', code: 'CS 6601', title: 'Artificial Intelligence', slug: 'cs-6601' },
+      { id: 'cse-6242', code: 'CSE 6242', title: 'Data and Visual Analytics', slug: 'cse-6242' },
+    ],
+  },
+  {
+    id: 'asu',
+    name: 'Arizona State University',
+    shortName: 'ASU Online',
+    logoText: 'ASU',
+    logoAccent: 'bg-maroon-800 bg-rose-900',
+    slug: 'arizona-state-university',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: '7.5-Week Accelerated Sessions',
+    schoolDivision: 'W. P. Carey School of Business & Fulton Engineering',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 120,
+    popularCourses: [
+      { id: 'cis-505', code: 'CIS 505', title: 'Introduction to Enterprise Analytics', slug: 'cis-505' },
+      { id: 'cis-509', code: 'CIS 509', title: 'Analytics for Unstructured Data', slug: 'cis-509' },
+      { id: 'scm-517', code: 'SCM 517', title: 'Business Process Analytics', slug: 'scm-517' },
+      { id: 'cis-593', code: 'CIS 593', title: 'Applied Analytics Project', slug: 'cis-593' },
+    ],
+  },
+  {
+    id: 'umgc',
+    name: 'University of Maryland Global Campus',
+    shortName: 'UMGC',
+    logoText: 'UMGC',
+    logoAccent: 'bg-red-800',
+    slug: 'university-of-maryland-global-campus',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: '8-Week Working Adult Terms',
+    schoolDivision: 'School of Cybersecurity & Information Technology',
+    lmsPlatform: 'D2L Brightspace',
+    totalSupportedCourses: 76,
+    popularCourses: [
+      { id: 'ctch-605', code: 'CTCH 605', title: 'Introduction to Cybersecurity', slug: 'ctch-605' },
+      { id: 'ctch-615', code: 'CTCH 615', title: 'Cybersecurity Threats & Analysis', slug: 'ctch-615' },
+      { id: 'ctch-625', code: 'CTCH 625', title: 'Cybersecurity for Systems & Networks', slug: 'ctch-625' },
+      { id: 'ctch-690', code: 'CTCH 690', title: 'Cybersecurity Technology Capstone', slug: 'ctch-690' },
+    ],
+  },
+  {
+    id: 'uiuc',
+    name: 'University of Illinois Urbana-Champaign',
+    shortName: 'UIUC iMBA',
+    logoText: 'UIUC',
+    logoAccent: 'bg-orange-700',
+    slug: 'university-of-illinois-urbana-champaign',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: '8-Week Modular Semesters',
+    schoolDivision: 'Gies College of Business (Gies Online)',
+    lmsPlatform: 'Canvas & Coursera',
+    totalSupportedCourses: 54,
+    popularCourses: [
+      { id: 'mba-500', code: 'MBA 500', title: 'Issues in Business', slug: 'mba-500' },
+      { id: 'mba-501', code: 'MBA 501', title: 'Foundations of Business I', slug: 'mba-501' },
+      { id: 'mba-503', code: 'MBA 503', title: 'Principles & Processes of Management', slug: 'mba-503' },
+      { id: 'mba-520', code: 'MBA 520', title: 'Corporate & Global Strategy', slug: 'mba-520' },
+    ],
+  },
+  {
+    id: 'bu',
+    name: 'Boston University',
+    shortName: 'BU Online',
+    logoText: 'BU',
+    logoAccent: 'bg-red-700',
+    slug: 'boston-university',
+    country: 'USA',
+    category: 'Private & Graduate',
+    termFormatBadge: '7-Week Carousel Modules',
+    schoolDivision: 'Metropolitan College (MET Online)',
+    lmsPlatform: 'Blackboard Learn',
+    totalSupportedCourses: 58,
+    popularCourses: [
+      { id: 'met-cs-521', code: 'MET CS 521', title: 'Information Structures with Python', slug: 'met-cs-521' },
+      { id: 'met-cs-526', code: 'MET CS 526', title: 'Data Structures & Algorithms', slug: 'met-cs-526' },
+      { id: 'met-cs-544', code: 'MET CS 544', title: 'Foundations of Analytics & Viz', slug: 'met-cs-544' },
+      { id: 'met-cs-577', code: 'MET CS 577', title: 'Data Science with Python', slug: 'met-cs-577' },
+    ],
+  },
+  {
+    id: 'jhu',
+    name: 'Johns Hopkins University',
+    shortName: 'JHU EP',
+    logoText: 'JHU',
+    logoAccent: 'bg-blue-950',
+    slug: 'johns-hopkins-university',
+    country: 'USA',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Semester Graduate Engineering',
+    schoolDivision: 'Whiting School of Engineering (Engineering for Professionals)',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 62,
+    popularCourses: [
+      { id: 'en-605-601', code: 'EN.605.601', title: 'Foundations of Software Engineering', slug: 'en-605-601' },
+      { id: 'en-605-621', code: 'EN.605.621', title: 'Foundations of Algorithms', slug: 'en-605-621' },
+      { id: 'en-605-641', code: 'EN.605.641', title: 'Principles of Database Systems', slug: 'en-605-641' },
+      { id: 'en-605-740', code: 'EN.605.740', title: 'Machine Learning: Deep Learning', slug: 'en-605-740' },
+    ],
+  },
+  {
+    id: 'cu-boulder',
+    name: 'University of Colorado Boulder',
+    shortName: 'CU Boulder',
+    logoText: 'CU',
+    logoAccent: 'bg-amber-700',
+    slug: 'university-of-colorado-boulder',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Performance-Based Online MS',
+    schoolDivision: 'College of Engineering and Applied Science (CU Online / Coursera)',
+    lmsPlatform: 'Coursera & Canvas',
+    totalSupportedCourses: 46,
+    popularCourses: [
+      { id: 'dtsc-5301', code: 'DTSC 5301', title: 'Data Science as a Field', slug: 'dtsc-5301' },
+      { id: 'stat-5000', code: 'STAT 5000', title: 'Statistical Methods & Applications I', slug: 'stat-5000' },
+      { id: 'csci-5502', code: 'CSCI 5502', title: 'Data Mining', slug: 'csci-5502' },
+      { id: 'csci-5612', code: 'CSCI 5612', title: 'Machine Learning for Data Science', slug: 'csci-5612' },
+    ],
+  },
+  {
+    id: 'uf-online',
+    name: 'University of Florida (UF Online)',
+    shortName: 'UF Online',
+    logoText: 'UF',
+    logoAccent: 'bg-blue-800',
+    slug: 'university-of-florida',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Semester Online Degrees',
+    schoolDivision: 'Warrington College of Business & College of Liberal Arts',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 72,
+    popularCourses: [
+      { id: 'acg-2021', code: 'ACG 2021', title: 'Introduction to Financial Accounting', slug: 'acg-2021' },
+      { id: 'fin-3403', code: 'FIN 3403', title: 'Business Finance', slug: 'fin-3403' },
+      { id: 'man-3025', code: 'MAN 3025', title: 'Principles of Management', slug: 'man-3025' },
+      { id: 'qmb-3250', code: 'QMB 3250', title: 'Statistics for Business Decisions', slug: 'qmb-3250' },
+    ],
+  },
+  {
+    id: 'penn-state',
+    name: 'Penn State World Campus',
+    shortName: 'Penn State',
+    logoText: 'PSU',
+    logoAccent: 'bg-indigo-950',
+    slug: 'penn-state-world-campus',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Semester Online Programs',
+    schoolDivision: 'Penn State Great Valley & Eberly College of Science',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 88,
+    popularCourses: [
+      { id: 'daan-545', code: 'DAAN 545', title: 'Data Mining', slug: 'daan-545' },
+      { id: 'daan-575', code: 'DAAN 575', title: 'Foundations of Predictive Analytics', slug: 'daan-575' },
+      { id: 'stat-500', code: 'STAT 500', title: 'Applied Statistics', slug: 'stat-500' },
+      { id: 'daan-871', code: 'DAAN 871', title: 'Data Visualization', slug: 'daan-871' },
+    ],
+  },
+  {
+    id: 'osu-ecampus',
+    name: 'Oregon State University (OSU Ecampus)',
+    shortName: 'OSU Ecampus',
+    logoText: 'OSU',
+    logoAccent: 'bg-orange-600',
+    slug: 'oregon-state-university',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Quarter Post-Bacc & BS Tracks',
+    schoolDivision: 'College of Engineering (School of EECS)',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 68,
+    popularCourses: [
+      { id: 'cs-161', code: 'CS 161', title: 'Introduction to Computer Science I', slug: 'cs-161' },
+      { id: 'cs-261', code: 'CS 261', title: 'Data Structures', slug: 'cs-261' },
+      { id: 'cs-325', code: 'CS 325', title: 'Analysis of Algorithms', slug: 'cs-325' },
+      { id: 'cs-381', code: 'CS 381', title: 'Programming Language Fundamentals', slug: 'cs-381' },
+    ],
+  },
+  {
+    id: 'csu-global',
+    name: 'Colorado State University Global',
+    shortName: 'CSU Global',
+    logoText: 'CSU',
+    logoAccent: 'bg-emerald-900',
+    slug: 'colorado-state-university-global',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: '8-Week Career-Focused Terms',
+    schoolDivision: 'CSU Global Undergraduate & Graduate Studies',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 60,
+    popularCourses: [
+      { id: 'mgt-500', code: 'MGT 500', title: 'Organizational Behavior', slug: 'mgt-500' },
+      { id: 'pjm-500', code: 'PJM 500', title: 'Project Management', slug: 'pjm-500' },
+      { id: 'fin-520', code: 'FIN 520', title: 'Financial Reporting and Analysis', slug: 'fin-520' },
+      { id: 'mgt-579', code: 'MGT 579', title: 'Capstone: Management', slug: 'mgt-579' },
+    ],
+  },
+  {
+    id: 'liberty',
+    name: 'Liberty University Online',
+    shortName: 'Liberty Online',
+    logoText: 'LU',
+    logoAccent: 'bg-blue-900',
+    slug: 'liberty-university-online',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '8-Week Accelerated Sub-Terms',
+    schoolDivision: 'School of Business & Behavioral Sciences',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 94,
+    popularCourses: [
+      { id: 'busi-520', code: 'BUSI 520', title: 'Strategic Marketing Management', slug: 'busi-520' },
+      { id: 'busi-530', code: 'BUSI 530', title: 'Managerial Finance', slug: 'busi-530' },
+      { id: 'busi-601', code: 'BUSI 601', title: 'Accounting for Decision Making', slug: 'busi-601' },
+      { id: 'busi-690', code: 'BUSI 690', title: 'Policy and Strategy in Global Competition', slug: 'busi-690' },
+    ],
+  },
+  {
+    id: 'excelsior',
+    name: 'Excelsior University',
+    shortName: 'Excelsior',
+    logoText: 'EU',
+    logoAccent: 'bg-purple-900',
+    slug: 'excelsior-university',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '8-Week & Credit-by-Exam',
+    schoolDivision: 'College of Liberal Arts and Sciences',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 52,
+    popularCourses: [
+      { id: 'it-211', code: 'IT 211', title: 'Fundamentals of Programming', slug: 'it-211' },
+      { id: 'cys-260', code: 'CYS 260', title: 'Governance, Legal and Compliance', slug: 'cys-260' },
+      { id: 'cys-345', code: 'CYS 345', title: 'Cybersecurity Defense in Depth', slug: 'cys-345' },
+      { id: 'it-406', code: 'IT 406', title: 'Computer Forensics', slug: 'it-406' },
+    ],
+  },
+  {
+    id: 'lsu-online',
+    name: 'Louisiana State University (LSU Online)',
+    shortName: 'LSU Online',
+    logoText: 'LSU',
+    logoAccent: 'bg-purple-800',
+    slug: 'louisiana-state-university',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: '7-Week Accelerated Modules',
+    schoolDivision: 'E. J. Ourso College of Business (Flores MBA)',
+    lmsPlatform: 'Moodle',
+    totalSupportedCourses: 56,
+    popularCourses: [
+      { id: 'badm-7030', code: 'BADM 7030', title: 'Financial Accounting', slug: 'badm-7030' },
+      { id: 'badm-7020', code: 'BADM 7020', title: 'Managerial Statistics', slug: 'badm-7020' },
+      { id: 'badm-7100', code: 'BADM 7100', title: 'Marketing Management', slug: 'badm-7100' },
+      { id: 'badm-7190', code: 'BADM 7190', title: 'Strategic Management', slug: 'badm-7190' },
+    ],
+  },
+  {
+    id: 'uis-online',
+    name: 'University of Illinois Springfield (UIS Online)',
+    shortName: 'UIS Online',
+    logoText: 'UIS',
+    logoAccent: 'bg-sky-900',
+    slug: 'university-of-illinois-springfield',
+    country: 'USA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Semester Online CS & Business',
+    schoolDivision: 'College of Health, Science, and Technology',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 44,
+    popularCourses: [
+      { id: 'csc-225', code: 'CSC 225', title: 'Computer Programming Concepts I', slug: 'csc-225' },
+      { id: 'csc-302', code: 'CSC 302', title: 'Discrete Structures', slug: 'csc-302' },
+      { id: 'csc-385', code: 'CSC 385', title: 'Data Structures and Algorithms', slug: 'csc-385' },
+      { id: 'csc-389', code: 'CSC 389', title: 'Introduction to Operating Systems', slug: 'csc-389' },
+    ],
+  },
+  {
+    id: 'nyu-tandon',
+    name: 'New York University (NYU Tandon Online)',
+    shortName: 'NYU Online',
+    logoText: 'NYU',
+    logoAccent: 'bg-violet-900',
+    slug: 'new-york-university',
+    country: 'USA',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Semester Graduate Engineering',
+    schoolDivision: 'Tandon School of Engineering',
+    lmsPlatform: 'NYU Brightspace',
+    totalSupportedCourses: 50,
+    popularCourses: [
+      { id: 'cs-gy-6233', code: 'CS-GY 6233', title: 'Introduction to Operating Systems', slug: 'cs-gy-6233' },
+      { id: 'cs-gy-6843', code: 'CS-GY 6843', title: 'Computer Networking', slug: 'cs-gy-6843' },
+      { id: 'cs-gy-6813', code: 'CS-GY 6813', title: 'Information, Security and Privacy', slug: 'cs-gy-6813' },
+      { id: 'cs-gy-6903', code: 'CS-GY 6903', title: 'Applied Cryptography', slug: 'cs-gy-6903' },
+    ],
+  },
+  {
+    id: 'gcu-online',
+    name: 'Grand Canyon University (GCU Online)',
+    shortName: 'GCU Online',
+    logoText: 'GCU',
+    logoAccent: 'bg-indigo-900',
+    slug: 'grand-canyon-university',
+    country: 'USA',
+    category: 'Private & Graduate',
+    termFormatBadge: '7 & 8-Week Online Blocks',
+    schoolDivision: 'Colangelo College of Business & Nursing',
+    lmsPlatform: 'Halo Learn',
+    totalSupportedCourses: 85,
+    popularCourses: [
+      { id: 'mgt-605', code: 'MGT-605', title: 'Leadership and Organizations', slug: 'mgt-605' },
+      { id: 'mkt-607', code: 'MKT-607', title: 'Marketing Management', slug: 'mkt-607' },
+      { id: 'acc-650', code: 'ACC-650', title: 'Managerial Accounting', slug: 'acc-650' },
+      { id: 'mgt-655', code: 'MGT-655', title: 'Operations Management', slug: 'mgt-655' },
+    ],
+  },
+  {
+    id: 'purdue-global',
+    name: 'Purdue University Global',
+    shortName: 'Purdue Global',
+    logoText: 'PG',
+    logoAccent: 'bg-amber-800',
+    slug: 'purdue-university-global',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '10-Week & ExcelTrack Competency',
+    schoolDivision: 'School of Business and Information Technology',
+    lmsPlatform: 'D2L Brightspace',
+    totalSupportedCourses: 90,
+    popularCourses: [
+      { id: 'gb-500', code: 'GB 500', title: 'Business Perspectives', slug: 'gb-500' },
+      { id: 'gb-550', code: 'GB 550', title: 'Financial Management', slug: 'gb-550' },
+      { id: 'gb-530', code: 'GB 530', title: 'Marketing Management', slug: 'gb-530' },
+      { id: 'gb-580', code: 'GB 580', title: 'Strategic Management', slug: 'gb-580' },
+    ],
+  },
+  {
+    id: 'capella',
+    name: 'Capella University',
+    shortName: 'Capella',
+    logoText: 'CU',
+    logoAccent: 'bg-rose-800',
+    slug: 'capella-university',
+    country: 'USA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'FlexPath Direct Assessment',
+    schoolDivision: 'School of Business, Technology & Health Sciences',
+    lmsPlatform: 'Courseroom / FlexPath',
+    totalSupportedCourses: 78,
+    popularCourses: [
+      { id: 'mba-fpx5002', code: 'MBA-FPX5002', title: 'Leadership', slug: 'mba-fpx5002' },
+      { id: 'mba-fpx5006', code: 'MBA-FPX5006', title: 'Business Strategy', slug: 'mba-fpx5006' },
+      { id: 'mba-fpx5008', code: 'MBA-FPX5008', title: 'Applied Business Analytics', slug: 'mba-fpx5008' },
+      { id: 'mba-fpx5010', code: 'MBA-FPX5010', title: 'Accounting Methods for Leaders', slug: 'mba-fpx5010' },
+    ],
+  },
+
+  // UK
+  {
+    id: 'ou-uk',
+    name: 'The Open University',
+    shortName: 'Open Uni UK',
+    logoText: 'OU',
+    logoAccent: 'bg-sky-800',
+    slug: 'the-open-university-uk',
+    country: 'UK',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'Flexible Distance Modules',
+    schoolDivision: 'Faculty of Business, Law & Computing',
+    lmsPlatform: 'Moodle VLE',
+    totalSupportedCourses: 70,
+    popularCourses: [
+      { id: 'b870', code: 'B870', title: 'Managing in a Changing World (MBA)', slug: 'b870' },
+      { id: 'm250', code: 'M250', title: 'Object-Oriented Java Programming', slug: 'm250' },
+      { id: 'tm354', code: 'TM354', title: 'Software Engineering', slug: 'tm354' },
+    ],
+  },
+  {
+    id: 'uol-online',
+    name: 'University of London Worldwide',
+    shortName: 'UoL Online',
+    logoText: 'UoL',
+    logoAccent: 'bg-purple-900',
+    slug: 'university-of-london-worldwide',
+    country: 'UK',
+    category: 'Public Research Online',
+    termFormatBadge: 'Flexible Global Distance Degrees',
+    schoolDivision: 'BSc Computer Science & Global MBA (Coursera / VLE)',
+    lmsPlatform: 'Coursera & Moodle',
+    totalSupportedCourses: 64,
+    popularCourses: [
+      { id: 'cm1005', code: 'CM1005', title: 'Introduction to Programming I', slug: 'cm1005' },
+      { id: 'cm2015', code: 'CM2015', title: 'Programming with Data', slug: 'cm2015' },
+      { id: 'mbam010', code: 'MBAM010', title: 'Accounting and Finance', slug: 'mbam010' },
+    ],
+  },
+
+  // CANADA
+  {
+    id: 'athabasca',
+    name: 'Athabasca University',
+    shortName: 'AU Canada',
+    logoText: 'AU',
+    logoAccent: 'bg-teal-800',
+    slug: 'athabasca-university',
+    country: 'Canada',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'Monthly Self-Paced Enrolment',
+    schoolDivision: 'Faculty of Business & Science',
+    lmsPlatform: 'Moodle',
+    totalSupportedCourses: 65,
+    popularCourses: [
+      { id: 'comp-268', code: 'COMP 268', title: 'Introduction to Computer Programming (Java)', slug: 'comp-268' },
+      { id: 'acct-253', code: 'ACCT 253', title: 'Introductory Financial Accounting', slug: 'acct-253' },
+      { id: 'mgmt-301', code: 'MGMT 301', title: 'Management Principles', slug: 'mgmt-301' },
+      { id: 'math-215', code: 'MATH 215', title: 'Introduction to Statistics', slug: 'math-215' },
+    ],
+  },
+  {
+    id: 'tru-ol',
+    name: 'Thompson Rivers University (Open Learning)',
+    shortName: 'TRU-OL',
+    logoText: 'TRU',
+    logoAccent: 'bg-emerald-800',
+    slug: 'thompson-rivers-university',
+    country: 'Canada',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'Continuous Open Learning',
+    schoolDivision: 'School of Business and Economics & Computing',
+    lmsPlatform: 'Moodle',
+    totalSupportedCourses: 58,
+    popularCourses: [
+      { id: 'comp-1131', code: 'COMP 1131', title: 'Computer Programming 1', slug: 'comp-1131' },
+      { id: 'acct-2211', code: 'ACCT 2211', title: 'Financial Accounting', slug: 'acct-2211' },
+      { id: 'orgb-2811', code: 'ORGB 2811', title: 'Organizational Behaviour', slug: 'orgb-2811' },
+      { id: 'fnse-3711', code: 'FNCE 3711', title: 'Corporate Finance', slug: 'fnse-3711' },
+    ],
+  },
+  {
+    id: 'queens-online',
+    name: "Queen's University (Arts & Science Online)",
+    shortName: "Queen's Online",
+    logoText: 'QU',
+    logoAccent: 'bg-red-900',
+    slug: 'queens-university-online',
+    country: 'Canada',
+    category: 'Public Research Online',
+    termFormatBadge: 'Term-Based Distance Degrees',
+    schoolDivision: 'Faculty of Arts and Science & Smith Engineering',
+    lmsPlatform: 'onQ (D2L Brightspace)',
+    totalSupportedCourses: 44,
+    popularCourses: [
+      { id: 'cisc-121', code: 'CISC 121', title: 'Introduction to Computing Science I', slug: 'cisc-121' },
+      { id: 'econ-110', code: 'ECON 110', title: 'Principles of Economics', slug: 'econ-110' },
+      { id: 'psyc-100', code: 'PSYC 100', title: 'Principles of Psychology', slug: 'psyc-100' },
+    ],
+  },
+  {
+    id: 'waterloo-cel',
+    name: 'University of Waterloo (Extended Learning)',
+    shortName: 'Waterloo Online',
+    logoText: 'UW',
+    logoAccent: 'bg-amber-600',
+    slug: 'university-of-waterloo-online',
+    country: 'Canada',
+    category: 'Public Research Online',
+    termFormatBadge: 'Term Online Courses & Certificates',
+    schoolDivision: 'Centre for Extended Learning (CEL)',
+    lmsPlatform: 'LEARN (D2L Brightspace)',
+    totalSupportedCourses: 49,
+    popularCourses: [
+      { id: 'cs-115', code: 'CS 115', title: 'Introduction to Computer Science 1', slug: 'cs-115' },
+      { id: 'stat-230', code: 'STAT 230', title: 'Probability', slug: 'stat-230' },
+      { id: 'afm-101', code: 'AFM 101', title: 'Introduction to Financial Accounting', slug: 'afm-101' },
+    ],
+  },
+
+  // AUSTRALIA
+  {
+    id: 'deakin',
+    name: 'Deakin University (Cloud Campus)',
+    shortName: 'Deakin Cloud',
+    logoText: 'DU',
+    logoAccent: 'bg-cyan-900',
+    slug: 'deakin-university',
+    country: 'Australia',
+    category: 'Public Research Online',
+    termFormatBadge: 'Trimester Cloud Delivery',
+    schoolDivision: 'Deakin Business School & School of IT',
+    lmsPlatform: 'D2L Brightspace (CloudDeakin)',
+    totalSupportedCourses: 62,
+    popularCourses: [
+      { id: 'sit719', code: 'SIT719', title: 'Analytics for Security and Privacy', slug: 'sit719' },
+      { id: 'mpf753', code: 'MPF753', title: 'Finance & Financial Management', slug: 'mpf753' },
+      { id: 'mis770', code: 'MIS770', title: 'Foundation Skills in Data Analysis', slug: 'mis770' },
+      { id: 'sit720', code: 'SIT720', title: 'Machine Learning', slug: 'sit720' },
+    ],
+  },
+  {
+    id: 'csu-au',
+    name: 'Charles Sturt University (CSU Online)',
+    shortName: 'CSU Australia',
+    logoText: 'CSU',
+    logoAccent: 'bg-red-800',
+    slug: 'charles-sturt-university',
+    country: 'Australia',
+    category: 'Public Research Online',
+    termFormatBadge: 'Session-Based Distance Education',
+    schoolDivision: 'Faculty of Business, Justice & Behavioural Sciences',
+    lmsPlatform: 'Interact2 (Blackboard)',
+    totalSupportedCourses: 74,
+    popularCourses: [
+      { id: 'itc504', code: 'ITC504', title: 'Interface Useability', slug: 'itc504' },
+      { id: 'mgt501', code: 'MGT501', title: 'Management Theory and Practice', slug: 'mgt501' },
+      { id: 'acc501', code: 'ACC501', title: 'Accounting for Managers', slug: 'acc501' },
+      { id: 'itc595', code: 'ITC595', title: 'Information Security', slug: 'itc595' },
+    ],
+  },
+  {
+    id: 'une-au',
+    name: 'University of New England (UNE Online)',
+    shortName: 'UNE Australia',
+    logoText: 'UNE',
+    logoAccent: 'bg-emerald-900',
+    slug: 'university-of-new-england',
+    country: 'Australia',
+    category: 'Public Research Online',
+    termFormatBadge: 'Trimester Online Degrees',
+    schoolDivision: 'UNE Business School & Science and Technology',
+    lmsPlatform: 'Moodle (myLearn)',
+    totalSupportedCourses: 66,
+    popularCourses: [
+      { id: 'cosc110', code: 'COSC110', title: 'Introduction to Programming and the UNIX Environment', slug: 'cosc110' },
+      { id: 'afm101-au', code: 'AFM101', title: 'Introduction to Financial Accounting', slug: 'afm101-au' },
+      { id: 'gsb751', code: 'GSB751', title: 'Corporate Finance', slug: 'gsb751' },
+    ],
+  },
+  {
+    id: 'swinburne-online',
+    name: 'Swinburne Online',
+    shortName: 'Swinburne',
+    logoText: 'SWI',
+    logoAccent: 'bg-rose-700',
+    slug: 'swinburne-online',
+    country: 'Australia',
+    category: 'Public Research Online',
+    termFormatBadge: 'Teaching Period Online Degrees',
+    schoolDivision: 'School of Business, Law & Entrepreneurship',
+    lmsPlatform: 'Canvas',
+    totalSupportedCourses: 54,
+    popularCourses: [
+      { id: 'cos10009', code: 'COS10009', title: 'Introduction to Programming', slug: 'cos10009' },
+      { id: 'acc10007', code: 'ACC10007', title: 'Financial Information for Decision Making', slug: 'acc10007' },
+      { id: 'mgt10001', code: 'MGT10001', title: 'Introduction to Management', slug: 'mgt10001' },
+    ],
+  },
+  {
+    id: 'unisa-online',
+    name: 'University of South Australia (UniSA Online)',
+    shortName: 'UniSA Online',
+    logoText: 'USA',
+    logoAccent: 'bg-blue-900',
+    slug: 'university-of-south-australia',
+    country: 'Australia',
+    category: 'Public Research Online',
+    termFormatBadge: '10-Week Online Terms',
+    schoolDivision: 'UniSA Business & STEM Online',
+    lmsPlatform: 'Moodle (learnonline)',
+    totalSupportedCourses: 59,
+    popularCourses: [
+      { id: 'comp-1043', code: 'COMP 1043', title: 'Problem Solving and Programming', slug: 'comp-1043' },
+      { id: 'acct-1008', code: 'ACCT 1008', title: 'Accounting for Business', slug: 'acct-1008' },
+      { id: 'buss-1057', code: 'BUSS 1057', title: 'Business and Society', slug: 'buss-1057' },
+    ],
+  },
+
+  // NEW ZEALAND
+  {
+    id: 'massey-nz',
+    name: 'Massey University (Distance Learning)',
+    shortName: 'Massey NZ',
+    logoText: 'MU',
+    logoAccent: 'bg-sky-950',
+    slug: 'massey-university',
+    country: 'New Zealand',
+    category: 'Public Research Online',
+    termFormatBadge: 'Semester Distance & Extramural',
+    schoolDivision: 'Massey Business School & College of Sciences',
+    lmsPlatform: 'Moodle (Stream)',
+    totalSupportedCourses: 68,
+    popularCourses: [
+      { id: '158-100', code: '158.100', title: 'Information Technology Principles', slug: '158-100' },
+      { id: '115-112', code: '115.112', title: 'Accounting for Business', slug: '115-112' },
+      { id: '152-200', code: '152.200', title: 'Contemporary Management', slug: '152-200' },
+      { id: '159-101', code: '159.101', title: 'Applied Programming', slug: '159-101' },
+    ],
+  },
+  {
+    id: 'open-polytechnic-nz',
+    name: 'Open Polytechnic of New Zealand',
+    shortName: 'Open Poly NZ',
+    logoText: 'OPNZ',
+    logoAccent: 'bg-teal-900',
+    slug: 'open-polytechnic-new-zealand',
+    country: 'New Zealand',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'Monthly Trimester Distance Study',
+    schoolDivision: 'School of Business & Information Technology',
+    lmsPlatform: 'iQualify',
+    totalSupportedCourses: 60,
+    popularCourses: [
+      { id: 'bit501', code: 'BIT501', title: 'Professional IT Practice', slug: 'bit501' },
+      { id: 'bit502', code: 'BIT502', title: 'Fundamentals of Programming & Problem Solving', slug: 'bit502' },
+      { id: 'bus501', code: 'BUS501', title: 'Organisations in a New Zealand Context', slug: 'bus501' },
+    ],
+  },
+  {
+    id: 'waikato-online',
+    name: 'University of Waikato (Online)',
+    shortName: 'Waikato NZ',
+    logoText: 'UoW',
+    logoAccent: 'bg-red-800',
+    slug: 'university-of-waikato',
+    country: 'New Zealand',
+    category: 'Public Research Online',
+    termFormatBadge: 'Trimester Flexible Papers',
+    schoolDivision: 'Waikato Management School & Computing',
+    lmsPlatform: 'Moodle',
+    totalSupportedCourses: 42,
+    popularCourses: [
+      { id: 'comp103', code: 'COMPX101', title: 'Introduction to Programming', slug: 'compx101' },
+      { id: 'acctn101', code: 'ACCTN101', title: 'Accounting for Management', slug: 'acctn101' },
+      { id: 'stmgt101', code: 'STMGT101', title: 'Introduction to Management', slug: 'stmgt101' },
+    ],
+  },
+
+  // UAE (United Arab Emirates)
+  {
+    id: 'hbmsu',
+    name: 'Hamdan Bin Mohammed Smart University',
+    shortName: 'HBMSU Dubai',
+    logoText: 'HBMSU',
+    logoAccent: 'bg-emerald-800',
+    slug: 'hamdan-bin-mohammed-smart-university',
+    country: 'UAE',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'Smart Blended & Online Semesters',
+    schoolDivision: 'School of Business and Quality Management & e-Education',
+    lmsPlatform: 'Smart Campus (Moodle)',
+    totalSupportedCourses: 54,
+    popularCourses: [
+      { id: 'mgt601', code: 'MGT601', title: 'Organizational Behavior and Leadership', slug: 'mgt601' },
+      { id: 'qlt602', code: 'QLT602', title: 'Total Quality Management & Excellence', slug: 'qlt602' },
+      { id: 'fin610', code: 'FIN610', title: 'Corporate Financial Management', slug: 'fin610' },
+      { id: 'mis501', code: 'MIS501', title: 'Management Information Systems', slug: 'mis501' },
+    ],
+  },
+  {
+    id: 'aud-online',
+    name: 'American University in Dubai (AUD Online)',
+    shortName: 'AUD Dubai',
+    logoText: 'AUD',
+    logoAccent: 'bg-red-900',
+    slug: 'american-university-in-dubai',
+    country: 'UAE',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Semester Hybrid & Executive Tracks',
+    schoolDivision: 'School of Business Administration & Engineering',
+    lmsPlatform: 'Blackboard Learn',
+    totalSupportedCourses: 46,
+    popularCourses: [
+      { id: 'mba-610', code: 'MBA 610', title: 'Managerial Economics', slug: 'mba-610' },
+      { id: 'mba-625', code: 'MBA 625', title: 'Strategic Marketing Management', slug: 'mba-625' },
+      { id: 'comp-201', code: 'COMP 201', title: 'Introduction to Programming', slug: 'comp-201' },
+    ],
+  },
+  {
+    id: 'uowd-online',
+    name: 'University of Wollongong in Dubai (UOWD)',
+    shortName: 'UOWD UAE',
+    logoText: 'UOWD',
+    logoAccent: 'bg-blue-950',
+    slug: 'university-of-wollongong-in-dubai',
+    country: 'UAE',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Trimester Flexible Study',
+    schoolDivision: 'Faculty of Business & Engineering and Information Sciences',
+    lmsPlatform: 'Moodle',
+    totalSupportedCourses: 50,
+    popularCourses: [
+      { id: 'mba901', code: 'MBA901', title: 'Accounting for Managerial Decisions', slug: 'mba901' },
+      { id: 'csci814', code: 'CSCI814', title: 'IT Project Management', slug: 'csci814' },
+      { id: 'mark922', code: 'MARK922', title: 'Marketing Management', slug: 'mark922' },
+    ],
+  },
+
+  // KSA (Kingdom of Saudi Arabia)
+  {
+    id: 'seu-ksa',
+    name: 'Saudi Electronic University (SEU)',
+    shortName: 'SEU KSA',
+    logoText: 'SEU',
+    logoAccent: 'bg-emerald-900',
+    slug: 'saudi-electronic-university',
+    country: 'KSA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Blended & Virtual Semesters',
+    schoolDivision: 'College of Administrative and Financial Sciences & Computing',
+    lmsPlatform: 'Blackboard Learn',
+    totalSupportedCourses: 76,
+    popularCourses: [
+      { id: 'mgt-101', code: 'MGT 101', title: 'Principles of Management', slug: 'mgt-101' },
+      { id: 'acct-101', code: 'ACCT 101', title: 'Principles of Financial Accounting', slug: 'acct-101' },
+      { id: 'it-101', code: 'IT 101', title: 'Computer Programming I', slug: 'it-101' },
+      { id: 'mgt-403', code: 'MGT 403', title: 'Knowledge Management', slug: 'mgt-403' },
+    ],
+  },
+  {
+    id: 'arab-open-ksa',
+    name: 'Arab Open University — Saudi Arabia (AOU)',
+    shortName: 'AOU KSA',
+    logoText: 'AOU',
+    logoAccent: 'bg-sky-900',
+    slug: 'arab-open-university-ksa',
+    country: 'KSA',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: 'Open Learning Semester System',
+    schoolDivision: 'Faculty of Business Studies & Computer Studies',
+    lmsPlatform: 'Moodle LMS',
+    totalSupportedCourses: 62,
+    popularCourses: [
+      { id: 'm251', code: 'M251', title: 'Object-Oriented Programming using Java', slug: 'm251' },
+      { id: 'b207a', code: 'B207A', title: 'Shaping Business Opportunities', slug: 'b207a' },
+      { id: 'tm351', code: 'TM351', title: 'Data Management and Analysis', slug: 'tm351' },
+    ],
+  },
+  {
+    id: 'kau-distance',
+    name: 'King Abdulaziz University (Deanship of e-Learning)',
+    shortName: 'KAU Online',
+    logoText: 'KAU',
+    logoAccent: 'bg-teal-900',
+    slug: 'king-abdulaziz-university',
+    country: 'KSA',
+    category: 'Public Research Online',
+    termFormatBadge: 'Distance & Executive E-Learning',
+    schoolDivision: 'Faculty of Economics and Administration',
+    lmsPlatform: 'Blackboard Ultra',
+    totalSupportedCourses: 52,
+    popularCourses: [
+      { id: 'bus-201', code: 'BUS 201', title: 'Principles of Business Administration', slug: 'bus-201' },
+      { id: 'econ-101', code: 'ECON 101', title: 'Principles of Microeconomics', slug: 'econ-101' },
+      { id: 'mis-205', code: 'MIS 205', title: 'Information Systems in Business', slug: 'mis-205' },
+    ],
+  },
+
+  // GERMANY
+  {
+    id: 'iu-germany',
+    name: 'IU International University of Applied Sciences',
+    shortName: 'IU Germany',
+    logoText: 'IU',
+    logoAccent: 'bg-slate-900',
+    slug: 'iu-international-university',
+    country: 'Germany',
+    category: 'Competency & Self-Paced',
+    termFormatBadge: '100% Online English & German Tracks',
+    schoolDivision: 'IU Distance Learning — Data, IT & Business',
+    lmsPlatform: 'myCampus / IU Learn',
+    totalSupportedCourses: 92,
+    popularCourses: [
+      { id: 'dlbcsia01', code: 'DLBCSIA01', title: 'Introduction to Academic Work', slug: 'dlbcsia01' },
+      { id: 'dlbcsp01', code: 'DLBCSP01', title: 'Object Oriented and Functional Programming with Python', slug: 'dlbcsp01' },
+      { id: 'dlmba01', code: 'DLMBA01', title: 'Leadership & Corporate Governance', slug: 'dlmba01' },
+      { id: 'dlbdse01', code: 'DLBDSE01', title: 'Data Science and Analytics', slug: 'dlbdse01' },
+    ],
+  },
+  {
+    id: 'fernuni-hagen',
+    name: 'FernUniversität in Hagen',
+    shortName: 'FernUni Hagen',
+    logoText: 'FUH',
+    logoAccent: 'bg-blue-900',
+    slug: 'fernuniversitaet-in-hagen',
+    country: 'Germany',
+    category: 'Public Research Online',
+    termFormatBadge: 'State Distance University Semesters',
+    schoolDivision: 'Faculty of Mathematics and Computer Science & Economics',
+    lmsPlatform: 'Moodle (FernUni)',
+    totalSupportedCourses: 64,
+    popularCourses: [
+      { id: '1613', code: 'MOD 1613', title: 'Introduction to Imperative Programming', slug: 'mod-1613' },
+      { id: '31001', code: 'MOD 31001', title: 'Introduction to Economics (Einführung in die WiWi)', slug: 'mod-31001' },
+      { id: '1661', code: 'MOD 1661', title: 'Data Structures and Algorithms', slug: 'mod-1661' },
+    ],
+  },
+  {
+    id: 'srh-fern',
+    name: 'SRH Fernhochschule — The Mobile University',
+    shortName: 'SRH Mobile',
+    logoText: 'SRH',
+    logoAccent: 'bg-orange-700',
+    slug: 'srh-fernhochschule',
+    country: 'Germany',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Flexible Digital Study Model',
+    schoolDivision: 'School of Business, Psychology & Digitalization',
+    lmsPlatform: 'eCampus SRH',
+    totalSupportedCourses: 48,
+    popularCourses: [
+      { id: 'bw-101', code: 'BW 101', title: 'Foundations of Business Administration', slug: 'bw-101' },
+      { id: 'wi-204', code: 'WI 204', title: 'Digital Transformation & IT Management', slug: 'wi-204' },
+      { id: 'psy-102', code: 'PSY 102', title: 'Organizational & Work Psychology', slug: 'psy-102' },
+    ],
+  },
+
+  // IRELAND
+  {
+    id: 'dcu-connected',
+    name: 'Dublin City University (DCU Connected)',
+    shortName: 'DCU Connected',
+    logoText: 'DCU',
+    logoAccent: 'bg-blue-950',
+    slug: 'dublin-city-university-connected',
+    country: 'Ireland',
+    category: 'Public Research Online',
+    termFormatBadge: 'Flexible Online Degree Modules',
+    schoolDivision: 'Open Education Unit — Humanities, IT & Business',
+    lmsPlatform: 'Loop (Moodle)',
+    totalSupportedCourses: 46,
+    popularCourses: [
+      { id: 'it101', code: 'IT101', title: 'Computer Systems & Programming Fundamentals', slug: 'it101' },
+      { id: 'mgmt301', code: 'MGMT301', title: 'Strategic Management & Innovation', slug: 'mgmt301' },
+      { id: 'his102', code: 'HIS102', title: 'Modern European History & Society', slug: 'his102' },
+    ],
+  },
+  {
+    id: 'hibernia-college',
+    name: 'Hibernia College Dublin',
+    shortName: 'Hibernia',
+    logoText: 'HCD',
+    logoAccent: 'bg-emerald-800',
+    slug: 'hibernia-college',
+    country: 'Ireland',
+    category: 'Private & Graduate',
+    termFormatBadge: 'Blended & Online Postgraduate Tracks',
+    schoolDivision: 'School of Education & Business',
+    lmsPlatform: 'MyHELMS (Moodle)',
+    totalSupportedCourses: 38,
+    popularCourses: [
+      { id: 'edu-501', code: 'EDU 501', title: 'Foundations of Education & Pedagogy', slug: 'edu-501' },
+      { id: 'res-510', code: 'RES 510', title: 'Research Methods in Practice', slug: 'res-510' },
+      { id: 'mgt-520', code: 'MGT 520', title: 'Leadership in Educational & Corporate Settings', slug: 'mgt-520' },
+    ],
+  },
+  {
+    id: 'atu-online',
+    name: 'Atlantic Technological University (ATU Online)',
+    shortName: 'ATU Ireland',
+    logoText: 'ATU',
+    logoAccent: 'bg-teal-900',
+    slug: 'atlantic-technological-university',
+    country: 'Ireland',
+    category: 'Public Research Online',
+    termFormatBadge: 'Part-Time & Online Springboard+ Tracks',
+    schoolDivision: 'Faculty of Science, Computing & Business',
+    lmsPlatform: 'Moodle',
+    totalSupportedCourses: 52,
+    popularCourses: [
+      { id: 'comp-0701', code: 'COMP 0701', title: 'Data Analytics & Visualization', slug: 'comp-0701' },
+      { id: 'qual-0802', code: 'QUAL 0802', title: 'Quality Management & Regulatory Affairs', slug: 'qual-0802' },
+      { id: 'bus-0604', code: 'BUS 0604', title: 'Project Management Principles', slug: 'bus-0604' },
+    ],
+  },
+];
+
+const COUNTRY_TABS: Array<'All Universities' | CountryRegion> = [
+  'All Universities',
+  'USA',
+  'UK',
+  'Canada',
+  'Australia',
+  'New Zealand',
+  'UAE',
+  'KSA',
+  'Germany',
+  'Ireland',
+];
+
+const FORMAT_FILTERS: Array<'All Formats' | ProgramFormatCategory> = [
+  'All Formats',
+  'Competency & Self-Paced',
+  'Public Research Online',
+  'Private & Graduate',
+];
+
+const FAQ_ITEMS = [
+  {
+    question: 'What if my specific university or course code is not listed in the directory above?',
+    answer:
+      'Our directory highlights the most requested distance-learning programs, but our PhD and Master’s tutor network supports over 250+ accredited universities worldwide. Simply enter your university name and exact course code in the "Get Assignment Instantly" form to match with a specialist.',
+  },
+  {
+    question: 'Are your tutors familiar with Canvas, Blackboard Ultra, D2L Brightspace, and ZyBooks?',
+    answer:
+      'Yes. Our subject specialists work daily with students using Canvas, Blackboard Ultra, D2L Brightspace, Moodle, Coursera degree tracks, and interactive coding/math labs like ZyBooks and ALEKS—aligning every session with your exact grading rubric.',
+  },
+  {
+    question: 'How does tutoring work for full-time working adults in 6-week or 8-week accelerated terms?',
+    answer:
+      'We schedule 1-on-1 concept walkthroughs, rubric breakdowns, and milestone reviews around your evening or weekend work shifts so you stay ahead of weekly discussion boards, labs, and capstone deadlines without burning out.',
+  },
+  {
+    question: 'Can I request a rubric check or draft outline review before submitting my coursework?',
+    answer:
+      'Absolutely. You can share your prompt, rubric, and working draft for structured academic feedback, technical debugging, and APA 7th, IEEE, or Harvard referencing verification before you submit.',
+  },
+];
+
+// ============================================================================
+// Main Component
+// ============================================================================
+
+export default function App() {
+  // Filter & Search State
+  const [selectedCountry, setSelectedCountry] = useState<'All Universities' | CountryRegion>('All Universities');
+  const [selectedFormat, setSelectedFormat] = useState<'All Formats' | ProgramFormatCategory>('All Formats');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Quick Quote Form State
+  const [email, setEmail] = useState('');
+  const [subject, setSubject] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [deadlineInputType, setDeadlineInputType] = useState<'text' | 'date'>('text');
+
+  // UI Feedback & FAQ State
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  const formCardRef = useRef<HTMLDivElement | null>(null);
+  const subjectInputRef = useRef<HTMLInputElement | null>(null);
+
+  const showNotification = (message: string) => {
+    setToastMessage(message);
+    window.clearTimeout((window as unknown as { __utToast?: number }).__utToast);
+    (window as unknown as { __utToast?: number }).__utToast = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 4200);
+  };
+
+  // Instant Client-Side Filtering across Country, Format, University Name & Course Codes
+  const filteredUniversities = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return UNIVERSITIES_DATA.filter((uni) => {
+      const matchesCountry =
+        selectedCountry === 'All Universities' || uni.country === selectedCountry;
+      const matchesFormat =
+        selectedFormat === 'All Formats' || uni.category === selectedFormat;
+
+      if (!matchesCountry || !matchesFormat) return false;
+      if (!q) return true;
+
+      const inUniFields =
+        uni.name.toLowerCase().includes(q) ||
+        uni.shortName.toLowerCase().includes(q) ||
+        uni.schoolDivision.toLowerCase().includes(q) ||
+        uni.lmsPlatform.toLowerCase().includes(q);
+
+      const inCourseCodes = uni.popularCourses.some(
+        (course) =>
+          course.code.toLowerCase().includes(q) ||
+          course.title.toLowerCase().includes(q)
+      );
+
+      return inUniFields || inCourseCodes;
+    });
+  }, [selectedCountry, selectedFormat, searchQuery]);
+
+  // Pre-fill Quote Form from University Card & Scroll Smoothly
+  const handlePrefillUniversity = (uniName: string) => {
+    setSubject(`${uniName} — Coursework Support`);
+    if (formCardRef.current) {
+      formCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    setTimeout(() => {
+      subjectInputRef.current?.focus();
+    }, 450);
+    showNotification(`Pre-filled quote form for ${uniName}. Enter your email & deadline.`);
+  };
+
+  const handleQuoteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosenSubject = subject.trim() || 'Online University Coursework';
+    const chosenDeadline = deadline || 'Upcoming Deadline';
+    showNotification(
+      `Quote request received for "${chosenSubject}" (Deadline: ${chosenDeadline}). Our coordinator will reply to ${email} shortly.`
+    );
+  };
+
+  const handleWhatsAppTrigger = () => {
+    const chosenSubject = subject.trim() || 'an online university course';
+    showNotification(
+      `WhatsApp Intake Ready: "Hi University-Tutors, I need coursework guidance for ${chosenSubject}."`
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-[#1E293B] font-sans antialiased selection:bg-[#F97316] selection:text-white">
+      {/* ====================================================================
+          A. Breadcrumb & Editorial Split Hero
+      ==================================================================== */}
+      <section className="relative bg-gradient-to-br from-[#FAF6F0] via-[#FFF9F2] to-white border-b border-[#F1E8DC] overflow-hidden">
+        {/* Ambient Decorative Glows */}
+        <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#F97316]/10 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 left-8 w-80 h-80 rounded-full bg-amber-100/50 blur-3xl" />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 lg:pb-20">
+          {/* Breadcrumb Trail */}
+          <nav aria-label="Breadcrumb" className="mb-8">
+            <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-600">
+              <li>
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    showNotification('Navigating to Home (/)');
+                  }}
+                  className="hover:text-[#F97316] font-medium transition"
+                >
+                  Home
+                </a>
+              </li>
+              <li className="text-slate-300 font-bold">&gt;</li>
+              <li className="font-bold text-[#1B2432]">Online Universities</li>
+            </ol>
+          </nav>
+
+          {/* 12-Column Editorial Split Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Column (7 Cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* Eyebrow Badge */}
+              <div className="inline-flex items-center gap-2.5 bg-white border border-[#F1E8DC] px-4 py-1.5 rounded-full shadow-xs">
+                <Globe className="w-3.5 h-3.5 text-[#F97316]" />
+                <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#1B2432]">
+                  GLOBAL DISTANCE LEARNING • USA, UK, CANADA, AUSTRALIA, NZ, UAE, KSA, GERMANY &amp; IRELAND
+                </span>
+              </div>
+
+              {/* H1 Headline */}
+              <h1 className="text-3xl sm:text-4xl lg:text-[2.85rem] font-extrabold text-[#1B2432] tracking-tight leading-[1.12]">
+                Online University Tutoring &amp;{' '}
+                <span className="text-[#F97316]">Exact Coursework Support</span>
+              </h1>
+
+              {/* Subheadline */}
+              <p className="text-base sm:text-[1.06rem] text-slate-600 leading-relaxed max-w-2xl">
+                Search over <strong className="text-[#1B2432]">45+ accredited online universities</strong> across 9 countries and hundreds of exact course codes. Get 1-on-1 rubric guidance, weekly module support, and deadline planning tailored for working adults.
+              </p>
+
+              {/* Trust Metric Strip (3 Compact Cards) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 max-w-2xl pt-1">
+                <div className="bg-white rounded-2xl p-4 border border-[#F1E8DC] shadow-xs">
+                  <div className="text-2xl font-extrabold text-[#F97316]">98.2%</div>
+                  <p className="text-xs font-semibold text-slate-600 mt-1">On-Time Sessions</p>
+                </div>
+
+                <div className="bg-white rounded-2xl p-4 border border-[#F1E8DC] shadow-xs">
+                  <div className="text-2xl font-extrabold text-[#1B2432]">9 / 10</div>
+                  <p className="text-xs font-semibold text-slate-600 mt-1">Report Higher Rubric Scores</p>
+                </div>
+
+                <div className="bg-white rounded-2xl p-4 border border-[#F1E8DC] shadow-xs">
+                  <div className="text-2xl font-extrabold text-[#1B2432]">
+                    4.9<span className="text-amber-400 ml-0.5">★</span>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-600 mt-1">Verified Student Rating</p>
+                </div>
+              </div>
+
+              {/* LMS Compatibility Strip */}
+              <div className="pt-2 space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Full Rubric &amp; Lab Compatibility Across Leading Learning Platforms:
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {['Canvas', 'Blackboard Ultra', 'D2L Brightspace', 'Moodle', 'Coursera'].map(
+                    (lms) => (
+                      <span
+                        key={lms}
+                        className="inline-flex items-center gap-1.5 bg-white border border-[#F1E8DC] text-[#1B2432] text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xs"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        {lms}
+                      </span>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column (5 Cols): "Get Assignment Instantly" Conversion Card */}
+            <div ref={formCardRef} className="lg:col-span-5">
+              <div className="bg-white rounded-3xl p-7 sm:p-9 shadow-[0_18px_45px_rgba(27,36,50,0.08)] border border-[#F1E8DC]">
+                <h2 className="text-2xl sm:text-[1.65rem] font-extrabold text-[#1B2432] text-center mb-7">
+                  Get Assignment Instantly
+                </h2>
+
+                <form onSubmit={handleQuoteSubmit} className="space-y-4">
+                  {/* Row 1: Email */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                    <label
+                      htmlFor="hub-email"
+                      className="sm:col-span-4 text-sm font-bold text-[#1B2432]"
+                    >
+                      Email
+                    </label>
+                    <div className="sm:col-span-8">
+                      <input
+                        id="hub-email"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Your Email"
+                        className="w-full text-sm bg-[#EBF3FA] text-[#1B2432] placeholder-slate-400 border border-transparent focus:border-[#F97316] focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row 2: Subject */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                    <label
+                      htmlFor="hub-subject"
+                      className="sm:col-span-4 text-sm font-bold text-[#1B2432]"
+                    >
+                      Subject
+                    </label>
+                    <div className="sm:col-span-8">
+                      <input
+                        ref={subjectInputRef}
+                        id="hub-subject"
+                        type="text"
+                        required
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value)}
+                        placeholder="University & Course Code, e.g., WGU C949"
+                        className="w-full text-sm bg-[#EBF3FA] text-[#1B2432] placeholder-slate-400 border border-transparent focus:border-[#F97316] focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row 3: Deadline */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                    <label
+                      htmlFor="hub-deadline"
+                      className="sm:col-span-4 text-sm font-bold text-[#1B2432]"
+                    >
+                      Deadline
+                    </label>
+                    <div className="sm:col-span-8">
+                      <input
+                        id="hub-deadline"
+                        type={deadlineInputType}
+                        required
+                        value={deadline}
+                        onFocus={() => setDeadlineInputType('date')}
+                        onBlur={() => {
+                          if (!deadline) setDeadlineInputType('text');
+                        }}
+                        onChange={(e) => setDeadline(e.target.value)}
+                        placeholder="Select Deadline"
+                        className="w-full text-sm bg-[#EBF3FA] text-[#1B2432] placeholder-slate-400 border border-transparent focus:border-[#F97316] focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Primary CTA Button */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 pt-2">
+                    <div className="hidden sm:block sm:col-span-4" />
+                    <div className="sm:col-span-8 space-y-2.5">
+                      <button
+                        type="submit"
+                        className="w-full bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs sm:text-sm tracking-wide uppercase py-3.5 px-5 rounded-lg shadow-md shadow-orange-500/20 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>GET FREE PRICE QUOTE</span>
+                        <span className="text-base leading-none">&gt;</span>
+                      </button>
+
+                      {/* Instant WhatsApp Pre-Filled Trigger */}
+                      <button
+                        type="button"
+                        onClick={handleWhatsAppTrigger}
+                        className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Instant WhatsApp Pre-Filled Chat</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+          B. Interactive Country Filter & Live University/Course Search Bar
+      ==================================================================== */}
+      <section className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-[#F1E8DC] shadow-2xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3.5">
+          {/* Top Row: Country Tabs + Live Search Input */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            {/* Country Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter universities by country">
+              {COUNTRY_TABS.map((country) => {
+                const isActive = selectedCountry === country;
+                return (
+                  <button
+                    key={country}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setSelectedCountry(country)}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                      isActive
+                        ? 'bg-[#1B2432] text-white shadow-xs'
+                        : 'bg-[#FAF6F0] text-[#1B2432] hover:bg-orange-100 border border-[#F1E8DC]'
+                    }`}
+                  >
+                    {country}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Live Search Input */}
+            <div className="relative w-full lg:w-96">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search university, WGU, PJM 5900, LDR/531, CS 6515..."
+                aria-label="Search universities or course codes"
+                className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm bg-[#FAF6F0] focus:bg-white text-[#1B2432] placeholder-slate-400 border border-[#F1E8DC] focus:border-[#F97316] rounded-xl focus:outline-none transition"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1B2432] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Row: Category Format Pills + Live Result Count */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                Format:
+              </span>
+              {FORMAT_FILTERS.map((format) => {
+                const active = selectedFormat === format;
+                return (
+                  <button
+                    key={format}
+                    type="button"
+                    onClick={() => setSelectedFormat(format)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#F97316] text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-orange-50 hover:text-[#F97316]'
+                    }`}
+                  >
+                    {format}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-xs font-semibold text-slate-500">
+              Showing <span className="text-[#1B2432] font-extrabold">{filteredUniversities.length}</span>{' '}
+              {filteredUniversities.length === 1 ? 'university' : 'universities'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+          C. University Directory Grid (Hub Cards)
+      ==================================================================== */}
+      <section className="py-14 lg:py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-widest text-[#F97316]">
+                Accredited Online Curricula
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B2432] mt-1">
+                Browse Universities &amp; Popular Course Codes
+              </h2>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Click any course code badge to open its syllabus guide, or pre-fill your quote form.
+            </p>
+          </div>
+
+          {filteredUniversities.length === 0 ? (
+            <div className="bg-[#FAF6F0] border border-[#F1E8DC] rounded-3xl p-10 text-center space-y-4">
+              <GraduationCap className="w-10 h-10 text-[#F97316] mx-auto" />
+              <h3 className="text-xl font-extrabold text-[#1B2432]">
+                No matching university or course code found for “{searchQuery}”
+              </h3>
+              <p className="text-sm text-slate-600 max-w-lg mx-auto">
+                We still cover over 250+ online institutions and custom course codes. Reset your filters or paste your exact course code directly into the quote form above.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCountry('All Universities');
+                    setSelectedFormat('All Formats');
+                    setSearchQuery('');
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-[#1B2432] text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrefillUniversity(searchQuery || 'Custom University Course')}
+                  className="px-5 py-2.5 rounded-xl bg-[#F97316] text-white text-xs font-bold hover:bg-[#EA580C] transition cursor-pointer"
+                >
+                  Request Support for “{searchQuery || 'My Course'}”
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredUniversities.map((uni) => (
+                <article
+                  key={uni.id}
+                  className="flex flex-col justify-between bg-white rounded-2xl p-6 border border-[#F1E8DC] shadow-xs hover:shadow-lg hover:border-[#F97316]/60 transition duration-200"
+                >
+                  <div className="space-y-4">
+                    {/* Top Row: Country Tag + Format Badge */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider bg-[#1B2432] text-white px-2.5 py-1 rounded-md">
+                        {uni.country}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#EA580C] bg-[#FAF6F0] border border-[#F1E8DC] px-2.5 py-1 rounded-full">
+                        {uni.termFormatBadge}
+                      </span>
+                    </div>
+
+                    {/* University Logo Placeholder + Name & School Division */}
+                    <div className="flex items-start gap-3.5">
+                      <div
+                        aria-label={`${uni.name} logo placeholder`}
+                        className={`w-12 h-12 rounded-xl ${uni.logoAccent} text-white flex flex-col items-center justify-center shrink-0 shadow-xs border border-black/10 select-none`}
+                      >
+                        <span className="text-[11px] font-extrabold tracking-tight leading-none">
+                          {uni.logoText}
+                        </span>
+                        <span className="text-[7px] uppercase tracking-widest opacity-75 mt-0.5">
+                          UNIV
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-base sm:text-lg font-extrabold text-[#1B2432] leading-snug">
+                          <a
+                            href={`/universities/${uni.slug}/`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              showNotification(`Opening University Hub: /universities/${uni.slug}/`);
+                            }}
+                            className="hover:text-[#F97316] transition"
+                          >
+                            {uni.name}
+                          </a>
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{uni.schoolDivision}</p>
+                      </div>
+                    </div>
+
+                    {/* LMS Badge + Course Count */}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                      <span className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
+                        <Layers className="w-3 h-3 text-[#F97316]" />
+                        LMS: {uni.lmsPlatform}
+                      </span>
+                      <span className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
+                        <BookOpen className="w-3 h-3 text-[#1B2432]" />
+                        {uni.totalSupportedCourses}+ Courses
+                      </span>
+                    </div>
+
+                    {/* Clickable Popular Course Code Badges */}
+                    <div className="pt-1">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                        Popular Course Codes:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {uni.popularCourses.map((course) => (
+                          <a
+                            key={course.id}
+                            href={`/universities/${uni.slug}/${course.slug}/`}
+                            title={`${course.code}: ${course.title}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              showNotification(
+                                `Opening Course Guide: /universities/${uni.slug}/${course.slug}/ (${course.title})`
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-bold bg-[#FAF6F0] hover:bg-[#F97316] text-[#1B2432] hover:text-white border border-[#F1E8DC] hover:border-[#F97316] px-2.5 py-1 rounded-lg transition"
+                          >
+                            <span>{course.code}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card Footer Actions */}
+                  <div className="mt-6 pt-4 border-t border-[#F1E8DC] flex items-center justify-between gap-2">
+                    <a
+                      href={`/universities/${uni.slug}/`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        showNotification(`Navigating to /universities/${uni.slug}/`);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-extrabold text-[#F97316] hover:text-[#EA580C] transition"
+                    >
+                      <span>Explore All Courses</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={() => handlePrefillUniversity(uni.name)}
+                      className="text-xs font-bold text-[#1B2432] hover:text-[#F97316] bg-[#FAF6F0] hover:bg-orange-50 border border-[#F1E8DC] px-3 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                      Pre-fill Quote Form
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ====================================================================
+          D. How University-Tutors Supports Working Adults (3-Step Visual Strip)
+      ==================================================================== */}
+      <section className="py-14 lg:py-16 bg-[#FAF6F0] border-y border-[#F1E8DC]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10">
+            <span className="text-xs font-extrabold uppercase tracking-widest text-[#F97316]">
+              Built for Working Professionals
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B2432] mt-1">
+              How University-Tutors Supports Busy Online Students
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Step 1 */}
+            <div className="bg-white rounded-2xl p-6 border border-[#F1E8DC] shadow-xs space-y-3">
+              <div className="w-11 h-11 rounded-xl bg-orange-100 text-[#F97316] flex items-center justify-center">
+                <FileCheck2 className="w-6 h-6" />
+              </div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#F97316]">
+                Step 01
+              </div>
+              <h3 className="text-lg font-extrabold text-[#1B2432]">
+                Exact Syllabus &amp; Rubric Alignment
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Every university uses unique grading rubrics—from WGU performance assessments to SNHU 8-week milestones. We map every session directly to your course syllabus.
+              </p>
+            </div>
+
+            {/* Step 2 */}
+            <div className="bg-white rounded-2xl p-6 border border-[#F1E8DC] shadow-xs space-y-3">
+              <div className="w-11 h-11 rounded-xl bg-[#1B2432] text-white flex items-center justify-center">
+                <Clock className="w-6 h-6" />
+              </div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#F97316]">
+                Step 02
+              </div>
+              <h3 className="text-lg font-extrabold text-[#1B2432]">
+                Flexible Off-Hour &amp; Shift-Friendly Sessions
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Juggling a 9-to-5 or hospital shift? Schedule 1-on-1 tutoring and milestone check-ins during evenings and weekends so you never miss a Sunday night deadline.
+              </p>
+            </div>
+
+            {/* Step 3 */}
+            <div className="bg-white rounded-2xl p-6 border border-[#F1E8DC] shadow-xs space-y-3">
+              <div className="w-11 h-11 rounded-xl bg-orange-100 text-[#F97316] flex items-center justify-center">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#F97316]">
+                Step 03
+              </div>
+              <h3 className="text-lg font-extrabold text-[#1B2432]">
+                Step-by-Step Technical, Case &amp; Citation Polish
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                From Python/SQL coding labs and financial models to APA 7th and IEEE citation checks, get clear walkthroughs before you submit your work.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+          E. Transversal Internal Linking & FAQ Section
+      ==================================================================== */}
+      <section className="py-14 lg:py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+          {/* Contextual Service Cross-Link Strip */}
+          <div className="bg-[#1B2432] text-white rounded-3xl p-7 sm:p-10">
+            <div className="max-w-2xl mb-7">
+              <span className="text-xs font-extrabold uppercase tracking-widest text-[#F97316]">
+                Specialized Academic Pathways
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">
+                Explore Dedicated Support Services
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 mt-2">
+                Pair your university course guide with targeted academic mentoring across every stage of your term:
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  title: '1-on-1 Live Tutoring',
+                  href: '/tutoring',
+                  desc: 'Concept walkthroughs, exam prep & quantitative coaching.',
+                },
+                {
+                  title: 'Coursework Management',
+                  href: '/coursework-management',
+                  desc: 'Weekly module tracking for accelerated 6- and 8-week terms.',
+                },
+                {
+                  title: 'Essay & Referencing Checks',
+                  href: '/essay-referencing-checks',
+                  desc: 'APA 7th, IEEE & Harvard formatting and rubric verification.',
+                },
+                {
+                  title: 'Assignment Help',
+                  href: '/assignment-help',
+                  desc: 'Structured guidance on case studies, labs & capstones.',
+                },
+              ].map((service) => (
+                <a
+                  key={service.href}
+                  href={service.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    showNotification(`Transversal Service Link → ${service.href}`);
+                  }}
+                  className="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#F97316] rounded-2xl p-5 transition flex flex-col justify-between"
+                >
+                  <div>
+                    <h3 className="font-bold text-base text-white group-hover:text-[#F97316] transition">
+                      {service.title}
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{service.desc}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#F97316] mt-4">
+                    Learn More <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {/* Accordion FAQ Section */}
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="text-center space-y-2">
+              <span className="text-xs font-extrabold uppercase tracking-widest text-[#F97316]">
+                Student Questions Answered
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B2432]">
+                Frequently Asked Questions
+              </h2>
+            </div>
+
+            <div className="space-y-3">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div
+                    key={item.question}
+                    className="bg-[#FAF6F0] border border-[#F1E8DC] rounded-2xl overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-[#1B2432] cursor-pointer"
+                    >
+                      <span>{item.question}</span>
+                      <ChevronDown
+                        className={`w-5 h-5 text-[#F97316] shrink-0 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="px-6 pb-5 text-sm text-slate-600 leading-relaxed border-t border-[#F1E8DC]/70 pt-3">
+                        {item.answer}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Non-Blocking Toast Feedback */}
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#1B2432] text-white text-xs sm:text-sm px-4 py-3.5 rounded-2xl shadow-xl border border-slate-700 flex items-start gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 text-[#F97316] shrink-0 mt-0.5" />
+          <p className="font-medium leading-snug">{toastMessage}</p>
+        </div>
+      )}
+    </div>
+  );
+}

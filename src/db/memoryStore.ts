@@ -231,6 +231,21 @@ export interface PrivateFileRecord {
   createdAt: string;
 }
 
+export interface ServiceSectionAssetRecord {
+  id: string;
+  sectionKey: string;
+  title: string;
+  altText: string;
+  filePath: string;
+  mimeType: string;
+  width?: number | null;
+  height?: number | null;
+  fileSizeBytes?: number | null;
+  imageDataBase64: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class MemoryStore {
   private users: Map<string, UserRecord> = new Map();
   private orders: Map<string, OrderRecord> = new Map();
@@ -245,6 +260,7 @@ export class MemoryStore {
   private payments: Map<string, PaymentRecord> = new Map();
   private invoices: Map<string, InvoiceRecord> = new Map();
   private privateFiles: Map<string, PrivateFileRecord> = new Map();
+  private serviceSectionAssets: Map<string, ServiceSectionAssetRecord> = new Map();
 
   constructor() {
     this.seedDefaults();
@@ -846,6 +862,19 @@ export class MemoryStore {
 
   public deletePrivateFile(id: string): boolean {
     return this.privateFiles.delete(id);
+  }
+
+  // --- Service Section Transparent PNG Assets ---
+  public getServiceSectionAssets(): ServiceSectionAssetRecord[] {
+    return Array.from(this.serviceSectionAssets.values());
+  }
+
+  public getServiceSectionAssetByKey(sectionKey: string): ServiceSectionAssetRecord | undefined {
+    return this.serviceSectionAssets.get(sectionKey);
+  }
+
+  public upsertServiceSectionAsset(record: ServiceSectionAssetRecord): void {
+    this.serviceSectionAssets.set(record.sectionKey, record);
   }
 }
 

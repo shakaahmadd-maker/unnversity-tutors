@@ -30,6 +30,7 @@ import { getRelevantKeywordsForTutor } from '../data/subjectKeywordsData';
 import { ResponsiveAvatar } from './ResponsiveImage';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug } from '../utils/tutorSlug';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
+import { normalizeMatchToken, sanitizeQueryParamValue } from '../utils/urlSanitizer';
 
 interface TutorsDirectoryPageProps {
   locationFilter?: string;
@@ -244,9 +245,9 @@ export default function TutorsDirectoryPage({
     const syncFromUrl = () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        const urlQ = params.get('q') || params.get('search');
-        const urlCountry = params.get('location') || params.get('country');
-        const urlSubject = params.get('subject');
+        const urlQ = sanitizeQueryParamValue(params.get('q') || params.get('search'));
+        const urlCountry = sanitizeQueryParamValue(params.get('location') || params.get('country'));
+        const urlSubject = sanitizeQueryParamValue(params.get('subject'));
         const urlPage = parseInt(params.get('page') || '1', 10);
 
         if (urlQ) setSearchTerm(urlQ);
@@ -371,14 +372,19 @@ export default function TutorsDirectoryPage({
   // Filter list based on country/city, subject, maxPrice, and search query
   const filteredTutors = useMemo(() => {
     const matchesBaseFilters = (t: User) => {
-      // 2. Subject Filter (checks primarySubject first, then subjectExpertise and subjects)
+      // 2. Subject Filter (checks primarySubject first, then subjectExpertise and subjects; supports both phrases and clean slugs)
       if (selectedSubject !== 'All Subjects') {
-        const targetSub = selectedSubject.toLowerCase();
+        const targetSub = sanitizeQueryParamValue(selectedSubject).toLowerCase();
+        const targetNorm = normalizeMatchToken(selectedSubject);
         const primSub = String((t as any).primarySubject || '').toLowerCase();
         const subs = Array.isArray(t.subjects) ? t.subjects : (typeof t.subjects === 'string' ? [t.subjects] : []);
         const exp = Array.isArray(t.subjectExpertise) ? t.subjectExpertise : (typeof t.subjectExpertise === 'string' ? [t.subjectExpertise] : []);
-        const combined = [primSub, ...subs, ...exp].map(s => String(s).toLowerCase());
-        const matchesSubject = combined.some(s => s.includes(targetSub));
+        const combined = [primSub, ...subs, ...exp].map(s => String(s));
+        const matchesSubject = combined.some(s => {
+          const lower = s.toLowerCase();
+          if (targetSub && lower.includes(targetSub)) return true;
+          return Boolean(targetNorm && normalizeMatchToken(s).includes(targetNorm));
+        });
         if (!matchesSubject) return false;
       }
 

@@ -333,4 +333,22 @@ export const notifications = pgTable('notifications', {
   index('idx_notifications_user_read').on(table.userId, table.read),
 ]);
 
+// 14. Service Section Assets Table (Stores transparent PNG illustrations for all service sections)
+export const serviceSectionAssets = pgTable('service_section_assets', {
+  id: text('id').primaryKey(),
+  sectionKey: text('section_key').notNull(), // 'hero' | 'challenges' | 'process' | 'integrity' | 'packages' | 'final_cta'
+  title: text('title').notNull(),
+  altText: text('alt_text').notNull(),
+  filePath: text('file_path').notNull(),
+  mimeType: text('mime_type').notNull().default('image/png'),
+  width: integer('width'),
+  height: integer('height'),
+  fileSizeBytes: integer('file_size_bytes'),
+  imageDataBase64: text('image_data_base64').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('idx_service_section_assets_section_key').on(table.sectionKey),
+]);
+
 

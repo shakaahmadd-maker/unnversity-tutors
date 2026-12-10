@@ -16,6 +16,21 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
       "read" boolean NOT NULL DEFAULT false,
       "created_at" text NOT NULL
     );`,
+    `CREATE TABLE IF NOT EXISTS "service_section_assets" (
+      "id" text PRIMARY KEY NOT NULL,
+      "section_key" text NOT NULL,
+      "title" text NOT NULL,
+      "alt_text" text NOT NULL,
+      "file_path" text NOT NULL,
+      "mime_type" text NOT NULL DEFAULT 'image/png',
+      "width" integer,
+      "height" integer,
+      "file_size_bytes" integer,
+      "image_data_base64" text NOT NULL,
+      "created_at" text NOT NULL,
+      "updated_at" text NOT NULL
+    );`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS "idx_service_section_assets_section_key" ON "service_section_assets" ("section_key");`,
     `CREATE INDEX IF NOT EXISTS "idx_users_role" ON "users" ("role");`,
     `CREATE INDEX IF NOT EXISTS "idx_users_created_at" ON "users" ("created_at");`,
     `CREATE INDEX IF NOT EXISTS "idx_users_country" ON "users" ("country");`,

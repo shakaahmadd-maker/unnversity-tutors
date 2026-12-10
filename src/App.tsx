@@ -14,6 +14,18 @@ import {
   isSpecializedServiceSlug,
 } from './data/toolRouteMatchers';
 import { updatePageSeo } from './utils/seo';
+import { getUniversityHubProfile, isKnownUniversitySlug } from './data/universityHubProfiles';
+import {
+  getUopDeliverableSubpage,
+  getUopTier2Course,
+  isKnownUopTier2CourseSlug,
+} from './data/uopCoursesCatalog';
+import {
+  getGlobalUniCourse,
+  getGlobalUniDeliverable,
+  isKnownGlobalUniCourse,
+  isKnownGlobalUniDeliverable,
+} from './data/globalUniversityCoursesCatalog';
 import {
   BLOG_LANGUAGE_META,
   getBlogCanonicalPath,
@@ -30,6 +42,7 @@ import {
   HreflangAlternateLink,
 } from './data/supportedCountries';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug, matchesTutorSlugOrId } from './utils/tutorSlug';
+import { sanitizeQueryParamValue, slugifyQueryToken } from './utils/urlSanitizer';
 import { store } from './lib/store';
 import { hasModulePermission, isStaffUser } from './lib/adminPermissions';
 import { UserRole, Chat, User } from './types';
@@ -58,6 +71,15 @@ const ChatWindow = lazy(() => import('./components/ChatWindow'));
 const GetQuotePage = lazy(() => import('./components/GetQuotePage'));
 const TutorProfilePage = lazy(() => import('./components/TutorProfilePage'));
 const TutorsDirectoryPage = lazy(() => import('./components/TutorsDirectoryPage'));
+const UniversitiesPage = lazy(() => import('./components/UniversitiesPage'));
+const UniversityHubPage = lazy(() => import('./components/UniversityHubPage'));
+const UniversityOfPhoenixHubPage = lazy(() => import('./components/UniversityOfPhoenixHubPage'));
+const UniversityOfPhoenixLdr531Page = lazy(() => import('./components/UniversityOfPhoenixLdr531Page'));
+const UopCourseDetailPage = lazy(() => import('./components/UopCourseDetailPage'));
+const UopDeliverableDetailPage = lazy(() => import('./components/UopDeliverableDetailPage'));
+const UniversityCourseDetailPage = lazy(() => import('./components/UniversityCourseDetailPage'));
+const UniversityDeliverableDetailPage = lazy(() => import('./components/UniversityDeliverableDetailPage'));
+const Earn2000Page = lazy(() => import('./components/Earn2000Page'));
 
 const CountryOnlineTutoringPage = lazy(() => import('./components/CountryOnlineTutoringPage'));
 const SpecializedServicePage = lazy(() => import('./components/SpecializedServicePage'));
@@ -81,9 +103,11 @@ function resolveInitialViewFromWindow(): string {
   const hash = window.location.hash.toLowerCase().trim();
 
   if (!decodedPath || decodedPath === '/' || decodedPath === '/home' || hash === '#home') return 'home';
-  if (decodedPath === '/de/online-nachhilfe') return 'localized-de';
-  if (decodedPath === '/fr/soutien-universitaire') return 'localized-fr';
-  if (decodedPath === '/ar/online-tutoring') return 'localized-ar';
+  if (decodedPath === '/de' || decodedPath === '/de/online-nachhilfe') return 'localized-de';
+  if (decodedPath === '/fr' || decodedPath === '/fr/soutien-universitaire') return 'localized-fr';
+  if (decodedPath === '/ar' || decodedPath === '/ar/online-tutoring') return 'localized-ar';
+  if (decodedPath === '/es') return 'services-es';
+  if (decodedPath === '/it') return 'services-it';
   if (decodedPath === '/how-it-works' || hash === '#how-it-works') return 'home';
   if (
     decodedPath === '/get-a-quote' ||
@@ -138,6 +162,77 @@ function resolveInitialViewFromWindow(): string {
     return cleanSlug ? `blog/${cleanSlug}` : 'blog';
   }
   if (decodedPath === '/whatsapp' || decodedPath === '/whatsapp-desk' || hash === '#whatsapp') return 'whatsapp';
+  if (
+    decodedPath === '/myuniversity' ||
+    decodedPath === '/myuniversity/' ||
+    decodedPath === '/universities' ||
+    hash === '#myuniversity' ||
+    hash === '#universities'
+  ) {
+    return 'universities';
+  }
+  if (
+    decodedPath === '/myuniversity/university-of-phoenix' ||
+    decodedPath === '/myuniversity/university-of-phoenix/' ||
+    decodedPath === '/universities/university-of-phoenix' ||
+    decodedPath === '/universities/university-of-phoenix/' ||
+    hash === '#myuniversity/university-of-phoenix' ||
+    hash === '#universities/university-of-phoenix'
+  ) {
+    return 'uop-hub';
+  }
+  if (
+    decodedPath === '/myuniversity/university-of-phoenix/ldr-531' ||
+    decodedPath === '/myuniversity/university-of-phoenix/ldr-531/' ||
+    decodedPath === '/universities/university-of-phoenix/ldr-531' ||
+    decodedPath === '/universities/university-of-phoenix/ldr-531/' ||
+    hash === '#myuniversity/university-of-phoenix/ldr-531' ||
+    hash === '#universities/university-of-phoenix/ldr-531'
+  ) {
+    return 'uop-ldr-531';
+  }
+  const initUopSubMatch =
+    decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+    hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+  if (initUopSubMatch && getUopDeliverableSubpage(initUopSubMatch[1], initUopSubMatch[2])) {
+    return `uop-deliverable:${initUopSubMatch[1].toLowerCase()}/${initUopSubMatch[2].toLowerCase()}`;
+  }
+  const initUopCourseMatch =
+    decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
+    hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/);
+  if (initUopCourseMatch && isKnownUopTier2CourseSlug(initUopCourseMatch[1])) {
+    const cSlug = initUopCourseMatch[1].toLowerCase();
+    return cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`;
+  }
+  const initGlobalSubMatch =
+    decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+    hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+  if (initGlobalSubMatch && isKnownGlobalUniDeliverable(initGlobalSubMatch[1], initGlobalSubMatch[2], initGlobalSubMatch[3])) {
+    return `uni-deliverable:${initGlobalSubMatch[1].toLowerCase()}/${initGlobalSubMatch[2].toLowerCase()}/${initGlobalSubMatch[3].toLowerCase()}`;
+  }
+  const initGlobalCourseMatch =
+    decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+    hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+  if (initGlobalCourseMatch && isKnownGlobalUniCourse(initGlobalCourseMatch[1], initGlobalCourseMatch[2])) {
+    return `uni-course:${initGlobalCourseMatch[1].toLowerCase()}/${initGlobalCourseMatch[2].toLowerCase()}`;
+  }
+  const initUniHubMatch =
+    decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)$/) ||
+    hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)$/);
+  if (initUniHubMatch && isKnownUniversitySlug(initUniHubMatch[1])) {
+    const matchedSlug = initUniHubMatch[1].toLowerCase();
+    return matchedSlug === 'university-of-phoenix' ? 'uop-hub' : `myuniversity-hub:${matchedSlug}`;
+  }
+  if (
+    decodedPath === '/earn$2000' ||
+    decodedPath === '/earn-2000' ||
+    decodedPath === '/earn-$2000' ||
+    decodedPath === '/affiliate' ||
+    hash === '#earn$2000' ||
+    hash === '#earn-2000'
+  ) {
+    return 'earn2000';
+  }
   if (decodedPath === '/privacy' || decodedPath === '/privacy-policy' || hash === '#privacy') return 'privacy';
   if (decodedPath === '/terms' || decodedPath === '/terms-of-service' || hash === '#terms') return 'terms';
   if (decodedPath === '/google-disclosure' || decodedPath === '/google-oauth-disclosure' || hash === '#google-disclosure') {
@@ -636,6 +731,25 @@ export default function App() {
       } else if (activeView === 'services') {
         title = 'Academic Tutoring Services - University Tutors';
         canonicalPath = '/services';
+      } else if (activeView === 'localized-de') {
+        title = 'Online Nachhilfe & Akademisches Mentoring | University Tutors';
+        canonicalPath = '/de/online-nachhilfe';
+      } else if (activeView === 'localized-fr') {
+        title = 'Soutien Universitaire & Tutorat 1-on-1 | University Tutors';
+        canonicalPath = '/fr/soutien-universitaire';
+      } else if (activeView === 'localized-ar') {
+        title = 'دروس خصوصية جامعية وإرشاد أكاديمي أونلاين | University Tutors';
+        canonicalPath = '/ar/online-tutoring';
+      } else if (/^services-(de|fr|ar|es|it)$/i.test(activeView)) {
+        const lang = activeView.replace('services-', '').toLowerCase();
+        title = `University Tutoring & Academic Services (${lang.toUpperCase()}) | University Tutors`;
+        canonicalPath = `/${lang}/services`;
+      } else if (/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i.test(activeView)) {
+        const m = activeView.match(/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i)!;
+        const lang = m[1].toLowerCase();
+        const slug = m[2].toLowerCase();
+        title = `Academic Tutoring Service (${lang.toUpperCase()}) | University Tutors`;
+        canonicalPath = `/${lang}/services/${slug}`;
       } else if (activeView === 'about') {
         title = 'About Us - University Tutors Founding Mission';
         canonicalPath = '/about';
@@ -816,12 +930,84 @@ export default function App() {
               (k) => dirQueryParams.has(k)
             )
         );
+        const pageNum = dirQueryParams ? parseInt(dirQueryParams.get('page') || '1', 10) : 1;
         if (hasFilterParams) {
           robots = 'noindex, nofollow';
+        } else if (Number.isFinite(pageNum) && pageNum > 1) {
+          robots = 'noindex, follow';
         }
       } else if (activeView === 'get-a-quote') {
         title = 'Get a Binding Milestone Quote - University Tutors';
         canonicalPath = '/get-a-quote';
+        const quoteParams =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        if (quoteParams && ['subject', 'q', 'search', 'location', 'filter'].some((k) => quoteParams.has(k))) {
+          robots = 'noindex, follow';
+        }
+      } else if (activeView === 'universities') {
+        title = 'Online Universities & Coursework Support Directory | University Tutors';
+        description =
+          'Browse accredited online universities and syllabus-aligned tutoring, Blackboard & Canvas coursework guidance, and exam preparation for working adults.';
+        canonicalPath = '/myuniversity';
+      } else if (activeView === 'uop-hub') {
+        title = 'University of Phoenix Online Tutoring & Coursework Help | University Tutors';
+        description =
+          'Syllabus-aligned 1-on-1 tutoring, Blackboard Ultra rubric guidance, and Learning Team support across 80+ University of Phoenix online courses including LDR/531, QRB/501, FIN/571, and ACC/561.';
+        canonicalPath = '/myuniversity/university-of-phoenix';
+      } else if (activeView === 'uop-ldr-531') {
+        title = 'University of Phoenix LDR/531 Organizational Leadership Tutoring | University Tutors';
+        description =
+          'Complete 6-week LDR/531 Organizational Leadership syllabus walkthrough, APA 7th paper guidance, Kotter change project support, and final exam preparation.';
+        canonicalPath = '/myuniversity/university-of-phoenix/ldr-531';
+      } else if (activeView.startsWith('uop-course:')) {
+        const courseSlug = activeView.slice('uop-course:'.length);
+        const courseInfo = getUopTier2Course(courseSlug);
+        if (courseInfo) {
+          title = `University of Phoenix ${courseInfo.code} ${courseInfo.title} Tutoring | University Tutors`;
+          description = courseInfo.heroSubcopy;
+          canonicalPath = `/myuniversity/university-of-phoenix/${courseInfo.slug}`;
+        }
+      } else if (activeView.startsWith('uop-deliverable:')) {
+        const parts = activeView.slice('uop-deliverable:'.length).split('/');
+        const subInfo = parts.length === 2 ? getUopDeliverableSubpage(parts[0], parts[1]) : null;
+        if (subInfo) {
+          title = `${subInfo.title} | University of Phoenix | University Tutors`;
+          description = subInfo.heroSummary;
+          canonicalPath = `/myuniversity/university-of-phoenix/${subInfo.courseSlug}/${subInfo.slug}`;
+        }
+      } else if (activeView.startsWith('uni-course:')) {
+        const parts = activeView.slice('uni-course:'.length).split('/');
+        const gCourse = parts.length === 2 ? getGlobalUniCourse(parts[0], parts[1]) : null;
+        if (gCourse) {
+          title = gCourse.seoTitle;
+          description = gCourse.metaDescription;
+          canonicalPath = `/myuniversity/${gCourse.uniSlug}/${gCourse.slug}`;
+        }
+      } else if (activeView.startsWith('uni-deliverable:')) {
+        const parts = activeView.slice('uni-deliverable:'.length).split('/');
+        const gSub = parts.length === 3 ? getGlobalUniDeliverable(parts[0], parts[1], parts[2]) : null;
+        if (gSub) {
+          title = gSub.seoTitle;
+          description = gSub.metaDescription;
+          canonicalPath = `/myuniversity/${gSub.uniSlug}/${gSub.courseSlug}/${gSub.slug}`;
+        }
+      } else if (activeView.startsWith('myuniversity-hub:')) {
+        const hubSlug = activeView.slice('myuniversity-hub:'.length);
+        const hubProfile = getUniversityHubProfile(hubSlug);
+        if (hubProfile) {
+          const u = hubProfile.university;
+          title = `${u.name} Online Tutoring & Coursework Help | University Tutors`;
+          description = `Syllabus-aligned 1-on-1 tutoring, ${u.lmsPlatform} rubric guidance, and assignment support across ${u.totalSupportedCourses}+ ${u.shortName} courses including ${u.popularCourses
+            .slice(0, 3)
+            .map((c) => c.code)
+            .join(', ')}.`;
+          canonicalPath = `/myuniversity/${u.slug}`;
+        }
+      } else if (activeView === 'earn2000') {
+        title = 'Affiliate & Referral Program — Earn Up to $2,000/Month | University Tutors';
+        description =
+          'Share your personal University Tutors referral link with classmates. They get 10% off their first booking, and you earn up to 15% recurring commission.';
+        canonicalPath = '/earn$2000';
       } else if (activeView === 'privacy') {
         title = 'Privacy Policy & Data Compliance - University Tutors';
         canonicalPath = '/privacy';
@@ -1145,24 +1331,26 @@ export default function App() {
     const activeUser = store.currentUser || storeState.currentUser;
 
     if (view.startsWith('location:')) {
-      const loc = view.replace('location:', '');
+      const loc = sanitizeQueryParamValue(view.replace('location:', ''));
+      const locSlug = slugifyQueryToken(loc);
       setLocationFilter(loc);
       setSubjectFilter('');
       setSelectedTutorProfile(null);
       setActiveView('tutors-directory');
-      path = '/tutors?location=' + encodeURIComponent(loc);
+      path = locSlug ? `/tutors?location=${encodeURIComponent(locSlug)}` : '/tutors';
       window.history.pushState(null, '', path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
     if (view.startsWith('subject:')) {
-      const subj = view.replace('subject:', '');
+      const subj = sanitizeQueryParamValue(view.replace('subject:', ''));
+      const subjSlug = slugifyQueryToken(subj);
       setSubjectFilter(subj);
       setLocationFilter('');
       setSelectedTutorProfile(null);
       setActiveView('tutors-directory');
-      path = '/tutors?subject=' + encodeURIComponent(subj);
+      path = subjSlug ? `/tutors?subject=${encodeURIComponent(subjSlug)}` : '/tutors';
       window.history.pushState(null, '', path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -1308,12 +1496,12 @@ export default function App() {
     }
 
     if (view.startsWith('search-tutors:')) {
-      const q = decodeURIComponent(view.replace('search-tutors:', ''));
+      const q = sanitizeQueryParamValue(view.replace('search-tutors:', ''));
       setSelectedTutorProfile(null);
       setSubjectFilter(q);
       setLocationFilter('');
       setActiveView('tutors-directory');
-      path = '/tutors?q=' + encodeURIComponent(q);
+      path = q ? '/tutors?q=' + encodeURIComponent(q) : '/tutors';
       window.history.pushState(null, '', path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -1391,15 +1579,21 @@ export default function App() {
 
     if (view === 'home' || view === '') {
       path = '/';
-    } else if (view === 'localized-de' || view === '/de/online-nachhilfe') {
+    } else if (view === 'localized-de' || view === '/de/online-nachhilfe' || view === '/de' || view === 'de') {
       view = 'localized-de';
       path = '/de/online-nachhilfe';
-    } else if (view === 'localized-fr' || view === '/fr/soutien-universitaire') {
+    } else if (view === 'localized-fr' || view === '/fr/soutien-universitaire' || view === '/fr' || view === 'fr') {
       view = 'localized-fr';
       path = '/fr/soutien-universitaire';
-    } else if (view === 'localized-ar' || view === '/ar/online-tutoring') {
+    } else if (view === 'localized-ar' || view === '/ar/online-tutoring' || view === '/ar' || view === 'ar') {
       view = 'localized-ar';
       path = '/ar/online-tutoring';
+    } else if (view === '/es' || view === 'es') {
+      view = 'services-es';
+      path = '/es/services';
+    } else if (view === '/it' || view === 'it') {
+      view = 'services-it';
+      path = '/it/services';
     } else if (view === 'how-it-works' || view === '/how-it-works') {
       window.history.pushState(null, '', '/');
       setActiveView('home');
@@ -1426,26 +1620,174 @@ export default function App() {
     } else if (view === 'services' || view === '/services') {
       view = 'services';
       path = '/services';
-    } else if (['de', 'fr', 'ar', 'es', 'it'].some((l) => view === `services-${l}` || view === `/${l}/services`)) {
-      const l = view.replace('services-', '').replace('/services', '').replace('/', '');
+    } else if (/^(?:services-|\/?)(de|fr|ar|es|it)(?:\/services)?$/i.test(view) && (view.startsWith('services-') || view.endsWith('/services'))) {
+      const m = view.match(/^(?:services-|\/?)(de|fr|ar|es|it)/i)!;
+      const l = m[1].toLowerCase();
       view = `services-${l}`;
       path = `/${l}/services`;
-    } else if (view.startsWith('service-') || view.match(/^\/(de|fr|ar|es|it)\/services\/[a-z0-9-]+$/i)) {
-      let lang = 'de';
-      let slug = '1-on-1-live-tutoring';
-      if (view.startsWith('service-')) {
-        const parts = view.replace('service-', '').split('-');
-        lang = parts[0];
-        slug = parts.slice(1).join('-');
-      } else {
-        const m = view.match(/^\/(de|fr|ar|es|it)\/services\/([a-z0-9-]+)$/i);
-        if (m) {
-          lang = m[1];
-          slug = m[2];
-        }
-      }
+    } else if (/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i.test(view) || /^\/?(de|fr|ar|es|it)\/services\/([a-z0-9-]+)$/i.test(view)) {
+      const m =
+        view.match(/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i) ||
+        view.match(/^\/?(de|fr|ar|es|it)\/services\/([a-z0-9-]+)$/i);
+      const lang = m ? m[1].toLowerCase() : 'de';
+      const slug = m ? m[2].toLowerCase() : '1-on-1-live-tutoring';
       view = `service-${lang}-${slug}`;
       path = `/${lang}/services/${slug}`;
+    } else if (
+      view === 'universities' ||
+      view === '/universities' ||
+      view === 'myuniversity' ||
+      view === '/myuniversity'
+    ) {
+      view = 'universities';
+      path = '/myuniversity';
+    } else if (
+      view === 'uop-hub' ||
+      view === '/myuniversity/university-of-phoenix' ||
+      view === '/myuniversity/university-of-phoenix/' ||
+      view === '/universities/university-of-phoenix' ||
+      view === '/universities/university-of-phoenix/'
+    ) {
+      view = 'uop-hub';
+      path = '/myuniversity/university-of-phoenix';
+    } else if (
+      view === 'uop-ldr-531' ||
+      view === '/myuniversity/university-of-phoenix/ldr-531' ||
+      view === '/myuniversity/university-of-phoenix/ldr-531/' ||
+      view === '/universities/university-of-phoenix/ldr-531' ||
+      view === '/universities/university-of-phoenix/ldr-531/'
+    ) {
+      view = 'uop-ldr-531';
+      path = '/myuniversity/university-of-phoenix/ldr-531';
+    } else if (
+      view.startsWith('uop-deliverable:') ||
+      /^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(view)
+    ) {
+      let cSlug = '';
+      let dSlug = '';
+      if (view.startsWith('uop-deliverable:')) {
+        const parts = view.slice('uop-deliverable:'.length).toLowerCase().split('/');
+        cSlug = parts[0] || '';
+        dSlug = parts[1] || '';
+      } else {
+        const m = view.match(/^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+        cSlug = (m?.[1] || '').toLowerCase();
+        dSlug = (m?.[2] || '').toLowerCase();
+      }
+      if (getUopDeliverableSubpage(cSlug, dSlug)) {
+        view = `uop-deliverable:${cSlug}/${dSlug}`;
+        path = `/myuniversity/university-of-phoenix/${cSlug}/${dSlug}`;
+      } else if (isKnownUopTier2CourseSlug(cSlug)) {
+        view = cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`;
+        path = `/myuniversity/university-of-phoenix/${cSlug}`;
+      } else {
+        view = 'uop-hub';
+        path = '/myuniversity/university-of-phoenix';
+      }
+    } else if (
+      view.startsWith('uop-course:') ||
+      /^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i.test(view)
+    ) {
+      const cSlug = view.startsWith('uop-course:')
+        ? view.slice('uop-course:'.length).toLowerCase()
+        : (view.match(/^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i)?.[1] || '').toLowerCase();
+      if (cSlug === 'ldr-531') {
+        view = 'uop-ldr-531';
+        path = '/myuniversity/university-of-phoenix/ldr-531';
+      } else if (isKnownUopTier2CourseSlug(cSlug)) {
+        view = `uop-course:${cSlug}`;
+        path = `/myuniversity/university-of-phoenix/${cSlug}`;
+      } else {
+        view = 'uop-hub';
+        path = '/myuniversity/university-of-phoenix';
+      }
+    } else if (
+      view.startsWith('uni-deliverable:') ||
+      /^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(view)
+    ) {
+      let uSlug = '';
+      let cSlug = '';
+      let dSlug = '';
+      if (view.startsWith('uni-deliverable:')) {
+        const parts = view.slice('uni-deliverable:'.length).toLowerCase().split('/');
+        uSlug = parts[0] || '';
+        cSlug = parts[1] || '';
+        dSlug = parts[2] || '';
+      } else {
+        const m = view.match(/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+        uSlug = (m?.[1] || '').toLowerCase();
+        cSlug = (m?.[2] || '').toLowerCase();
+        dSlug = (m?.[3] || '').toLowerCase();
+      }
+      if (isKnownGlobalUniDeliverable(uSlug, cSlug, dSlug)) {
+        view = `uni-deliverable:${uSlug}/${cSlug}/${dSlug}`;
+        path = `/myuniversity/${uSlug}/${cSlug}/${dSlug}`;
+      } else if (isKnownGlobalUniCourse(uSlug, cSlug)) {
+        view = `uni-course:${uSlug}/${cSlug}`;
+        path = `/myuniversity/${uSlug}/${cSlug}`;
+      } else if (isKnownUniversitySlug(uSlug)) {
+        view = `myuniversity-hub:${uSlug}`;
+        path = `/myuniversity/${uSlug}`;
+      } else {
+        view = 'universities';
+        path = '/myuniversity';
+      }
+    } else if (
+      view.startsWith('uni-course:') ||
+      /^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(view)
+    ) {
+      let uSlug = '';
+      let cSlug = '';
+      if (view.startsWith('uni-course:')) {
+        const parts = view.slice('uni-course:'.length).toLowerCase().split('/');
+        uSlug = parts[0] || '';
+        cSlug = parts[1] || '';
+      } else {
+        const m = view.match(/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+        uSlug = (m?.[1] || '').toLowerCase();
+        cSlug = (m?.[2] || '').toLowerCase();
+      }
+      if (isKnownGlobalUniCourse(uSlug, cSlug)) {
+        view = `uni-course:${uSlug}/${cSlug}`;
+        path = `/myuniversity/${uSlug}/${cSlug}`;
+      } else if (isKnownUniversitySlug(uSlug)) {
+        view = `myuniversity-hub:${uSlug}`;
+        path = `/myuniversity/${uSlug}`;
+      } else {
+        view = 'universities';
+        path = '/myuniversity';
+      }
+    } else if (
+      view.startsWith('myuniversity-hub:') ||
+      view.startsWith('university:') ||
+      /^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/?$/i.test(view)
+    ) {
+      const slugMatch = view.startsWith('myuniversity-hub:')
+        ? view.slice('myuniversity-hub:'.length).toLowerCase()
+        : view.startsWith('university:')
+          ? view.slice('university:'.length).toLowerCase()
+          : (view.match(/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/?$/i)?.[1] || '').toLowerCase();
+      if (slugMatch === 'university-of-phoenix') {
+        view = 'uop-hub';
+        path = '/myuniversity/university-of-phoenix';
+      } else if (isKnownUniversitySlug(slugMatch)) {
+        view = `myuniversity-hub:${slugMatch}`;
+        path = `/myuniversity/${slugMatch}`;
+      } else {
+        view = 'universities';
+        path = '/myuniversity';
+      }
+    } else if (
+      view === 'earn2000' ||
+      view === 'earn$2000' ||
+      view === '/earn$2000' ||
+      view === '/earn-2000' ||
+      view === 'earn-2000' ||
+      view === '/affiliate' ||
+      view === 'affiliate'
+    ) {
+      view = 'earn2000';
+      path = '/earn$2000';
     } else if (view === 'faqs') {
       path = '/faqs';
     } else if (view === 'contact' || view === 'contact-us') {
@@ -1613,12 +1955,20 @@ export default function App() {
         void store.ensureCatalogDataLoaded();
         setSelectedTutorProfile(null);
         setActiveView('services');
-      } else if (decodedPath === '/de/online-nachhilfe') {
+      } else if (decodedPath === '/de' || decodedPath === '/de/online-nachhilfe') {
         setActiveView('localized-de');
-      } else if (decodedPath === '/fr/soutien-universitaire') {
+      } else if (decodedPath === '/fr' || decodedPath === '/fr/soutien-universitaire') {
         setActiveView('localized-fr');
-      } else if (decodedPath === '/ar/online-tutoring') {
+      } else if (decodedPath === '/ar' || decodedPath === '/ar/online-tutoring') {
         setActiveView('localized-ar');
+      } else if (decodedPath === '/es') {
+        void store.ensureCatalogDataLoaded();
+        setSelectedTutorProfile(null);
+        setActiveView('services-es');
+      } else if (decodedPath === '/it') {
+        void store.ensureCatalogDataLoaded();
+        setSelectedTutorProfile(null);
+        setActiveView('services-it');
       } else if (/^\/(de|fr|ar|es|it)\/services$/i.test(decodedPath)) {
         const l = decodedPath.replace('/services', '').replace('/', '');
         void store.ensureCatalogDataLoaded();
@@ -1767,6 +2117,111 @@ export default function App() {
         }
       } else if (decodedPath === '/whatsapp' || decodedPath === '/whatsapp-desk' || hash === '#whatsapp') {
         setActiveView('whatsapp');
+      } else if (
+        decodedPath === '/myuniversity' ||
+        decodedPath === '/myuniversity/' ||
+        decodedPath === '/universities' ||
+        hash === '#myuniversity' ||
+        hash === '#universities'
+      ) {
+        setSelectedTutorProfile(null);
+        setActiveView('universities');
+      } else if (
+        decodedPath === '/myuniversity/university-of-phoenix' ||
+        decodedPath === '/myuniversity/university-of-phoenix/' ||
+        decodedPath === '/universities/university-of-phoenix' ||
+        decodedPath === '/universities/university-of-phoenix/' ||
+        hash === '#myuniversity/university-of-phoenix' ||
+        hash === '#universities/university-of-phoenix'
+      ) {
+        setSelectedTutorProfile(null);
+        setActiveView('uop-hub');
+      } else if (
+        decodedPath === '/myuniversity/university-of-phoenix/ldr-531' ||
+        decodedPath === '/myuniversity/university-of-phoenix/ldr-531/' ||
+        decodedPath === '/universities/university-of-phoenix/ldr-531' ||
+        decodedPath === '/universities/university-of-phoenix/ldr-531/' ||
+        hash === '#myuniversity/university-of-phoenix/ldr-531' ||
+        hash === '#universities/university-of-phoenix/ldr-531'
+      ) {
+        setSelectedTutorProfile(null);
+        setActiveView('uop-ldr-531');
+      } else if (
+        (/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/.test(decodedPath) ||
+          /^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/.test(hash)) &&
+        (() => {
+          const m =
+            decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+            hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+          return Boolean(m && getUopDeliverableSubpage(m[1], m[2]));
+        })()
+      ) {
+        const m = (decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+          hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/))!;
+        setSelectedTutorProfile(null);
+        setActiveView(`uop-deliverable:${m[1].toLowerCase()}/${m[2].toLowerCase()}`);
+      } else if (
+        (/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/.test(decodedPath) ||
+          /^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/.test(hash)) &&
+        isKnownUopTier2CourseSlug(
+          (decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
+            hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/))![1]
+        )
+      ) {
+        const cSlug = (
+          decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
+          hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/)
+        )![1].toLowerCase();
+        setSelectedTutorProfile(null);
+        setActiveView(cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`);
+      } else if (
+        (() => {
+          const m =
+            decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+            hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+          return Boolean(m && isKnownGlobalUniDeliverable(m[1], m[2], m[3]));
+        })()
+      ) {
+        const m = (decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+          hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/))!;
+        setSelectedTutorProfile(null);
+        setActiveView(`uni-deliverable:${m[1].toLowerCase()}/${m[2].toLowerCase()}/${m[3].toLowerCase()}`);
+      } else if (
+        (() => {
+          const m =
+            decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+            hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+          return Boolean(m && isKnownGlobalUniCourse(m[1], m[2]));
+        })()
+      ) {
+        const m = (decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
+          hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/))!;
+        setSelectedTutorProfile(null);
+        setActiveView(`uni-course:${m[1].toLowerCase()}/${m[2].toLowerCase()}`);
+      } else if (
+        (/^\/(?:myuniversity|universities)\/([a-z0-9-]+)$/.test(decodedPath) ||
+          /^#(?:myuniversity|universities)\/([a-z0-9-]+)$/.test(hash)) &&
+        isKnownUniversitySlug(
+          (decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)$/) ||
+            hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)$/))![1]
+        )
+      ) {
+        const matchedSlug = (
+          decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)$/) ||
+          hash.match(/^#(?:myuniversity|universities)\/([a-z0-9-]+)$/)
+        )![1].toLowerCase();
+        setSelectedTutorProfile(null);
+        setActiveView(matchedSlug === 'university-of-phoenix' ? 'uop-hub' : `myuniversity-hub:${matchedSlug}`);
+      } else if (
+        decodedPath === '/earn$2000' ||
+        decodedPath === '/earn-2000' ||
+        decodedPath === '/earn-$2000' ||
+        decodedPath === '/affiliate' ||
+        hash === '#earn$2000' ||
+        hash === '#earn-2000'
+      ) {
+        setSelectedTutorProfile(null);
+        setActiveView('earn2000');
       } else if (decodedPath === '/privacy' || decodedPath === '/privacy-policy' || hash === '#privacy') {
         setActiveView('privacy');
       } else if (decodedPath === '/terms' || decodedPath === '/terms-of-service' || hash === '#terms') {
@@ -1824,8 +2279,8 @@ export default function App() {
         hash === '#find-a-tutor'
       ) {
         const urlParams = new URLSearchParams(window.location.search);
-        const loc = urlParams.get('location') || urlParams.get('country') || '';
-        const subj = urlParams.get('subject') || urlParams.get('q') || urlParams.get('search') || '';
+        const loc = sanitizeQueryParamValue(urlParams.get('location') || urlParams.get('country') || '');
+        const subj = sanitizeQueryParamValue(urlParams.get('subject') || urlParams.get('q') || urlParams.get('search') || '');
         setLocationFilter(loc);
         setSubjectFilter(subj);
         setSelectedTutorProfile(null);
@@ -1951,10 +2406,22 @@ export default function App() {
         ) {
           e.preventDefault();
           handleNavigate(matchStudentToolRoute(href)!.viewKey);
+        } else if (resolveDedicatedServiceRoute(href.split('university-tutors.com').pop() || href)) {
+          e.preventDefault();
+          const cleanPath = href.split('university-tutors.com').pop() || href;
+          const matchedService = resolveDedicatedServiceRoute(cleanPath);
+          if (matchedService) {
+            handleNavigate(matchedService.view);
+          }
         } else if (href === '/services' || href === '#services') {
           e.preventDefault();
           handleNavigate('services');
         } else if (
+          href === '/de' ||
+          href === '/fr' ||
+          href === '/ar' ||
+          href === '/es' ||
+          href === '/it' ||
           href === '/de/online-nachhilfe' ||
           href === '/fr/soutien-universitaire' ||
           href === '/ar/online-tutoring' ||
@@ -1962,12 +2429,16 @@ export default function App() {
         ) {
           e.preventDefault();
           const cleanPath = href.split('university-tutors.com').pop() || href;
-          if (cleanPath === '/de/online-nachhilfe') {
+          if (cleanPath === '/de' || cleanPath === '/de/online-nachhilfe') {
             handleNavigate('localized-de');
-          } else if (cleanPath === '/fr/soutien-universitaire') {
+          } else if (cleanPath === '/fr' || cleanPath === '/fr/soutien-universitaire') {
             handleNavigate('localized-fr');
-          } else if (cleanPath === '/ar/online-tutoring') {
+          } else if (cleanPath === '/ar' || cleanPath === '/ar/online-tutoring') {
             handleNavigate('localized-ar');
+          } else if (cleanPath === '/es') {
+            handleNavigate('services-es');
+          } else if (cleanPath === '/it') {
+            handleNavigate('services-it');
           } else {
             const m = cleanPath.match(/^\/(de|fr|ar|es|it)\/services(\/([a-z0-9-]+))?$/i);
             if (m) {
@@ -2086,6 +2557,88 @@ export default function App() {
             .split('#')[0]
             .trim();
           handleNavigate(slug);
+        } else if (
+          href === '/myuniversity/university-of-phoenix/ldr-531' ||
+          href === '/myuniversity/university-of-phoenix/ldr-531/' ||
+          href === '#myuniversity/university-of-phoenix/ldr-531' ||
+          href === '/universities/university-of-phoenix/ldr-531' ||
+          href === '/universities/university-of-phoenix/ldr-531/' ||
+          href === '#universities/university-of-phoenix/ldr-531' ||
+          href.endsWith('/ldr-531')
+        ) {
+          e.preventDefault();
+          handleNavigate('uop-ldr-531');
+        } else if (
+          href === '/myuniversity/university-of-phoenix' ||
+          href === '/myuniversity/university-of-phoenix/' ||
+          href === '#myuniversity/university-of-phoenix' ||
+          href === '/universities/university-of-phoenix' ||
+          href === '/universities/university-of-phoenix/' ||
+          href === '#universities/university-of-phoenix' ||
+          href.endsWith('/university-of-phoenix')
+        ) {
+          e.preventDefault();
+          handleNavigate('uop-hub');
+        } else if (
+          href === '/myuniversity' ||
+          href === '/myuniversity/' ||
+          href === '#myuniversity' ||
+          href.endsWith('/myuniversity') ||
+          href === '/universities' ||
+          href === '#universities' ||
+          href.endsWith('/universities')
+        ) {
+          e.preventDefault();
+          handleNavigate('myuniversity');
+        } else if (
+          /^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(href)
+        ) {
+          const m = href.match(/^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+          if (m && getUopDeliverableSubpage(m[1], m[2])) {
+            e.preventDefault();
+            handleNavigate(`uop-deliverable:${m[1].toLowerCase()}/${m[2].toLowerCase()}`);
+          }
+        } else if (
+          /^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i.test(href)
+        ) {
+          const m = href.match(/^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i);
+          if (m && isKnownUopTier2CourseSlug(m[1])) {
+            e.preventDefault();
+            const cSlug = m[1].toLowerCase();
+            handleNavigate(cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`);
+          }
+        } else if (
+          /^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(href)
+        ) {
+          const m = href.match(/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+          if (m && isKnownGlobalUniDeliverable(m[1], m[2], m[3])) {
+            e.preventDefault();
+            handleNavigate(`uni-deliverable:${m[1].toLowerCase()}/${m[2].toLowerCase()}/${m[3].toLowerCase()}`);
+          }
+        } else if (/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(href)) {
+          const m = href.match(/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+          if (m && isKnownGlobalUniCourse(m[1], m[2])) {
+            e.preventDefault();
+            handleNavigate(`uni-course:${m[1].toLowerCase()}/${m[2].toLowerCase()}`);
+          }
+        } else if (/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/?$/i.test(href)) {
+          const m = href.match(/^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/?$/i);
+          if (m && isKnownUniversitySlug(m[1])) {
+            e.preventDefault();
+            const matchedSlug = m[1].toLowerCase();
+            handleNavigate(matchedSlug === 'university-of-phoenix' ? 'uop-hub' : `myuniversity-hub:${matchedSlug}`);
+          }
+        } else if (
+          href === '/earn$2000' ||
+          href === '/earn%242000' ||
+          href === '/earn-2000' ||
+          href === '/earn-$2000' ||
+          href === '/affiliate' ||
+          href === '#earn$2000' ||
+          href.endsWith('/earn$2000')
+        ) {
+          e.preventDefault();
+          handleNavigate('earn2000');
         } else if (
           href === '/tutors' ||
           href === '/tutors-directory' ||
@@ -2614,19 +3167,23 @@ export default function App() {
                 onSelectTutorProfile={handleSelectTutorProfile}
                 onOpenChat={handleOpenChat}
                 onSearchCity={(city) => {
-                  setLocationFilter(city);
+                  const cleanCity = sanitizeQueryParamValue(city);
+                  const citySlug = slugifyQueryToken(cleanCity);
+                  setLocationFilter(cleanCity);
                   setSubjectFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors?location=' + encodeURIComponent(city));
+                  window.history.pushState(null, '', citySlug ? '/tutors?location=' + encodeURIComponent(citySlug) : '/tutors');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onSearchSubject={(subj) => {
-                  setSubjectFilter(subj);
+                  const cleanSubj = sanitizeQueryParamValue(subj);
+                  const subjSlug = slugifyQueryToken(cleanSubj);
+                  setSubjectFilter(cleanSubj);
                   setLocationFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors?subject=' + encodeURIComponent(subj));
+                  window.history.pushState(null, '', subjSlug ? '/tutors?subject=' + encodeURIComponent(subjSlug) : '/tutors');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
@@ -2638,31 +3195,33 @@ export default function App() {
                 onSelectTutorProfile={handleSelectTutorProfile}
                 onOpenChat={handleOpenChat}
                 onSearchCity={(city) => {
-                  setLocationFilter(city);
+                  const cleanCity = sanitizeQueryParamValue(city);
+                  const citySlug = slugifyQueryToken(cleanCity);
+                  setLocationFilter(cleanCity);
                   setSubjectFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors?location=' + encodeURIComponent(city));
+                  window.history.pushState(null, '', citySlug ? '/tutors?location=' + encodeURIComponent(citySlug) : '/tutors');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onSearchSubject={(subj) => {
-                  setSubjectFilter(subj);
+                  const cleanSubj = sanitizeQueryParamValue(subj);
+                  const subjSlug = slugifyQueryToken(cleanSubj);
+                  setSubjectFilter(cleanSubj);
                   setLocationFilter('');
                   setSelectedTutorProfile(null);
                   setActiveView('tutors-directory');
-                  window.history.pushState(null, '', '/tutors?subject=' + encodeURIComponent(subj));
+                  window.history.pushState(null, '', subjSlug ? '/tutors?subject=' + encodeURIComponent(subjSlug) : '/tutors');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
-            ) : activeView === 'services' ? (
-              <LocalizedAllServicesPage langKey="en" tutors={mentorsList} onNavigate={handleNavigate} />
             ) : ['de', 'fr', 'ar', 'es', 'it'].some((l) => activeView === `services-${l}`) ? (
               <LocalizedAllServicesPage langKey={activeView.replace('services-', '') as any} tutors={mentorsList} onNavigate={handleNavigate} />
-            ) : activeView.startsWith('service-') ? (
+            ) : /^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i.test(activeView) ? (
               (() => {
-                const parts = activeView.replace('service-', '').split('-');
-                const langKey = parts[0] as any;
-                const serviceSlug = parts.slice(1).join('-');
+                const match = activeView.match(/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i)!;
+                const langKey = match[1].toLowerCase() as 'de' | 'fr' | 'ar' | 'es' | 'it';
+                const serviceSlug = match[2].toLowerCase();
                 return (
                   <LocalizedCoreServicePage
                     langKey={langKey}
@@ -2681,6 +3240,43 @@ export default function App() {
                 onOpenChat={handleOpenChat}
                 allStoreTutors={mentorsList}
               />
+            ) : activeView === 'universities' ? (
+              <UniversitiesPage onNavigate={handleNavigate} />
+            ) : activeView === 'uop-hub' ? (
+              <UniversityOfPhoenixHubPage onNavigate={handleNavigate} />
+            ) : activeView === 'uop-ldr-531' ? (
+              <UniversityOfPhoenixLdr531Page onNavigate={handleNavigate} />
+            ) : activeView.startsWith('uop-course:') ? (
+              <UopCourseDetailPage
+                courseSlug={activeView.slice('uop-course:'.length)}
+                onNavigate={handleNavigate}
+              />
+            ) : activeView.startsWith('uop-deliverable:') ? (
+              <UopDeliverableDetailPage
+                courseSlug={activeView.slice('uop-deliverable:'.length).split('/')[0] || 'ldr-531'}
+                deliverableSlug={activeView.slice('uop-deliverable:'.length).split('/')[1] || ''}
+                onNavigate={handleNavigate}
+              />
+            ) : activeView.startsWith('uni-course:') ? (
+              <UniversityCourseDetailPage
+                uniSlug={activeView.slice('uni-course:'.length).split('/')[0] || ''}
+                courseSlug={activeView.slice('uni-course:'.length).split('/')[1] || ''}
+                onNavigate={handleNavigate}
+              />
+            ) : activeView.startsWith('uni-deliverable:') ? (
+              <UniversityDeliverableDetailPage
+                uniSlug={activeView.slice('uni-deliverable:'.length).split('/')[0] || ''}
+                courseSlug={activeView.slice('uni-deliverable:'.length).split('/')[1] || ''}
+                deliverableSlug={activeView.slice('uni-deliverable:'.length).split('/')[2] || ''}
+                onNavigate={handleNavigate}
+              />
+            ) : activeView.startsWith('myuniversity-hub:') ? (
+              <UniversityHubPage
+                slug={activeView.slice('myuniversity-hub:'.length)}
+                onNavigate={handleNavigate}
+              />
+            ) : activeView === 'earn2000' ? (
+              <Earn2000Page onNavigate={handleNavigate} />
             ) : activeView === 'whatsapp' ? (
               <WhatsAppPage currentUser={storeState.currentUser} onNavigate={handleNavigate} />
             ) : activeView === 'user-data' ? (

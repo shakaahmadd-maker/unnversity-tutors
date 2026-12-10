@@ -12,6 +12,12 @@ import {
 } from '../data/toolRouteMatchers';
 import { getBlogCanonicalSlug, normalizeBlogLanguage } from '../utils/blogSlug';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug } from '../utils/tutorSlug';
+import { UNIVERSITIES_DATA } from '../data/universities54';
+import { getAllUopTier2Slugs, getAllUopTier3Routes } from '../data/uopCoursesCatalog';
+import {
+  ALL_GLOBAL_UNI_COURSES,
+  ALL_GLOBAL_UNI_DELIVERABLES,
+} from '../data/globalUniversityCoursesCatalog';
 
 export const SITEMAP_BASE_URL = 'https://university-tutors.com';
 export const SITEMAP_MAX_URLS_PER_FILE = 1000;
@@ -103,6 +109,13 @@ export const EXCLUDED_EXACT_PATHS = new Set([
   '/google-oauth-disclosure',
   '/data-deletion-instructions',
   '/user-data-deletion',
+  '/earn-2000',
+  '/earn%242000',
+  '/affiliate',
+  '/tutoring',
+  '/assignment-help',
+  '/coursework-management',
+  '/essay-referencing-checks',
   '/sop',
   '/whatsapp',
   '/whatsapp-desk',
@@ -179,9 +192,22 @@ function formatW3CDate(input?: string | Date | null): string | undefined {
 export function isExcludedFromSitemap(routePath: string): boolean {
   const raw = String(routePath || '').trim();
   const rawLower = raw.toLowerCase();
-  if (!raw || rawLower.includes('api.university-tutors.com')) return true;
-  // Strictly exclude query-parameterized URLs from sitemap.xml
-  if (raw.includes('?') || raw.includes('#')) return true;
+  if (
+    !raw ||
+    rawLower.includes('api.university-tutors.com') ||
+    rawLower.includes('www.university-tutors.com')
+  ) {
+    return true;
+  }
+  // Strictly exclude query-parameterized URLs, fragments, whitespace, control chars, or encoded newlines/spaces
+  if (
+    raw.includes('?') ||
+    raw.includes('#') ||
+    /[\x00-\x1F\x7F\s\\]/.test(raw) ||
+    /%(?:0[0-9a-f]|1[0-9a-f]|20|7f)/i.test(raw)
+  ) {
+    return true;
+  }
 
   const normalized = ('/' + raw.replace(/^\/+/, ''))
     .replace(/\/{2,}/g, '/')
@@ -203,14 +229,32 @@ export function isExcludedFromSitemap(routePath: string): boolean {
 
 function toCanonicalLoc(routePath: string): string | null {
   const raw = String(routePath || '').trim();
-  if (!raw || raw.includes('?') || raw.includes('#')) return null;
+  if (
+    !raw ||
+    raw.includes('?') ||
+    raw.includes('#') ||
+    /[\x00-\x1F\x7F\s\\]/.test(raw) ||
+    /%(?:0[0-9a-f]|1[0-9a-f]|20|7f)/i.test(raw)
+  ) {
+    return null;
+  }
 
   const cleanPath = ('/' + raw.replace(/^\/+/, ''))
     .replace(/\/{2,}/g, '/')
     .toLowerCase();
   const normalized = cleanPath === '/' ? '/' : cleanPath.replace(/\/+$/, '');
   if (isExcludedFromSitemap(normalized)) return null;
-  return normalized === '/' ? `${SITEMAP_BASE_URL}/` : `${SITEMAP_BASE_URL}${normalized}`;
+
+  const candidate = normalized === '/' ? `${SITEMAP_BASE_URL}/` : `${SITEMAP_BASE_URL}${normalized}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.origin !== SITEMAP_BASE_URL || parsed.search || parsed.hash) {
+      return null;
+    }
+    return candidate;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -289,9 +333,28 @@ export function buildAllSitemapEntries(params: {
   addRoute('/about', '0.8', 'weekly');
   addRoute('/faqs', '0.8', 'weekly');
   addRoute('/contact', '0.8', 'weekly');
+  addRoute('/earn$2000', '0.85', 'weekly');
   addRoute('/de/online-nachhilfe', '0.85', 'weekly');
   addRoute('/fr/soutien-universitaire', '0.85', 'weekly');
   addRoute('/ar/online-tutoring', '0.85', 'weekly');
+
+  // Online Universities Hub, All University Hub Pages, All Tier-3A Course Pages & Tier-3B Deliverable Subpages
+  addRoute('/myuniversity', '0.9', 'weekly');
+  for (const uni of UNIVERSITIES_DATA) {
+    addRoute(`/myuniversity/${uni.slug}`, '0.85', 'weekly');
+  }
+  for (const uopCourseSlug of getAllUopTier2Slugs()) {
+    addRoute(`/myuniversity/university-of-phoenix/${uopCourseSlug}`, '0.85', 'weekly');
+  }
+  for (const uopSub of getAllUopTier3Routes()) {
+    addRoute(uopSub.path, '0.8', 'weekly');
+  }
+  for (const gCourse of ALL_GLOBAL_UNI_COURSES) {
+    addRoute(`/myuniversity/${gCourse.uniSlug}/${gCourse.slug}`, '0.85', 'weekly');
+  }
+  for (const gSub of ALL_GLOBAL_UNI_DELIVERABLES) {
+    addRoute(`/myuniversity/${gSub.uniSlug}/${gSub.courseSlug}/${gSub.slug}`, '0.8', 'weekly');
+  }
 
   // Native Language All-Services Hubs & Core Service Pages (de, fr, ar, es, it)
   for (const lang of ['de', 'fr', 'ar', 'es', 'it']) {

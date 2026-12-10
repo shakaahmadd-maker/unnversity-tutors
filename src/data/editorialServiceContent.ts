@@ -1,7 +1,6 @@
-import editorial1on1Img from '../assets/images/editorial_1on1_tutoring_1795258884119.jpg';
-import editorialCourseworkImg from '../assets/images/editorial_coursework_track_1795258883218.jpg';
-import editorialEssayImg from '../assets/images/editorial_essay_rhetoric_1795258884842.jpg';
-import editorialGlobalImg from '../assets/images/editorial_global_tutoring_1795258885459.jpg';
+import {
+  getServiceSectionImageSources,
+} from './serviceSectionMedia';
 import { DedicatedServiceId } from './dedicatedServiceRoutes';
 import {
   COUNTRY_ONLINE_TUTORING_PAGES,
@@ -109,6 +108,10 @@ export interface EditorialServicePageConfig {
     title: string;
     intro: string;
     items: EditorialPackage[];
+    illustrationSrc?: string;
+    illustrationAlt?: string;
+    illustrationFallback?: string;
+    isCutout?: boolean;
   };
   faqs: EditorialFaq[];
   quickEnquiry: {
@@ -161,17 +164,20 @@ export interface EditorialServicePageConfig {
   };
 }
 
-// Existing transparent editorial cutout illustrations from /services/assignment-guidance
-const ASSIGNMENT_HERO_CUTOUT =
-  'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/image-11-fotor-bg-remover-2026112112457.png?alt=media&token=aa8de304-cc01-419b-8fc1-d6f324494834';
-const CHALLENGES_CUTOUT =
-  'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/Why%20Academic%20Assignments%20Feel%20So%20Challenging.png?alt=media&token=49260c70-de22-424e-bdc2-9514c31ae5b4';
-const WORKFLOW_CUTOUT =
-  'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/How%20Our%20Assignment%20Guidance%20Works.png?alt=media&token=7262766e-c0b9-4fe7-b404-1331d67d1c89';
-const INTEGRITY_CUTOUT =
-  'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/Built%20on%20Uncompromising%20Academic%20Integrity.png?alt=media&token=de7294ab-305c-4639-9d60-95971df876d1';
-const FINAL_CTA_CUTOUT =
-  'https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/Next%20Assignment%20Brief.png?alt=media&token=33c89ce2-f1dc-4473-83e3-ebd622af8dbf';
+// Database-backed transparent PNG illustrations (6 unique assets, zero repetition per service page)
+const HERO_MEDIA = getServiceSectionImageSources('hero');
+const CHALLENGES_MEDIA = getServiceSectionImageSources('challenges');
+const WORKFLOW_MEDIA = getServiceSectionImageSources('process');
+const INTEGRITY_MEDIA = getServiceSectionImageSources('integrity');
+const PACKAGES_MEDIA = getServiceSectionImageSources('packages');
+const FINAL_CTA_MEDIA = getServiceSectionImageSources('final_cta');
+
+const ASSIGNMENT_HERO_CUTOUT = HERO_MEDIA.src;
+const CHALLENGES_CUTOUT = CHALLENGES_MEDIA.src;
+const WORKFLOW_CUTOUT = WORKFLOW_MEDIA.src;
+const INTEGRITY_CUTOUT = INTEGRITY_MEDIA.src;
+const PACKAGES_CUTOUT = PACKAGES_MEDIA.src;
+const FINAL_CTA_CUTOUT = FINAL_CTA_MEDIA.src;
 
 const STANDARD_DISCIPLINES: EditorialBullet[] = [
   {
@@ -214,7 +220,7 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
     secondaryCta: 'Browse Mentors by Subject',
     illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
     illustrationAlt: 'Expert Assignment Guidance & Academic Support Illustration',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: HERO_MEDIA.fallbackSrc,
     isCutout: true,
   },
   challenges: {
@@ -248,7 +254,7 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
       'Our Assignment Guidance service directly resolves each of these bottlenecks through targeted, human-led academic coaching.',
     illustrationSrc: CHALLENGES_CUTOUT,
     illustrationAlt: 'Why Academic Assignments Feel So Challenging Illustration',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
     isCutout: true,
   },
   process: {
@@ -280,7 +286,7 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
     ],
     illustrationSrc: WORKFLOW_CUTOUT,
     illustrationAlt: 'How Our Assignment Guidance Works Illustration',
-    illustrationFallback: editorialCourseworkImg,
+    illustrationFallback: WORKFLOW_MEDIA.fallbackSrc,
     isCutout: true,
   },
   formats: {
@@ -396,7 +402,7 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
       'Every single word, calculation, and citation you submit to your university remains 100% authentically yours. This ethical framework ensures full compliance with institutional honor codes while developing analytical capabilities you will rely on throughout your degree and career.',
     illustrationSrc: INTEGRITY_CUTOUT,
     illustrationAlt: 'Built on Uncompromising Academic Integrity Illustration',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
     isCutout: true,
   },
   audience: {
@@ -458,6 +464,10 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
         cta: 'Start Milestone Mentorship →',
       },
     ],
+    illustrationSrc: PACKAGES_CUTOUT,
+    illustrationAlt: 'Flexible Assignment Support Packages & Milestone Progress',
+    illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   faqs: [
     {
@@ -534,7 +544,7 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
     tertiaryCta: 'View Sample Feedback',
     illustrationSrc: FINAL_CTA_CUTOUT,
     illustrationAlt: 'Turn Your Next Assignment Brief Into a Clear Plan of Action',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
     isCutout: true,
   },
   sampleModal: {
@@ -569,10 +579,10 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
     ],
     primaryCta: 'Book Your 1-on-1 Live Tutoring Session',
     secondaryCta: 'Browse Tutors by Subject',
-    illustrationSrc: editorial1on1Img,
-    illustrationAlt: '1-on-1 Live Online Tutoring and Interactive Whiteboard Illustration',
-    illustrationFallback: ASSIGNMENT_HERO_CUTOUT,
-    isCutout: false,
+    illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
+    illustrationAlt: '1-on-1 Live Online Tutoring and Interactive Mentorship Illustration',
+    illustrationFallback: HERO_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   challenges: {
     badge: 'Why Students Fall Behind In Lectures',
@@ -605,7 +615,7 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
       'Live 1-on-1 interactive tutoring replaces passive guesswork with active, syllabus-matched problem solving tailored entirely to your pace.',
     illustrationSrc: CHALLENGES_CUTOUT,
     illustrationAlt: 'Overcoming University Lecture and Concept Gaps Illustration',
-    illustrationFallback: editorial1on1Img,
+    illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
     isCutout: true,
   },
   process: {
@@ -637,7 +647,7 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
     ],
     illustrationSrc: WORKFLOW_CUTOUT,
     illustrationAlt: '5-Step Live Tutoring Workflow Illustration',
-    illustrationFallback: editorial1on1Img,
+    illustrationFallback: WORKFLOW_MEDIA.fallbackSrc,
     isCutout: true,
   },
   formats: {
@@ -752,7 +762,7 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
       'Every grade you earn through our 1-on-1 tutoring reflects your own verified comprehension—building lasting confidence for advanced modules and technical interviews.',
     illustrationSrc: INTEGRITY_CUTOUT,
     illustrationAlt: 'Ethical 1-on-1 Live Tutoring Standards Illustration',
-    illustrationFallback: editorial1on1Img,
+    illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
     isCutout: true,
   },
   audience: {
@@ -814,6 +824,10 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
         cta: 'Build Custom Tutoring Plan →',
       },
     ],
+    illustrationSrc: PACKAGES_CUTOUT,
+    illustrationAlt: 'Flexible 1-on-1 Live Tutoring Milestone Plans',
+    illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   faqs: [
     {
@@ -890,7 +904,7 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
     tertiaryCta: 'View Sample Coaching Note',
     illustrationSrc: FINAL_CTA_CUTOUT,
     illustrationAlt: 'Turn Confusing Lectures Into Lasting Exam Confidence',
-    illustrationFallback: editorial1on1Img,
+    illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
     isCutout: true,
   },
   sampleModal: {
@@ -925,10 +939,10 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
     ],
     primaryCta: 'Start Your Semester Coursework Track',
     secondaryCta: 'Browse Mentors by Subject',
-    illustrationSrc: editorialCourseworkImg,
+    illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
     illustrationAlt: '14-Week Semester Coursework Track & Milestone Mentorship Illustration',
-    illustrationFallback: WORKFLOW_CUTOUT,
-    isCutout: false,
+    illustrationFallback: HERO_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   challenges: {
     badge: 'Why Semesters Spiral Out of Control',
@@ -961,7 +975,7 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
       'Our Coursework Track converts reactive deadline scrambling into a calm, milestone-driven semester rhythm guided by one consistent academic mentor.',
     illustrationSrc: CHALLENGES_CUTOUT,
     illustrationAlt: 'Solving Semester Coursework Bottlenecks Illustration',
-    illustrationFallback: editorialCourseworkImg,
+    illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
     isCutout: true,
   },
   process: {
@@ -993,7 +1007,7 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
     ],
     illustrationSrc: WORKFLOW_CUTOUT,
     illustrationAlt: 'How Semester Coursework Mentorship Works Illustration',
-    illustrationFallback: editorialCourseworkImg,
+    illustrationFallback: WORKFLOW_MEDIA.fallbackSrc,
     isCutout: true,
   },
   formats: {
@@ -1108,7 +1122,7 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
       'By the end of the term, you finish not only with stronger module grades, but with a repeatable academic workflow you can apply to every future semester.',
     illustrationSrc: INTEGRITY_CUTOUT,
     illustrationAlt: 'Ethical Semester Mentorship Framework Illustration',
-    illustrationFallback: editorialCourseworkImg,
+    illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
     isCutout: true,
   },
   audience: {
@@ -1170,6 +1184,10 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
         cta: 'Build Multi-Module Plan →',
       },
     ],
+    illustrationSrc: PACKAGES_CUTOUT,
+    illustrationAlt: 'Coursework Track Packages & Semester Milestones',
+    illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   faqs: [
     {
@@ -1244,7 +1262,7 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
     tertiaryCta: 'View Sample Milestone Plan',
     illustrationSrc: FINAL_CTA_CUTOUT,
     illustrationAlt: 'Replace Semester Stress With a Calm Milestone Plan',
-    illustrationFallback: editorialCourseworkImg,
+    illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
     isCutout: true,
   },
   sampleModal: {
@@ -1279,10 +1297,10 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
     ],
     primaryCta: 'Book Your Essay & Reference Check',
     secondaryCta: 'Browse Writing Mentors',
-    illustrationSrc: editorialEssayImg,
+    illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
     illustrationAlt: 'Essay Rhetoric, Thesis Structure and Citation Verification Illustration',
-    illustrationFallback: ASSIGNMENT_HERO_CUTOUT,
-    isCutout: false,
+    illustrationFallback: HERO_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   challenges: {
     badge: 'Why Strong Ideas Lose Easy Marks',
@@ -1315,7 +1333,7 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
       'Our Essay Rhetoric & Reference Checks service transforms rough drafts into cohesive, rigorously cited arguments through clear diagnostic coaching.',
     illustrationSrc: CHALLENGES_CUTOUT,
     illustrationAlt: 'Overcoming Academic Essay Structure and Citation Issues Illustration',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
     isCutout: true,
   },
   process: {
@@ -1347,7 +1365,7 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
     ],
     illustrationSrc: WORKFLOW_CUTOUT,
     illustrationAlt: 'Essay Review and Citation Verification Workflow Illustration',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: WORKFLOW_MEDIA.fallbackSrc,
     isCutout: true,
   },
   formats: {
@@ -1462,7 +1480,7 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
       'You submit a sharper, cleaner, accurately cited manuscript that remains 100% authentically written and owned by you.',
     illustrationSrc: INTEGRITY_CUTOUT,
     illustrationAlt: 'Ethical Academic Writing and Reference Checking Illustration',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
     isCutout: true,
   },
   audience: {
@@ -1524,6 +1542,10 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
         cta: 'Start Chapter Mentorship →',
       },
     ],
+    illustrationSrc: PACKAGES_CUTOUT,
+    illustrationAlt: 'Flexible Writing and Referencing Support Packages',
+    illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+    isCutout: true,
   },
   faqs: [
     {
@@ -1599,7 +1621,7 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
     tertiaryCta: 'View Sample Margin Audit',
     illustrationSrc: FINAL_CTA_CUTOUT,
     illustrationAlt: 'Polish Your Argument and Perfect Every Citation',
-    illustrationFallback: editorialEssayImg,
+    illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
     isCutout: true,
   },
   sampleModal: {
@@ -2063,10 +2085,10 @@ export function getCountryOnlineTutoringEditorialConfig(
       ].slice(0, 2),
       primaryCta: `Book Your ${data.countryName} Tutoring Session`,
       secondaryCta: `Browse ${data.countryName} Mentors`,
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
       illustrationAlt: `1-on-1 Online Tutoring in ${data.countryName} Editorial Illustration`,
-      illustrationFallback: editorial1on1Img,
-      isCutout: false,
+      illustrationFallback: HERO_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     challenges: {
       badge: `${data.countryName} Academic Standards`,
@@ -2097,7 +2119,7 @@ export function getCountryOnlineTutoringEditorialConfig(
       summaryHighlight: `Our ${data.countryName} online tutoring platform removes geographical limits—connecting you directly with verified subject specialists aligned to ${profile.demonym} syllabi in your exact time zone.`,
       illustrationSrc: CHALLENGES_CUTOUT,
       illustrationAlt: `Academic Challenges for Students in ${data.countryName}`,
-      illustrationFallback: editorialGlobalImg,
+      illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
       isCutout: true,
     },
     process: {
@@ -2128,7 +2150,7 @@ export function getCountryOnlineTutoringEditorialConfig(
       ],
       illustrationSrc: WORKFLOW_CUTOUT,
       illustrationAlt: `How Online Tutoring in ${data.countryName} Works`,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: WORKFLOW_MEDIA.fallbackSrc,
       isCutout: true,
     },
     formats: {
@@ -2220,7 +2242,7 @@ export function getCountryOnlineTutoringEditorialConfig(
       closingBox: `Students across ${topCities} trust university-tutors.com to raise their academic performance legitimately—fully compliant with institutional honor codes across ${profile.fullName}.`,
       illustrationSrc: INTEGRITY_CUTOUT,
       illustrationAlt: `Academic Integrity Standards for ${data.countryName} Students`,
-      illustrationFallback: editorialGlobalImg,
+      illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
       isCutout: true,
     },
     audience: {
@@ -2276,6 +2298,10 @@ export function getCountryOnlineTutoringEditorialConfig(
           cta: 'Schedule Exam Prep →',
         },
       ],
+      illustrationSrc: PACKAGES_CUTOUT,
+      illustrationAlt: `Flexible Study Plans & Milestone Support in ${data.countryName}`,
+      illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     faqs: [
       {
@@ -2347,7 +2373,7 @@ export function getCountryOnlineTutoringEditorialConfig(
       tertiaryCta: 'View Sample Coaching Note',
       illustrationSrc: FINAL_CTA_CUTOUT,
       illustrationAlt: `Elevate Your Academic Performance in ${data.countryName}`,
-      illustrationFallback: editorialGlobalImg,
+      illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
       isCutout: true,
     },
     sampleModal: {
@@ -2409,13 +2435,6 @@ export function getSpecializedServiceEditorialConfig(
         ? 'Academic Writing & Citation Tutoring'
         : 'Assignment Guidance';
 
-  const heroIllustration =
-    data.category === 'coursework-tutoring'
-      ? editorialCourseworkImg
-      : data.category === 'writing-tutoring'
-        ? editorialEssayImg
-        : ASSIGNMENT_HERO_CUTOUT;
-
   return {
     ...baseConfig,
     id: `specialized-${data.slug}`,
@@ -2432,10 +2451,10 @@ export function getSpecializedServiceEditorialConfig(
       ],
       primaryCta: `Book ${countryDisplay} ${serviceDisplayName}`,
       secondaryCta: `Browse ${countryDisplay} Mentors`,
-      illustrationSrc: heroIllustration,
+      illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
       illustrationAlt: `${data.h1} Editorial Illustration`,
-      illustrationFallback: editorialGlobalImg,
-      isCutout: data.category === 'assignment-guidance',
+      illustrationFallback: HERO_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     challenges: {
       ...baseConfig.challenges,

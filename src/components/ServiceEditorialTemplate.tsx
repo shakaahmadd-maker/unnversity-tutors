@@ -5,6 +5,8 @@ import { ResponsiveAvatar } from './ResponsiveImage';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug } from '../utils/tutorSlug';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 import { EditorialServicePageConfig } from '../data/editorialServiceContent';
+import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface ServiceEditorialTemplateProps {
   config: EditorialServicePageConfig;
@@ -203,6 +205,9 @@ export default function ServiceEditorialTemplate({
   // Quick Enquiry Sidebar form state
   const [eqName, setEqName] = useState('');
   const [eqEmail, setEqEmail] = useState('');
+  const [eqCountryIso, setEqCountryIso] = useState('US');
+  const [eqPhone, setEqPhone] = useState('');
+  const [eqPhoneFull, setEqPhoneFull] = useState('');
   const [eqFormat, setEqFormat] = useState(config.quickEnquiry.formatOptions[0] || '');
   const [eqDeadline, setEqDeadline] = useState('');
   const [eqNote, setEqNote] = useState('');
@@ -212,6 +217,9 @@ export default function ServiceEditorialTemplate({
   // Booking Modal form state
   const [bookingName, setBookingName] = useState('');
   const [bookingEmail, setBookingEmail] = useState('');
+  const [bookingCountryIso, setBookingCountryIso] = useState('US');
+  const [bookingPhone, setBookingPhone] = useState('');
+  const [bookingPhoneFull, setBookingPhoneFull] = useState('');
   const [bookingDiscipline, setBookingDiscipline] = useState(DISCIPLINE_OPTIONS[0]);
   const [bookingPackage, setBookingPackage] = useState(config.packages.items[0]?.name || '');
   const [bookingPreferredMentor, setBookingPreferredMentor] = useState<string | null>(null);
@@ -410,6 +418,7 @@ export default function ServiceEditorialTemplate({
     e.preventDefault();
     if (eqSubmitting) return;
     setEqSubmitting(true);
+    const phonePrefix = eqPhoneFull.trim() ? `[Phone/WhatsApp: ${eqPhoneFull.trim()}]\n` : '';
     try {
       await apiFetch('/api/inquiries', {
         method: 'POST',
@@ -417,10 +426,11 @@ export default function ServiceEditorialTemplate({
         body: JSON.stringify({
           studentName: eqName.trim(),
           studentEmail: eqEmail.trim(),
+          studentPhone: eqPhoneFull.trim() || undefined,
           subject: `${config.quickEnquiry.inquirySubjectPrefix} — ${eqFormat}`,
           academicLevel: 'University',
           deadline: eqDeadline.trim(),
-          query: eqNote.trim(),
+          query: `${phonePrefix}${eqNote.trim()}`,
         }),
       });
     } catch {
@@ -434,6 +444,9 @@ export default function ServiceEditorialTemplate({
   const resetQuickEnquiry = () => {
     setEqName('');
     setEqEmail('');
+    setEqCountryIso('US');
+    setEqPhone('');
+    setEqPhoneFull('');
     setEqFormat(config.quickEnquiry.formatOptions[0] || '');
     setEqDeadline('');
     setEqNote('');
@@ -447,6 +460,9 @@ export default function ServiceEditorialTemplate({
     const mentorPrefix = bookingPreferredMentor
       ? `[Preferred Mentor: ${bookingPreferredMentor}]\n`
       : '';
+    const phonePrefix = bookingPhoneFull.trim()
+      ? `[Phone/WhatsApp: ${bookingPhoneFull.trim()}]\n`
+      : '';
     try {
       await apiFetch('/api/inquiries', {
         method: 'POST',
@@ -454,10 +470,11 @@ export default function ServiceEditorialTemplate({
         body: JSON.stringify({
           studentName: bookingName.trim(),
           studentEmail: bookingEmail.trim(),
+          studentPhone: bookingPhoneFull.trim() || undefined,
           subject: `${config.quickEnquiry.inquirySubjectPrefix} | ${bookingDiscipline} — ${bookingPackage}`,
           academicLevel: 'University',
           deadline: 'Requested via Academic Mentorship Portal',
-          query: `${mentorPrefix}${bookingPrompt.trim()}`,
+          query: `${mentorPrefix}${phonePrefix}${bookingPrompt.trim()}`,
         }),
       });
     } catch {
@@ -604,20 +621,16 @@ export default function ServiceEditorialTemplate({
               </div>
             </div>
 
-            {/* Right Column: Editorial Illustration 1 */}
-            <div className="lg:col-span-5 flex items-center justify-center">
+            {/* Right Column: Transparent PNG Illustration 1 (No Background) */}
+            <div className="lg:col-span-5 flex items-center justify-center bg-transparent">
               <img
                 src={config.hero.illustrationSrc}
                 alt={config.hero.illustrationAlt}
                 referrerPolicy="no-referrer"
-                className={
-                  config.hero.isCutout
-                    ? 'w-full max-w-sm sm:max-w-lg lg:max-w-none lg:scale-110 h-auto object-contain drop-shadow-[0_14px_20px_rgba(27,36,50,0.15)]'
-                    : 'w-full max-w-md sm:max-w-lg lg:max-w-none h-auto object-contain mix-blend-multiply rounded-2xl'
-                }
+                className="w-full max-w-sm sm:max-w-lg lg:max-w-none lg:scale-105 h-auto object-contain bg-transparent drop-shadow-[0_12px_20px_rgba(27,36,50,0.12)]"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (target.src !== config.hero.illustrationFallback) {
+                  if (config.hero.illustrationFallback && !target.src.endsWith(config.hero.illustrationFallback)) {
                     target.onerror = null;
                     target.src = config.hero.illustrationFallback;
                   }
@@ -661,21 +674,17 @@ export default function ServiceEditorialTemplate({
                 </p>
               </div>
 
-              {/* Editorial Illustration 2 */}
-              <div className="flex items-center justify-center pt-2">
+              {/* Transparent PNG Illustration 2 (No Background) */}
+              <div className="flex items-center justify-center pt-2 bg-transparent">
                 <img
                   src={config.challenges.illustrationSrc}
                   alt={config.challenges.illustrationAlt}
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className={
-                    config.challenges.isCutout
-                      ? 'w-full max-w-sm sm:max-w-xl h-auto object-contain drop-shadow-[0_14px_20px_rgba(27,36,50,0.15)]'
-                      : 'w-full max-w-sm sm:max-w-xl h-auto object-contain mix-blend-multiply rounded-2xl'
-                  }
+                  className="w-full max-w-sm sm:max-w-xl h-auto object-contain bg-transparent drop-shadow-[0_12px_20px_rgba(27,36,50,0.12)]"
                   onError={(e) => {
                     const target = e.currentTarget;
-                    if (target.src !== config.challenges.illustrationFallback) {
+                    if (config.challenges.illustrationFallback && !target.src.endsWith(config.challenges.illustrationFallback)) {
                       target.onerror = null;
                       target.src = config.challenges.illustrationFallback;
                     }
@@ -713,21 +722,17 @@ export default function ServiceEditorialTemplate({
                 </div>
               </div>
 
-              {/* Editorial Illustration 3 */}
-              <div className="flex items-center justify-center pt-2">
+              {/* Transparent PNG Illustration 3 (No Background) */}
+              <div className="flex items-center justify-center pt-2 bg-transparent">
                 <img
                   src={config.process.illustrationSrc}
                   alt={config.process.illustrationAlt}
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className={
-                    config.process.isCutout
-                      ? 'w-full max-w-sm sm:max-w-xl h-auto object-contain drop-shadow-[0_14px_20px_rgba(27,36,50,0.15)]'
-                      : 'w-full max-w-sm sm:max-w-xl h-auto object-contain mix-blend-multiply rounded-2xl'
-                  }
+                  className="w-full max-w-sm sm:max-w-xl h-auto object-contain bg-transparent drop-shadow-[0_12px_20px_rgba(27,36,50,0.12)]"
                   onError={(e) => {
                     const target = e.currentTarget;
-                    if (target.src !== config.process.illustrationFallback) {
+                    if (config.process.illustrationFallback && !target.src.endsWith(config.process.illustrationFallback)) {
                       target.onerror = null;
                       target.src = config.process.illustrationFallback;
                     }
@@ -843,21 +848,17 @@ export default function ServiceEditorialTemplate({
                   </p>
                 </div>
 
-                {/* Editorial Illustration 4 */}
-                <div className="flex items-center justify-center pt-2">
+                {/* Transparent PNG Illustration 4 (No Background) */}
+                <div className="flex items-center justify-center pt-2 bg-transparent">
                   <img
                     src={config.integrity.illustrationSrc}
                     alt={config.integrity.illustrationAlt}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className={
-                      config.integrity.isCutout
-                        ? 'w-full max-w-sm sm:max-w-xl h-auto object-contain drop-shadow-[0_14px_20px_rgba(27,36,50,0.15)]'
-                        : 'w-full max-w-sm sm:max-w-xl h-auto object-contain mix-blend-multiply rounded-2xl'
-                    }
+                    className="w-full max-w-sm sm:max-w-xl h-auto object-contain bg-transparent drop-shadow-[0_12px_20px_rgba(27,36,50,0.12)]"
                     onError={(e) => {
                       const target = e.currentTarget;
-                      if (target.src !== config.integrity.illustrationFallback) {
+                      if (config.integrity.illustrationFallback && !target.src.endsWith(config.integrity.illustrationFallback)) {
                         target.onerror = null;
                         target.src = config.integrity.illustrationFallback;
                       }
@@ -915,6 +916,34 @@ export default function ServiceEditorialTemplate({
                     </li>
                   ))}
                 </ol>
+
+                {/* Transparent PNG Illustration 5 (Support Packages & Milestones — No Background) */}
+                {(() => {
+                  const defaultPackagesMedia = getServiceSectionImageSources('packages');
+                  const pkgImgSrc = config.packages.illustrationSrc || defaultPackagesMedia.src;
+                  const pkgImgFallback =
+                    config.packages.illustrationFallback || defaultPackagesMedia.fallbackSrc;
+                  const pkgImgAlt =
+                    config.packages.illustrationAlt || defaultPackagesMedia.alt;
+                  return (
+                    <div className="flex items-center justify-center pt-4 bg-transparent">
+                      <img
+                        src={pkgImgSrc}
+                        alt={pkgImgAlt}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="w-full max-w-sm sm:max-w-xl h-auto object-contain bg-transparent drop-shadow-[0_12px_20px_rgba(27,36,50,0.12)]"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (pkgImgFallback && !target.src.endsWith(pkgImgFallback)) {
+                            target.onerror = null;
+                            target.src = pkgImgFallback;
+                          }
+                        }}
+                      />
+                    </div>
+                  );
+                })()}
               </div>
             </section>
 
@@ -1029,6 +1058,32 @@ export default function ServiceEditorialTemplate({
                         onChange={(e) => setEqEmail(e.target.value)}
                         placeholder="a.morgan@university.edu"
                         className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-orange-600 focus:border-orange-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="eqPhone"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Phone / WhatsApp Number
+                      </label>
+                      <CountryCodePhoneInput
+                        id="eqPhone"
+                        countryIso={eqCountryIso}
+                        value={eqPhone}
+                        onChange={(local, full, country) => {
+                          setEqPhone(local);
+                          setEqPhoneFull(full);
+                          setEqCountryIso(country.iso);
+                        }}
+                        onCountryChange={(country, full) => {
+                          setEqCountryIso(country.iso);
+                          setEqPhoneFull(full);
+                        }}
+                        placeholder="Phone or WhatsApp"
+                        size="sm"
+                        variant="default"
                       />
                     </div>
 
@@ -1246,17 +1301,17 @@ export default function ServiceEditorialTemplate({
               </div>
             </div>
 
-            {/* Right Column: Cutout / Editorial Illustration */}
-            <div className="lg:col-span-5 flex items-center justify-center pt-2 lg:pt-0">
+            {/* Right Column: Transparent PNG Illustration 6 (No Background) */}
+            <div className="lg:col-span-5 flex items-center justify-center pt-2 lg:pt-0 bg-transparent">
               <img
                 src={config.finalCta.illustrationSrc}
                 alt={config.finalCta.illustrationAlt}
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                className="w-full max-w-xs sm:max-w-lg lg:max-w-none lg:scale-125 lg:translate-x-4 h-auto object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.28)]"
+                className="w-full max-w-xs sm:max-w-lg lg:max-w-none lg:scale-115 lg:translate-x-2 h-auto object-contain bg-transparent drop-shadow-[0_18px_28px_rgba(0,0,0,0.28)]"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (target.src !== config.finalCta.illustrationFallback) {
+                  if (config.finalCta.illustrationFallback && !target.src.endsWith(config.finalCta.illustrationFallback)) {
                     target.onerror = null;
                     target.src = config.finalCta.illustrationFallback;
                   }
@@ -1359,6 +1414,32 @@ export default function ServiceEditorialTemplate({
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-orange-600 focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="bookingPhone"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Phone / WhatsApp Number
+                  </label>
+                  <CountryCodePhoneInput
+                    id="bookingPhone"
+                    countryIso={bookingCountryIso}
+                    value={bookingPhone}
+                    onChange={(local, full, country) => {
+                      setBookingPhone(local);
+                      setBookingPhoneFull(full);
+                      setBookingCountryIso(country.iso);
+                    }}
+                    onCountryChange={(country, full) => {
+                      setBookingCountryIso(country.iso);
+                      setBookingPhoneFull(full);
+                    }}
+                    placeholder="Phone or WhatsApp number"
+                    size="sm"
+                    variant="default"
+                  />
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">

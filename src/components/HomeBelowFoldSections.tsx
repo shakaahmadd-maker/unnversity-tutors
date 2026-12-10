@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface CardData {
   id: number;
@@ -566,6 +567,9 @@ export default function HomeBelowFoldSections({
 
   const [leadName, setLeadName] = useState('');
   const [leadEmail, setLeadEmail] = useState('');
+  const [leadCountryIso, setLeadCountryIso] = useState('US');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadPhoneFull, setLeadPhoneFull] = useState('');
   const [leadSubject, setLeadSubject] = useState('Mathematics & Statistics');
   const [loadedBenefitImages, setLoadedBenefitImages] = useState<Record<number, boolean>>({});
 
@@ -594,8 +598,9 @@ export default function HomeBelowFoldSections({
 
   const handleLeadFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneSuffix = leadPhoneFull ? ` | Phone: ${leadPhoneFull}` : '';
     onRaisedConsult(
-      `New interactive online class help inquiry: ${leadName} (${leadEmail}) for ${leadSubject} via ${modalSource}`
+      `New interactive online class help inquiry: ${leadName} (${leadEmail}${phoneSuffix}) for ${leadSubject} via ${modalSource}`
     );
     setModalFormStep('success');
   };
@@ -1290,6 +1295,32 @@ export default function HomeBelowFoldSections({
                       value={leadEmail}
                       onChange={(e) => setLeadEmail(e.target.value)}
                       className="w-full bg-slate-50 border border-orange-100 rounded-xl px-4 py-3 min-h-[44px] text-sm focus:outline-hidden focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition text-slate-950 font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="student-phone"
+                      className="block text-[10px] font-bold text-gray-600 uppercase tracking-wider mb-1.5"
+                    >
+                      Phone / WhatsApp Number
+                    </label>
+                    <CountryCodePhoneInput
+                      id="student-phone"
+                      countryIso={leadCountryIso}
+                      value={leadPhone}
+                      onChange={(local, full, country) => {
+                        setLeadPhone(local);
+                        setLeadPhoneFull(full);
+                        setLeadCountryIso(country.iso);
+                      }}
+                      onCountryChange={(country, full) => {
+                        setLeadCountryIso(country.iso);
+                        setLeadPhoneFull(full);
+                      }}
+                      placeholder="WhatsApp or phone number"
+                      size="md"
+                      variant="slate"
                     />
                   </div>
 

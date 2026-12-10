@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import express from 'express';
+import http from 'http';
 import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
@@ -16,6 +17,11 @@ import { users, userProfiles, userSessions, orders, inquiries, messages, quotes,
 import { eq, desc, and, inArray, isNull, or, sql } from 'drizzle-orm';
 import { runMigrations, verifyUsersTableSchema } from './src/db/migrate';
 import { memoryStore, PrivateFileRecord } from './src/db/memoryStore';
+import {
+  getServiceSectionAssetBinary,
+  listServiceSectionAssets,
+  seedServiceSectionAssetsToDb,
+} from './src/server/serviceAssetsStore';
 import { DEFAULT_20_BLOGS } from './src/data/defaultBlogsData';
 import { TRENDING_TUTORS_500, TRENDING_TUTORS_200 } from './src/data/trendingTutors500Data';
 import { CURATED_SPECIALIZED_TUTORS } from './src/data/tutorsDirectoryData';
@@ -50,6 +56,11 @@ import {
   matchesTutorSlugOrId,
   withAssignedTutorSlugs,
 } from './src/utils/tutorSlug';
+import {
+  normalizeMatchToken,
+  sanitizeQueryParamValue,
+  sanitizeRawQueryString,
+} from './src/utils/urlSanitizer';
 import {
   AdminPermissionKey,
   isSuperAdminUser,
@@ -925,6 +936,7 @@ export interface CreateAppOptions {
   fetchImpl?: typeof fetch;
   oauthUserRepo?: OAuthUserRepositoryOverride;
   skipStaticAndVite?: boolean;
+  httpServer?: http.Server;
 }
 
 export async function createApp(options: CreateAppOptions = {}) {
@@ -1573,6 +1585,7 @@ export async function createApp(options: CreateAppOptions = {}) {
     await checkDbConnection();
     await runMigrations();
     await seedInitialDatabase();
+    await seedServiceSectionAssetsToDb();
     try {
       await ensureInitialAdministratorBootstrap();
     } catch (bootErr: any) {
@@ -2875,8 +2888,8 @@ export async function createApp(options: CreateAppOptions = {}) {
   }
 
   function getHostingerSmtpConfig(): SmtpRuntimeConfig | null {
-    const host = readRuntimeEnv('SMTP_HOST') || readRuntimeEnv('MAIL_HOST');
-    const portStr = readRuntimeEnv('SMTP_PORT') || readRuntimeEnv('MAIL_PORT');
+    const host = readRuntimeEnv('STALWART_HOST') || readRuntimeEnv('SMTP_HOST') || readRuntimeEnv('MAIL_HOST');
+    const portStr = readRuntimeEnv('STALWART_SMTP_PORT') || readRuntimeEnv('SMTP_PORT') || readRuntimeEnv('MAIL_PORT');
     const secureRaw = (readRuntimeEnv('SMTP_SECURE') || readRuntimeEnv('MAIL_SECURE')).toLowerCase();
     const user = readRuntimeEnv('SMTP_USER') || readRuntimeEnv('SMTP_USERNAME') || readRuntimeEnv('MAIL_USER');
     const pass = readRuntimeEnv('SMTP_PASSWORD') || readRuntimeEnv('SMTP_PASS') || readRuntimeEnv('MAIL_PASSWORD') || readRuntimeEnv('MAIL_PASS');
@@ -2887,17 +2900,14 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
 
     const parsedPort = portStr ? parseInt(portStr, 10) : NaN;
-    const defaultPort = secureRaw === 'true' || secureRaw === '1' || secureRaw === 'ssl' ? 465 : 587;
+    const defaultPort = 465;
     const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : defaultPort;
-    const secure =
-      port === 465
-        ? true
-        : port === 587
-          ? false
-          : secureRaw === 'true' || secureRaw === '1' || secureRaw === 'ssl';
+    const secure = port === 465 ? true : port === 587 ? false : (secureRaw === 'true' || secureRaw === '1' || secureRaw === 'ssl');
 
     const authenticatedSender = user.includes('@') ? `University Tutors <${user}>` : user;
     const from = configuredFrom || authenticatedSender;
+
+    console.info(`[SMTP] Configured host: ${host}, port: ${port}, secure: ${secure}`);
 
     return {
       host,
@@ -5936,10 +5946,12 @@ export async function createApp(options: CreateAppOptions = {}) {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
 
-      const countryQuery = (req.query.country as string || '').toLowerCase().trim();
-      const subjectQuery = (req.query.subject as string || '').toLowerCase().trim();
+      const countryQuery = sanitizeQueryParamValue(req.query.country).toLowerCase();
+      const subjectQuery = sanitizeQueryParamValue(req.query.subject).toLowerCase();
+      const subjectMatchToken = normalizeMatchToken(subjectQuery);
       const maxPriceQuery = req.query.max_price ? parseFloat(req.query.max_price as string) : undefined;
-      const searchQuery = (req.query.search as string || req.query.q as string || '').toLowerCase().trim();
+      const searchQuery = sanitizeQueryParamValue(req.query.search || req.query.q).toLowerCase();
+      const searchMatchToken = normalizeMatchToken(searchQuery);
       const activeOnly = req.query.activeOnly === 'true' || req.query.activeOnly === '1';
       const page = Math.max(1, parseInt(req.query.page as string || '1', 10) || 1);
       const limit = req.query.limit
@@ -5958,13 +5970,17 @@ export async function createApp(options: CreateAppOptions = {}) {
         });
       }
 
-      // Filter by subject
+      // Filter by subject (supports both human-readable phrases and hyphenated URL slugs)
       if (subjectQuery && subjectQuery !== 'all') {
         allTutors = allTutors.filter(t => {
           const subs = parseSubjectsListServer(t.subjects);
           const exp = parseSubjectsListServer(t.subjectExpertise, t.primarySubject);
-          const allSubs = [...subs, ...exp].map(s => String(s).toLowerCase());
-          return allSubs.some(s => s.includes(subjectQuery));
+          const allSubs = [...subs, ...exp];
+          return allSubs.some(s => {
+            const lower = String(s).toLowerCase();
+            if (lower.includes(subjectQuery)) return true;
+            return Boolean(subjectMatchToken && normalizeMatchToken(s).includes(subjectMatchToken));
+          });
         });
       }
 
@@ -5986,7 +6002,12 @@ export async function createApp(options: CreateAppOptions = {}) {
           const kwMatch = (t.searchableKeywords || '').toLowerCase().includes(searchQuery);
           const subs = Array.isArray(t.subjectExpertise) ? t.subjectExpertise.join(' ').toLowerCase() : '';
           const altSubs = Array.isArray(t.subjects) ? t.subjects.join(' ').toLowerCase() : (typeof t.subjects === 'string' ? t.subjects.toLowerCase() : '');
-          return nameMatch || primMatch || tierMatch || eduMatch || bioMatch || countryMatch || locMatch || kwMatch || subs.includes(searchQuery) || altSubs.includes(searchQuery);
+          const tokenMatch =
+            Boolean(searchMatchToken) &&
+            (normalizeMatchToken(t.primarySubject || '').includes(searchMatchToken) ||
+              normalizeMatchToken(subs).includes(searchMatchToken) ||
+              normalizeMatchToken(altSubs).includes(searchMatchToken));
+          return nameMatch || primMatch || tierMatch || eduMatch || bioMatch || countryMatch || locMatch || kwMatch || subs.includes(searchQuery) || altSubs.includes(searchQuery) || tokenMatch;
         });
       }
 
@@ -9235,6 +9256,75 @@ How would you like to begin working through this?`;
     }
   );
 
+  // POST /api/email/test - Test email transport configuration
+  app.post(
+    '/api/email/test',
+    requireAuth,
+    requirePermission('tutors', 'orders', 'settings', 'chats'),
+    async (req, res) => {
+      const smtp = getHostingerSmtpConfig();
+      if (!smtp) {
+        return res.status(500).json({
+          success: false,
+          error: 'SMTP configuration is missing. Please configure STALWART_HOST, STALWART_SMTP_PORT, SMTP_USER, and SMTP_PASSWORD.',
+        });
+      }
+
+      const testRecipient = (req as any).body?.email || (req as any).body?.to || (req as any).user?.email;
+      if (!testRecipient || typeof testRecipient !== 'string' || !testRecipient.includes('@')) {
+        return res.status(400).json({
+          success: false,
+          error: 'Valid recipient email address is required for testing.',
+        });
+      }
+
+      console.info(`[SMTP] Testing SMTP connection to host: ${smtp.host}, port: ${smtp.port}, secure: ${smtp.secure}`);
+
+      const transporter = nodemailer.createTransport({
+        host: smtp.host,
+        port: smtp.port,
+        secure: smtp.secure,
+        requireTLS: !smtp.secure && smtp.port === 587,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+        auth: {
+          user: smtp.user,
+          pass: smtp.pass,
+        },
+        tls: {
+          servername: smtp.host,
+        },
+      });
+
+      try {
+        await transporter.verify();
+        const info = await transporter.sendMail({
+          from: smtp.from,
+          to: testRecipient,
+          subject: 'University Tutors - Stalwart SMTP Test Email',
+          text: 'Hello, this is a test email from University Tutors via Stalwart SMTPS. Your email configuration is working successfully!',
+          html: '<div style="font-family:sans-serif;padding:20px;"><h2>SMTP Test Successful</h2><p>Your email configuration with Stalwart is working successfully!</p></div>',
+        });
+
+        return res.status(200).json({
+          success: true,
+          message: `Test email successfully sent to ${testRecipient}`,
+          messageId: (info as any)?.messageId,
+          host: smtp.host,
+          port: smtp.port,
+        });
+      } catch (err: any) {
+        const safeErrorMsg = String(err?.message || 'SMTP connection failed').replace(/[a-f0-9]{32,}/gi, '[REDACTED]');
+        console.error(`[SMTP] Test email failed for host ${smtp.host}:${smtp.port} - Error: ${safeErrorMsg}`);
+        return res.status(500).json({
+          success: false,
+          error: `SMTP connection failed (${smtp.host}:${smtp.port}): ${safeErrorMsg}`,
+        });
+      }
+    }
+  );
+
   // GET /api/admin/emails - Retrieve admin-sent support emails (optionally filtered by studentId or email)
   app.get(
     '/api/admin/emails',
@@ -9678,6 +9768,44 @@ How would you like to begin working through this?`;
     const caller = (req as any).user;
     return Boolean(caller && (isSuperAdminUser(caller) || hasModulePermission(caller, 'blog')));
   };
+
+  // GET /api/service-assets (Public — lists all 6 DB-persisted transparent PNG service section illustrations)
+  app.get('/api/service-assets', async (_req, res) => {
+    try {
+      const assets = await listServiceSectionAssets();
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.json({
+        success: true,
+        count: assets.length,
+        assets,
+      });
+    } catch (err: any) {
+      console.error('[API] Error in GET /api/service-assets:', err?.message || err);
+      return res.status(500).json({ success: false, error: 'Failed to load service assets' });
+    }
+  });
+
+  // GET /api/service-assets/:sectionKey/image (Public — streams transparent PNG directly from database)
+  app.get('/api/service-assets/:sectionKey/image', async (req, res) => {
+    try {
+      const asset = await getServiceSectionAssetBinary(req.params.sectionKey);
+      if (!asset) {
+        return res.status(404).json({ success: false, error: 'Service section asset not found' });
+      }
+      if (req.headers['if-none-match'] === asset.etag) {
+        return res.status(304).end();
+      }
+      res.setHeader('Content-Type', asset.mimeType);
+      res.setHeader('ETag', asset.etag);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.status(200).send(asset.buffer);
+    } catch (err: any) {
+      console.error('[API] Error in GET /api/service-assets/:sectionKey/image:', err?.message || err);
+      return res.status(500).json({ success: false, error: 'Failed to stream service asset image' });
+    }
+  });
 
   // GET /api/blogs (Public — strictly returns PUBLISHED posts unless authenticated blog admin passes includeDrafts=true)
   app.get('/api/blogs', async (req, res) => {
@@ -10360,9 +10488,10 @@ How would you like to begin working through this?`;
         const canonicalPath = `/tutor/${encodeURIComponent(matched.slug)}`;
         if (req.path !== canonicalPath) {
           const qIdx = req.originalUrl.indexOf('?');
-          const querySuffix = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+          const rawQuery = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+          const { cleanQuery } = sanitizeRawQueryString(rawQuery);
           res.setHeader('Cache-Control', 'public, max-age=3600');
-          return res.redirect(301, `${canonicalPath}${querySuffix}`);
+          return res.redirect(301, `${canonicalPath}${cleanQuery}`);
         }
       }
 
@@ -10396,9 +10525,10 @@ How would you like to begin working through this?`;
         const canonicalPath = getBlogCanonicalPath(matched);
         if (req.path !== canonicalPath) {
           const qIdx = req.originalUrl.indexOf('?');
-          const querySuffix = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+          const rawQuery = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+          const { cleanQuery } = sanitizeRawQueryString(rawQuery);
           res.setHeader('Cache-Control', 'public, max-age=3600');
-          return res.redirect(301, `${canonicalPath}${querySuffix}`);
+          return res.redirect(301, `${canonicalPath}${cleanQuery}`);
         }
       }
       return next();
@@ -10571,7 +10701,12 @@ How would you like to begin working through this?`;
     return res.status(200).send(cachedArdJson);
   });
 
-  app.get('/sitemap.xml', async (_req, res) => {
+  app.get('/sitemap.xml', async (req, res) => {
+    if (isApiSubdomainRequest(req)) {
+      res.setHeader('X-Robots-Tag', API_ROBOTS_TAG_HEADER);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(404).json({ error: 'Not Found', code: 'NOT_FOUND', status: 404 });
+    }
     try {
       const payload = await getOrBuildSitemapPayload(loadSitemapDatabaseRecords);
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
@@ -10587,6 +10722,11 @@ How would you like to begin working through this?`;
   });
 
   app.get('/sitemap-:page(\\d+).xml', async (req, res) => {
+    if (isApiSubdomainRequest(req)) {
+      res.setHeader('X-Robots-Tag', API_ROBOTS_TAG_HEADER);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(404).json({ error: 'Not Found', code: 'NOT_FOUND', status: 404 });
+    }
     try {
       const pageNum = parseInt(req.params.page, 10);
       const payload = await getOrBuildSitemapPayload(loadSitemapDatabaseRecords);
@@ -10649,10 +10789,46 @@ How would you like to begin working through this?`;
         }
         next();
       });
+      const disableHmr = process.env.DISABLE_HMR === 'true';
       const vite = await createViteServer({
-        server: { middlewareMode: true },
+        server: {
+          middlewareMode: true,
+          allowedHosts: true,
+          ws: disableHmr ? false : undefined,
+          hmr: disableHmr
+            ? false
+            : options.httpServer
+              ? { server: options.httpServer }
+              : false,
+        },
         appType: 'custom',
       });
+      if (disableHmr) {
+        app.get('/@vite/client', async (_req, res, next) => {
+          try {
+            const transformed = await vite.transformRequest('/@vite/client');
+            if (!transformed?.code) return next();
+            const patchedCode = transformed.code
+              .replace(
+                /transport\.connect\(createHMRHandler\(handleMessage\)\);?/g,
+                '/* HMR WebSocket disabled via DISABLE_HMR=true */'
+              )
+              .replace(
+                /throw new Error\(["']send was called before connect["']\);?/g,
+                'return;'
+              )
+              .replace(
+                /throw new Error\(["']invoke was called before connect["']\);?/g,
+                'return;'
+              );
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            return res.send(patchedCode);
+          } catch {
+            return next();
+          }
+        });
+      }
       app.use(vite.middlewares);
 
       const devIndexHtmlPath = path.resolve(process.cwd(), 'index.html');
@@ -10852,7 +11028,9 @@ How would you like to begin working through this?`;
 }
 
 export async function startServer() {
-  const app = await createApp();
+  const httpServer = http.createServer();
+  const app = await createApp({ httpServer });
+  httpServer.on('request', app);
   const missingGoogleVars: string[] = [];
   for (const key of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI', 'APP_URL'] as const) {
     if (!readRuntimeEnv(key)) missingGoogleVars.push(key);
@@ -10870,7 +11048,7 @@ export async function startServer() {
     callbackRoute: GOOGLE_OAUTH_CALLBACK_PATH,
     missingVars: missingGoogleVars,
   });
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`[FULLSTACK] Server running on http://0.0.0.0:${PORT} in ${NODE_ENV} mode.`);
     void syncDiscoveredPagesWithIndexNow(UPLOADS_DIR);
   });

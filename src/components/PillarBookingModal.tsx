@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface PillarBookingModalProps {
   service: string;
@@ -15,6 +16,9 @@ export default function PillarBookingModal({
   onNavigate,
 }: PillarBookingModalProps) {
   const [pillarBookingName, setPillarBookingName] = useState<string>('');
+  const [pillarCountryIso, setPillarCountryIso] = useState<string>('US');
+  const [pillarBookingPhone, setPillarBookingPhone] = useState<string>('');
+  const [pillarBookingPhoneFull, setPillarBookingPhoneFull] = useState<string>('');
   const [pillarBookingLevel, setPillarBookingLevel] = useState<string>('');
   const [pillarBookingNote, setPillarBookingNote] = useState<string>('');
 
@@ -51,7 +55,9 @@ export default function PillarBookingModal({
             onSubmitConsult(
               `Pillar Consultation: ${service} | Student: ${
                 pillarBookingName || 'Inquirer'
-              } (${pillarBookingLevel || 'Unspecified'}) | Notes: ${pillarBookingNote || 'None'}`
+              } (${pillarBookingLevel || 'Unspecified'})${
+                pillarBookingPhoneFull ? ` | Phone: ${pillarBookingPhoneFull}` : ''
+              } | Notes: ${pillarBookingNote || 'None'}`
             );
           }}
           className="space-y-3 text-xs"
@@ -81,6 +87,30 @@ export default function PillarBookingModal({
               onChange={(e) => setPillarBookingName(e.target.value)}
               placeholder="e.g. Alex Henderson"
               className="w-full border border-slate-200 px-3 py-2 min-h-[44px] rounded-lg focus:outline-orange-500"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="pillar-student-phone" className="block font-semibold text-slate-700 mb-1">
+              Phone / WhatsApp Number
+            </label>
+            <CountryCodePhoneInput
+              id="pillar-student-phone"
+              countryIso={pillarCountryIso}
+              value={pillarBookingPhone}
+              onChange={(local, full, country) => {
+                setPillarBookingPhone(local);
+                setPillarBookingPhoneFull(full);
+                setPillarCountryIso(country.iso);
+              }}
+              onCountryChange={(country, full) => {
+                setPillarCountryIso(country.iso);
+                setPillarBookingPhoneFull(full);
+              }}
+              placeholder="Enter callback number"
+              required
+              size="sm"
+              variant="default"
             />
           </div>
 

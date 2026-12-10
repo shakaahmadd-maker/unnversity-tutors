@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University of Phoenix LDR/531 Organizational Leadership Tutoring &amp; Coursework Help</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brandOrange: '#F97316',
+            brandOrangeDark: '#EA580C',
+            brandCream: '#FAF6F0',
+            brandNavy: '#1B2432',
+            brandInk: '#0F172A',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+  </style>
+</head>
+<body class="bg-white text-brandInk font-sans antialiased selection:bg-brandOrange selection:text-white">
+
+  <!-- 1. Top Breadcrumb Navigation (Upward Internal Linking) -->
+  <nav aria-label="Breadcrumb" class="bg-brandCream border-b border-orange-100 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2">
+      <ol class="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+        <li><a href="/" onclick="event.preventDefault(); showToast('Breadcrumb → /')" class="hover:text-brandOrange font-medium transition">Home</a></li>
+        <li class="text-slate-300">/</li>
+        <li><a href="/myuniversity/" onclick="event.preventDefault(); showToast('Breadcrumb → /myuniversity/')" class="hover:text-brandOrange font-medium transition">My University</a></li>
+        <li class="text-slate-300">/</li>
+        <li><a href="/myuniversity/university-of-phoenix/" onclick="event.preventDefault(); showToast('Breadcrumb → /myuniversity/university-of-phoenix/')" class="hover:text-brandOrange font-medium transition">University of Phoenix</a></li>
+        <li class="text-slate-300">/</li>
+        <li class="font-bold text-brandNavy">LDR/531 Organizational Leadership</li>
+      </ol>
+      <a href="#instant-intake" class="text-xs font-bold text-brandOrange hover:text-brandOrangeDark transition">
+        Get Instant Course Guidance ↓
+      </a>
+    </div>
+  </nav>
+
+  <!-- 2. Redesigned Clean Split Hero Section -->
+  <header class="relative bg-gradient-to-br from-[#FAF6F0] via-[#FFF9F2] to-white border-b border-orange-100/80 overflow-hidden">
+    <!-- Subtle Decorative Background Accents -->
+    <div class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-orange-200/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 left-10 w-80 h-80 rounded-full bg-amber-100/40 blur-3xl"></div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+        <!-- Left 7 Cols: Focused Editorial Headline, Subcopy, Trust Metrics & Guarantees -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- University & College Pill Badge -->
+          <div class="inline-flex items-center gap-2.5 bg-white border border-orange-200/80 px-4 py-1.5 rounded-full shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-brandOrange animate-pulse"></span>
+            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-brandNavy">
+              University of Phoenix • College of Business &amp; Information Technology
+            </span>
+          </div>
+
+          <!-- Display Headline -->
+          <h1 class="font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-extrabold text-brandNavy tracking-tight leading-[1.12]">
+            University of Phoenix <span class="text-brandOrange">LDR/531</span> Organizational Leadership Coursework &amp; Tutoring Help
+          </h1>
+
+          <!-- Concise Value Proposition -->
+          <p class="text-base sm:text-[1.05rem] text-slate-600 leading-relaxed max-w-2xl">
+            Struggling to balance a full-time or part-time job with weekly DISC reflections, Learning Team worksheets, and Kotter’s 8-Step Change papers? Work 1-on-1 with MBA and PhD leadership specialists who understand every rubric in the 6-week <strong class="text-brandNavy">LDR/531</strong> curriculum.
+          </p>
+
+          <!-- Sleek Horizontal Trust Metrics Bar -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 max-w-xl pt-1">
+            <div class="bg-white/95 backdrop-blur-xs border border-orange-100 rounded-2xl p-4 shadow-2xs">
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-brandOrange">98.2%</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-600 mt-1">Orders &amp; Reviews On Time</p>
+            </div>
+
+            <div class="bg-white/95 backdrop-blur-xs border border-orange-100 rounded-2xl p-4 shadow-2xs">
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-brandNavy">9 / 10</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-600 mt-1">Report Better Grades</p>
+            </div>
+
+            <div class="bg-white/95 backdrop-blur-xs border border-orange-100 rounded-2xl p-4 shadow-2xs">
+              <div class="flex items-baseline gap-1">
+                <span class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-brandNavy">4.9</span>
+                <span class="text-amber-400 text-lg">★</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-600 mt-1">Verified Student Rating</p>
+            </div>
+          </div>
+
+          <!-- Clean Guarantee Badges -->
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-2 text-xs sm:text-[13px] font-semibold text-slate-700">
+            <span class="inline-flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">✓</span>
+              Preview Before Final Work
+            </span>
+            <span class="inline-flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">✓</span>
+              Plagiarism-Free Guarantee
+            </span>
+            <span class="inline-flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">✓</span>
+              24/7 Live Expert Chat
+            </span>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Clean Horizontal 3-Field Form Card -->
+        <div id="instant-intake" class="lg:col-span-5">
+          <div class="bg-white rounded-3xl p-7 sm:p-9 shadow-[0_18px_45px_rgba(15,23,42,0.08)] border border-slate-100/90">
+            <h2 class="font-display text-2xl sm:text-[1.65rem] font-extrabold text-slate-800 text-center mb-7">
+              Get Assignment Instantly
+            </h2>
+
+            <form onsubmit="handleQuickQuote(event)" class="space-y-4">
+              <!-- Row 1: Email -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                <label for="emailField" class="sm:col-span-4 text-sm font-bold text-slate-800">
+                  Email
+                </label>
+                <div class="sm:col-span-8">
+                  <input type="email" id="emailField" required placeholder="Your Email"
+                    class="w-full text-sm bg-[#EBF3FA] text-slate-800 placeholder-slate-400 border border-transparent focus:border-brandOrange focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <!-- Row 2: Subject -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                <label for="courseField" class="sm:col-span-4 text-sm font-bold text-slate-800">
+                  Subject
+                </label>
+                <div class="sm:col-span-8">
+                  <input type="text" id="courseField" required placeholder="Enter Subject" value="LDR/531 Organizational Leadership"
+                    class="w-full text-sm bg-[#EBF3FA] text-slate-800 placeholder-slate-400 border border-transparent focus:border-brandOrange focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <!-- Row 3: Deadline -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-1.5 sm:gap-3">
+                <label for="deadlineField" class="sm:col-span-4 text-sm font-bold text-slate-800">
+                  Deadline
+                </label>
+                <div class="sm:col-span-8">
+                  <input type="text" id="deadlineField" required placeholder="Select Deadline"
+                    onfocus="(this.type='date')" onblur="if(!this.value)this.type='text'"
+                    class="w-full text-sm bg-[#EBF3FA] text-slate-800 placeholder-slate-400 border border-transparent focus:border-brandOrange focus:bg-white rounded-lg px-4 py-3 focus:outline-none transition" />
+                </div>
+              </div>
+
+              <!-- Submit Button Row -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 pt-3">
+                <div class="hidden sm:block sm:col-span-4"></div>
+                <div class="sm:col-span-8">
+                  <button type="submit"
+                    class="w-full bg-[#CD6B53] hover:bg-[#b85a43] text-white font-bold text-xs sm:text-sm tracking-wide uppercase py-3.5 px-5 rounded-lg shadow-md transition flex items-center justify-center gap-2">
+                    <span>GET FREE PRICE QUOTE</span>
+                    <span class="text-base leading-none">&rsaquo;</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. Main Content-Driven Body + Sticky Sidebar -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+
+      <!-- Left 8 Cols: Deep-Dive Editorial Content -->
+      <article class="lg:col-span-8 space-y-12 text-slate-700 leading-relaxed">
+
+        <!-- Jump-Link Table of Contents ("Key Topics") -->
+        <section class="bg-brandCream rounded-2xl p-6 border border-orange-100">
+          <h2 class="font-display text-lg font-extrabold text-brandNavy mb-3 flex items-center gap-2">
+            <span class="text-brandOrange">📑</span> Key Topics Covered on This Page
+          </h2>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm font-medium">
+            <li><a href="#course-overview" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> LDR/531 Course Overview &amp; Purpose</a></li>
+            <li><a href="#weekly-breakdown" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Week 1 to Week 6 Assignment Details</a></li>
+            <li><a href="#final-exam-structure" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Structure of the LDR/531 Final Exam</a></li>
+            <li><a href="#working-adult-help" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> How University-Tutors Helps Working Adults</a></li>
+            <li><a href="#phoenix-courses" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Other University of Phoenix Courses</a></li>
+            <li><a href="#other-universities" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Popular Courses at Other U.S. Universities</a></li>
+            <li><a href="#enrollment-steps" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> How to Enroll in LDR/531 Online</a></li>
+            <li><a href="#course-faqs" class="text-brandNavy hover:text-brandOrange flex items-center gap-2 transition"><span class="text-brandOrange font-bold">→</span> Student FAQs (Working Professionals)</a></li>
+          </ul>
+        </section>
+
+        <!-- Section 1: Course Overview & Purpose -->
+        <section id="course-overview" class="space-y-4 scroll-mt-20">
+          <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">01 • Course Overview &amp; Purpose</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy">
+            University of Phoenix LDR/531: Organizational Leadership Overview
+          </h2>
+          <p>
+            <strong>LDR/531 (Organizational Leadership)</strong> is a foundational <strong>3-credit graduate course</strong> offered in the MBA and Master of Management programs at <a href="/myuniversity/university-of-phoenix/" onclick="event.preventDefault(); showToast('Hub Link → /myuniversity/university-of-phoenix/')" class="text-brandOrange font-semibold underline hover:text-brandOrangeDark">University of Phoenix</a>. Condensed into an accelerated <strong>6-week online format</strong>, the course examines how effective leaders diagnose organizational culture, motivate diverse teams, resolve workplace conflict, and execute structured change initiatives.
+          </p>
+          <p>
+            <strong>Purpose &amp; Career Relevance:</strong> Beyond academic theory, LDR/531 bridges self-assessment (such as DISC behavioral profiling) with real-world executive mentorship. Graduates apply these frameworks directly to team management, operations supervision, HR leadership, and cross-functional project delivery.
+          </p>
+
+          <!-- Custom Editorial Vector Graphic 1: DISC Behavioral Model & LDR/531 Pillars -->
+          <div class="bg-[#FAF6F0] border border-orange-200/80 rounded-2xl p-4 sm:p-6 my-3 shadow-2xs">
+            <svg viewBox="0 0 760 280" class="w-full h-auto" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LDR/531 DISC Behavioral Profiling and Leadership Pillars Diagram">
+              <rect width="760" height="280" rx="16" fill="#FFFDF9"/>
+              <rect x="20" y="16" width="720" height="38" rx="10" fill="#1B2432"/>
+              <circle cx="40" cy="35" r="6" fill="#F97316"/>
+              <text x="54" y="39" fill="#FFFFFF" font-size="11.5" font-weight="800" font-family="Inter, sans-serif">LDR/531 CORE FRAMEWORK: DISC BEHAVIORAL PROFILE &amp; EXECUTIVE MENTORSHIP</text>
+              <text x="724" y="39" text-anchor="end" fill="#FDBA74" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">WEEKS 1–6</text>
+
+              <g transform="translate(20, 70)">
+                <rect width="168" height="132" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="1.8"/>
+                <circle cx="30" cy="30" r="14" fill="#F97316"/>
+                <text x="30" y="35" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="Inter, sans-serif">D</text>
+                <text x="52" y="34" fill="#1B2432" font-size="12" font-weight="800" font-family="Inter, sans-serif">Dominance</text>
+                <text x="16" y="62" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Results &amp; Decisive Action</text>
+                <text x="16" y="80" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Direct Communication</text>
+                <text x="16" y="98" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Strategic Turnarounds</text>
+                <rect x="16" y="110" width="136" height="12" rx="4" fill="#FFEDD5"/>
+              </g>
+
+              <g transform="translate(204, 70)">
+                <rect width="168" height="132" rx="12" fill="#FEFCE8" stroke="#EAB308" stroke-width="1.8"/>
+                <circle cx="30" cy="30" r="14" fill="#EAB308"/>
+                <text x="30" y="35" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="Inter, sans-serif">I</text>
+                <text x="52" y="34" fill="#1B2432" font-size="12" font-weight="800" font-family="Inter, sans-serif">Influence</text>
+                <text x="16" y="62" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Team Motivation &amp; Vision</text>
+                <text x="16" y="80" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Collaborative Persuasion</text>
+                <text x="16" y="98" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• High-Energy Alignment</text>
+                <rect x="16" y="110" width="136" height="12" rx="4" fill="#FEF08A"/>
+              </g>
+
+              <g transform="translate(388, 70)">
+                <rect width="168" height="132" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8"/>
+                <circle cx="30" cy="30" r="14" fill="#10B981"/>
+                <text x="30" y="35" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="Inter, sans-serif">S</text>
+                <text x="52" y="34" fill="#1B2432" font-size="12" font-weight="800" font-family="Inter, sans-serif">Steadiness</text>
+                <text x="16" y="62" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Trust &amp; Psychological Safety</text>
+                <text x="16" y="80" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Conflict De-escalation</text>
+                <text x="16" y="98" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Consistent Team Support</text>
+                <rect x="16" y="110" width="136" height="12" rx="4" fill="#D1FAE5"/>
+              </g>
+
+              <g transform="translate(572, 70)">
+                <rect width="168" height="132" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.8"/>
+                <circle cx="30" cy="30" r="14" fill="#3B82F6"/>
+                <text x="30" y="35" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="Inter, sans-serif">C</text>
+                <text x="52" y="34" fill="#1B2432" font-size="12" font-weight="800" font-family="Inter, sans-serif">Conscientious</text>
+                <text x="16" y="62" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Data &amp; Quality Standards</text>
+                <text x="16" y="80" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Root-Cause Failure Audit</text>
+                <text x="16" y="98" fill="#475569" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">• Structured Risk Control</text>
+                <rect x="16" y="110" width="136" height="12" rx="4" fill="#DBEAFE"/>
+              </g>
+
+              <rect x="20" y="216" width="720" height="48" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+              <text x="36" y="244" fill="#1B2432" font-size="11" font-weight="800" font-family="Inter, sans-serif">Applied Outcome:</text>
+              <text x="142" y="244" fill="#475569" font-size="10.5" font-weight="500" font-family="Inter, sans-serif">Wk 1 Self-Audit → Wk 2 Mentor Charter → Wk 4 Conflict Cases → Wk 6 Kotter 8-Step Change Turnaround</text>
+            </svg>
+          </div>
+
+          <!-- Quick Course Metadata Summary Table -->
+          <div class="overflow-x-auto pt-2">
+            <table class="w-full text-left border-collapse rounded-xl overflow-hidden border border-slate-200 text-sm">
+              <tbody class="divide-y divide-slate-200">
+                <tr class="bg-slate-50">
+                  <th class="py-3 px-4 font-bold text-brandNavy w-1/3">Course Code &amp; Title</th>
+                  <td class="py-3 px-4 font-medium">LDR/531 — Organizational Leadership</td>
+                </tr>
+                <tr>
+                  <th class="py-3 px-4 font-bold text-brandNavy">Credit Value &amp; Duration</th>
+                  <td class="py-3 px-4">3 Graduate Credits • 6 Accelerated Weeks</td>
+                </tr>
+                <tr class="bg-slate-50">
+                  <th class="py-3 px-4 font-bold text-brandNavy">Core Deliverables</th>
+                  <td class="py-3 px-4">DISC Assessment, Mentorship Worksheets, Learning Team Reflections, Conflict &amp; Kotter Change Papers, 30-Question Final Exam</td>
+                </tr>
+                <tr>
+                  <th class="py-3 px-4 font-bold text-brandNavy">Citation Standard</th>
+                  <td class="py-3 px-4">APA 7th Edition Formatting</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 2: Week-by-Week Assignment Breakdown -->
+        <section id="weekly-breakdown" class="space-y-5 scroll-mt-20">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">02 • Complete 6-Week Syllabus Map</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy mt-1">
+              LDR/531 Course Details: Every Week’s Assignments Explained
+            </h2>
+            <p class="mt-2 text-slate-600">
+              Because University of Phoenix runs LDR/531 in a fast-paced 6-week block, each week introduces distinct individual papers, mentor interviews, and Learning Team deliverables:
+            </p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="border border-slate-200 rounded-2xl p-5 hover:border-brandOrange transition bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrangeDark px-3 py-1 rounded-full">Week 1</span>
+                <span class="text-xs font-semibold text-slate-500">Deliverables: DISC Assessment, Quiz &amp; Discussion</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-brandNavy">Evaluating Self and Others</h3>
+              <p class="text-sm text-slate-600 mt-1.5">
+                Introduces core leadership vs. management principles within modern organizations. Students complete the <strong>DISC Behavioral Assessment</strong> to analyze personal communication tendencies, pass the Week 1 foundational quiz, and participate in substantive class discussions.
+              </p>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-5 hover:border-brandOrange transition bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrangeDark px-3 py-1 rounded-full">Week 2</span>
+                <span class="text-xs font-semibold text-slate-500">Deliverables: Mentorship Form, Worksheet &amp; Team Reflection</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-brandNavy">Theories of Leadership &amp; Learning Team Chartering</h3>
+              <p class="text-sm text-slate-600 mt-1.5">
+                Requires submitting the <strong>Mentorship Agreement Form</strong>, <strong>Mentorship Meeting Worksheet</strong>, and a <strong>Learning Team Reflection</strong>. Teams design a structured skills-gap and career-resource assessment plan evaluating each member’s strengths and growth areas.
+              </p>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-5 hover:border-brandOrange transition bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrangeDark px-3 py-1 rounded-full">Week 3</span>
+                <span class="text-xs font-semibold text-slate-500">Deliverable: Individual Leadership Style Paper</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-brandNavy">Communication and Group Behavior</h3>
+              <p class="text-sm text-slate-600 mt-1.5">
+                Students author an analytical APA paper evaluating their personal leadership style, benchmarking it against an admired executive or historical leader, and outlining an actionable development plan informed by mentor feedback.
+              </p>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-5 hover:border-brandOrange transition bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrangeDark px-3 py-1 rounded-full">Week 4</span>
+                <span class="text-xs font-semibold text-slate-500">Deliverable: 3-Scenario Conflict Resolution Paper</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-brandNavy">Motivation, Satisfaction &amp; Conflict Resolution</h3>
+              <p class="text-sm text-slate-600 mt-1.5">
+                Focuses on communication barriers, motivation theories, and negotiation frameworks across three workplace conflict scenarios. For each case, students diagnose communication breakdowns and justify specific conflict-resolution strategies.
+              </p>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-5 hover:border-brandOrange transition bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrangeDark px-3 py-1 rounded-full">Week 5</span>
+                <span class="text-xs font-semibold text-slate-500">Deliverable: Mentor Interview &amp; Performance Plan</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-brandNavy">Opportunities for Strategic Change</h3>
+              <p class="text-sm text-slate-600 mt-1.5">
+                Students interview their chosen mentor and build an applied departmental motivation and performance plan tailored to their Learning Team members’ behavioral profiles as if operating inside the mentor’s organization.
+              </p>
+            </div>
+
+            <div class="border border-slate-200 rounded-2xl p-5 hover:border-brandOrange transition bg-white">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrangeDark px-3 py-1 rounded-full">Week 6</span>
+                <span class="text-xs font-semibold text-slate-500">Deliverables: Kotter 8-Step Change Paper &amp; Final Exam</span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-brandNavy">Leading Organizational Change &amp; Final Assessment</h3>
+              <p class="text-sm text-slate-600 mt-1.5">
+                Culminates in the <strong>LDR/531 Final Examination</strong> plus a two-part <strong>Failure Analysis &amp; Change Strategy Paper</strong> applying organizational behavior theory to diagnose company failure and executing a turnaround roadmap using <strong>John Kotter’s 8-Step Change Model</strong>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Final Exam Structure -->
+        <section id="final-exam-structure" class="space-y-4 scroll-mt-20">
+          <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">03 • Exam Prep Guide</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy">
+            Structure of the LDR/531 Final Examination
+          </h2>
+
+          <div class="bg-[#1B2432] rounded-2xl p-5 sm:p-6 shadow-md border border-slate-800">
+            <svg viewBox="0 0 760 250" class="w-full h-auto" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kotter 8-Step Change Model and 30-Question Final Exam Breakdown">
+              <rect width="760" height="250" rx="14" fill="#1B2432"/>
+              <text x="24" y="34" fill="#F97316" font-size="11" font-weight="800" font-family="Inter, sans-serif">WEEK 6 CULMINATING ASSESSMENT &amp; KOTTER’S 8-STEP CHANGE ROADMAP</text>
+              <text x="736" y="34" text-anchor="end" fill="#94A3B8" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">OPEN-BOOK • SINGLE ATTEMPT</text>
+
+              <g transform="translate(24, 52)">
+                <rect width="215" height="176" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+                <text x="18" y="30" fill="#FFFFFF" font-size="13" font-weight="800" font-family="Inter, sans-serif">LDR/531 Final Exam</text>
+                <rect x="18" y="46" width="179" height="32" rx="8" fill="#1E293B"/>
+                <text x="30" y="66" fill="#F97316" font-size="12" font-weight="800" font-family="Inter, sans-serif">30 Questions</text>
+                <text x="185" y="66" text-anchor="end" fill="#CBD5E1" font-size="10" font-family="Inter, sans-serif">Multiple Choice</text>
+
+                <rect x="18" y="88" width="179" height="32" rx="8" fill="#1E293B"/>
+                <text x="30" y="108" fill="#38BDF8" font-size="12" font-weight="800" font-family="Inter, sans-serif">180 Minutes</text>
+                <text x="185" y="108" text-anchor="end" fill="#CBD5E1" font-size="10" font-family="Inter, sans-serif">Strict Timer</text>
+
+                <rect x="18" y="130" width="179" height="32" rx="8" fill="#1E293B"/>
+                <text x="30" y="150" fill="#34D399" font-size="12" font-weight="800" font-family="Inter, sans-serif">Case Logic</text>
+                <text x="185" y="150" text-anchor="end" fill="#CBD5E1" font-size="10" font-family="Inter, sans-serif">Applied Scenarios</text>
+              </g>
+
+              <g transform="translate(256, 52)">
+                <rect width="480" height="176" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+                <text x="18" y="28" fill="#FDBA74" font-size="11.5" font-weight="800" font-family="Inter, sans-serif">KOTTER’S 8-STEP CHANGE MODEL (WEEK 6 SIGNATURE PAPER)</text>
+
+                <rect x="18" y="44" width="104" height="52" rx="8" fill="#1E293B" stroke="#F97316" stroke-width="1.2"/>
+                <text x="28" y="63" fill="#F97316" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 01</text>
+                <text x="28" y="80" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Create Urgency</text>
+
+                <rect x="131" y="44" width="104" height="52" rx="8" fill="#1E293B" stroke="#F97316" stroke-width="1.2"/>
+                <text x="141" y="63" fill="#F97316" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 02</text>
+                <text x="141" y="80" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Form Coalition</text>
+
+                <rect x="244" y="44" width="104" height="52" rx="8" fill="#1E293B" stroke="#F97316" stroke-width="1.2"/>
+                <text x="254" y="63" fill="#F97316" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 03</text>
+                <text x="254" y="80" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Change Vision</text>
+
+                <rect x="357" y="44" width="104" height="52" rx="8" fill="#1E293B" stroke="#F97316" stroke-width="1.2"/>
+                <text x="367" y="63" fill="#F97316" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 04</text>
+                <text x="367" y="80" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Enlist Volunteer</text>
+
+                <rect x="18" y="108" width="104" height="52" rx="8" fill="#1E293B" stroke="#34D399" stroke-width="1.2"/>
+                <text x="28" y="127" fill="#34D399" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 05</text>
+                <text x="28" y="144" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Remove Barriers</text>
+
+                <rect x="131" y="108" width="104" height="52" rx="8" fill="#1E293B" stroke="#34D399" stroke-width="1.2"/>
+                <text x="141" y="127" fill="#34D399" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 06</text>
+                <text x="141" y="144" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Short-Term Wins</text>
+
+                <rect x="244" y="108" width="104" height="52" rx="8" fill="#1E293B" stroke="#34D399" stroke-width="1.2"/>
+                <text x="254" y="127" fill="#34D399" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 07</text>
+                <text x="254" y="144" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Sustain Change</text>
+
+                <rect x="357" y="108" width="104" height="52" rx="8" fill="#1E293B" stroke="#34D399" stroke-width="1.2"/>
+                <text x="367" y="127" fill="#34D399" font-size="10" font-weight="800" font-family="Inter, sans-serif">STEP 08</text>
+                <text x="367" y="144" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Anchor Culture</text>
+              </g>
+            </svg>
+          </div>
+
+          <p>
+            The Week 6 LDR/531 Final Exam is an individual, open-book online assessment consisting of <strong>30 multiple-choice questions</strong> with a strict <strong>3-hour time limit</strong> and a <strong>single attempt</strong>. Rather than simple vocabulary recall, questions test three applied competencies:
+          </p>
+          <ul class="space-y-3 pl-1">
+            <li class="flex items-start gap-3">
+              <span class="w-6 h-6 rounded-full bg-brandOrange/15 text-brandOrange font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+              <div>
+                <strong class="text-brandNavy">Real-World Concept Applications:</strong> Applying leadership and organizational behavior theories to multi-layered workplace scenarios.
+              </div>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-6 h-6 rounded-full bg-brandOrange/15 text-brandOrange font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+              <div>
+                <strong class="text-brandNavy">Quantitative &amp; Strategic Trade-Offs:</strong> Evaluating operational equilibrium shifts, resource allocations, and organizational performance metrics.
+              </div>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-6 h-6 rounded-full bg-brandOrange/15 text-brandOrange font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+              <div>
+                <strong class="text-brandNavy">Critical Problem-Solving &amp; Argument Evaluation:</strong> Identifying unstated managerial assumptions, spotting reasoning flaws, and weighing strategic alternatives.
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Section 4: How University-Tutors Helps Working Adults -->
+        <section id="working-adult-help" class="bg-brandCream rounded-3xl p-6 sm:p-8 border border-orange-100 space-y-5 scroll-mt-20">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div class="md:col-span-7 space-y-2">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">04 • Designed for Working Professionals</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-brandNavy">
+                How University-Tutors Supports Working Adults in LDR/531
+              </h2>
+              <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                Most University of Phoenix learners juggle full-time jobs, family shifts, and weekly Learning Team deadlines simultaneously. Our leadership specialists help you stay on schedule without sacrificing work-life balance:
+              </p>
+            </div>
+
+            <div class="md:col-span-5">
+              <div class="bg-white rounded-2xl p-2.5 border border-orange-200/80 shadow-sm overflow-hidden">
+                <img
+                  id="img-slot-working"
+                  src="https://firebasestorage.googleapis.com/v0/b/gen-lang-client-0303245370.firebasestorage.app/o/Gemini_Generated_Image_y8pn5ry8pn5ry8pn.jfif?alt=media&token=9e58732b-6753-4138-b4cb-483022c8b7e3"
+                  alt="Working professional studying online LDR/531 coursework with mentor support"
+                  onerror="this.onerror=null;this.src='https://placehold.co/600x400/FAF6F0/1B2432?text=Working+Adult+Support';"
+                  class="w-full h-48 sm:h-52 object-cover rounded-xl"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-orange-100">
+              <h3 class="font-display font-bold text-brandNavy text-base">1-on-1 Concept &amp; Exam Coaching</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Book evening or weekend <a href="#tutoring" onclick="showToast('Service Link → /tutoring')" class="text-brandOrange font-bold underline">1-on-1 Live Tutoring</a> to review Kotter’s 8-step change framework, organizational behavior models, and timed practice questions before your final attempt.
+              </p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-orange-100">
+              <h3 class="font-display font-bold text-brandNavy text-base">6-Week Milestone &amp; Rubric Tracking</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Stay ahead of weekly discussion posts, mentor worksheets, and Learning Team deadlines through structured <a href="#coursework-management" onclick="showToast('Service Link → /coursework-management')" class="text-brandOrange font-bold underline">Coursework Management</a>.
+              </p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-orange-100">
+              <h3 class="font-display font-bold text-brandNavy text-base">Case Study &amp; Paper Outlining</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Get targeted <a href="#assignment-help" onclick="showToast('Service Link → /assignment-help')" class="text-brandOrange font-bold underline">Assignment Help</a> structuring your Week 3 leadership comparison, Week 4 conflict scenarios, and Week 6 failure analysis.
+              </p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-orange-100">
+              <h3 class="font-display font-bold text-brandNavy text-base">APA 7th Citation &amp; Originality Polish</h3>
+              <p class="text-sm text-slate-600 mt-1">
+                Ensure every paper includes peer-reviewed scholarly citations and clean APA formatting with <a href="#essay-referencing" onclick="showToast('Service Link → /essay-referencing-checks')" class="text-brandOrange font-bold underline">Essay &amp; Referencing Checks</a>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 5: Cross-Course Internal Linking -->
+        <section id="phoenix-courses" class="space-y-6 scroll-mt-20">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">05 • Related Courses &amp; Directory</span>
+            <h2 class="font-display text-2xl font-extrabold text-brandNavy mt-1">
+              Other Popular University of Phoenix Online Courses We Support
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Click any course code below to load its curriculum guide or request specialist support:
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <a href="#qrb-501" onclick="selectCourse('University of Phoenix - QRB/501 Quantitative Reasoning for Business')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>QRB/501</strong> Quantitative Reasoning</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#hrm-531" onclick="selectCourse('University of Phoenix - HRM/531 Human Capital Management')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>HRM/531</strong> Human Capital Mgmt</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#law-531" onclick="selectCourse('University of Phoenix - LAW/531 Business Law')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>LAW/531</strong> Business Law</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#ops-571" onclick="selectCourse('University of Phoenix - OPS/571 Operations Management')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>OPS/571</strong> Operations Mgmt</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#fin-571" onclick="selectCourse('University of Phoenix - FIN/571 Corporate Finance')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>FIN/571</strong> Corporate Finance</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#mkt-571" onclick="selectCourse('University of Phoenix - MKT/571 Marketing')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>MKT/571</strong> Marketing</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#eco-561" onclick="selectCourse('University of Phoenix - ECO/561 Economics')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>ECO/561</strong> Economics</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#qnt-561" onclick="selectCourse('University of Phoenix - QNT/561 Applied Business Research & Statistics')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>QNT/561</strong> Business Statistics</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+            <a href="#acc-561" onclick="selectCourse('University of Phoenix - ACC/561 Accounting')" class="p-3.5 rounded-xl border border-slate-200 hover:border-brandOrange hover:bg-brandCream/50 font-semibold text-brandNavy transition flex items-center justify-between">
+              <span><strong>ACC/561</strong> Accounting</span>
+              <span class="text-brandOrange">→</span>
+            </a>
+          </div>
+
+          <div id="other-universities" class="pt-4 border-t border-slate-200 space-y-3">
+            <h3 class="font-display text-lg font-bold text-brandNavy">
+              Popular Online Courses Across Other U.S. Universities
+            </h3>
+            <div class="flex flex-wrap gap-2 text-xs font-semibold">
+              <a href="#pjm-5900" onclick="selectCourse('Northeastern University - PJM 5900 Foundations of Project Management')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Northeastern: PJM 5900 Project Management</a>
+              <a href="#cs-6515" onclick="selectCourse('Georgia Tech - CS 6515 Graduate Algorithms')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">Georgia Tech: CS 6515 Algorithms</a>
+              <a href="#mba-500" onclick="selectCourse('UIUC iMBA - MBA 500 Issues in Business')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">UIUC: MBA 500 Issues in Business</a>
+              <a href="#wgu-c949" onclick="selectCourse('WGU - C949 Data Structures and Algorithms I')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">WGU: C949 Data Structures</a>
+              <a href="#bus-540" onclick="selectCourse('BUS 540 Organizational Behavior')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">BUS 540 Organizational Behavior</a>
+              <a href="#bus-550" onclick="selectCourse('BUS 550 Financial Management')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">BUS 550 Financial Management</a>
+              <a href="#nr-707" onclick="selectCourse('NR 707 DNP Project & Practicum III')" class="bg-slate-100 hover:bg-orange-100 text-brandNavy hover:text-brandOrangeDark px-3 py-2 rounded-lg transition">NR 707 DNP Project &amp; Practicum III</a>
+            </div>
+            <div class="md:col-span-5">
+              <div class="bg-brandCream/80 rounded-2xl p-4 border border-orange-200/80 shadow-2xs">
+                <svg viewBox="0 0 380 260" class="w-full h-auto" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="University of Phoenix 5-Step Online Enrollment Portal Roadmap">
+                  <rect width="380" height="260" rx="14" fill="#FFFFFF"/>
+                  <rect x="16" y="14" width="348" height="32" rx="8" fill="#1B2432"/>
+                  <text x="30" y="34" fill="#FFFFFF" font-size="10.5" font-weight="800" font-family="Inter, sans-serif">UOP ONLINE PORTAL ONBOARDING</text>
+                  <circle cx="346" cy="30" r="5" fill="#10B981"/>
+
+                  <line x1="42" y1="68" x2="42" y2="226" stroke="#FDBA74" stroke-width="2.5" stroke-dasharray="4 3"/>
+
+                  <circle cx="42" cy="70" r="11" fill="#F97316"/>
+                  <text x="42" y="74" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800" font-family="Inter, sans-serif">1</text>
+                  <rect x="64" y="56" width="296" height="28" rx="7" fill="#FFF7ED"/>
+                  <text x="76" y="74" fill="#1B2432" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Submit Online Graduate Application</text>
+
+                  <circle cx="42" cy="109" r="11" fill="#F97316"/>
+                  <text x="42" y="113" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800" font-family="Inter, sans-serif">2</text>
+                  <rect x="64" y="95" width="296" height="28" rx="7" fill="#F8FAFC"/>
+                  <text x="76" y="113" fill="#1B2432" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Verify Bachelor’s Transcripts &amp; Credits</text>
+
+                  <circle cx="42" cy="148" r="11" fill="#F97316"/>
+                  <text x="42" y="152" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800" font-family="Inter, sans-serif">3</text>
+                  <rect x="64" y="134" width="296" height="28" rx="7" fill="#FFF7ED"/>
+                  <text x="76" y="152" fill="#1B2432" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Select Monthly LDR/531 Cohort Start</text>
+
+                  <circle cx="42" cy="187" r="11" fill="#F97316"/>
+                  <text x="42" y="191" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800" font-family="Inter, sans-serif">4</text>
+                  <rect x="64" y="173" width="296" height="28" rx="7" fill="#F8FAFC"/>
+                  <text x="76" y="191" fill="#1B2432" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">Confirm Employer Tuition / FAFSA Aid</text>
+
+                  <circle cx="42" cy="226" r="11" fill="#10B981"/>
+                  <text x="42" y="230" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800" font-family="Inter, sans-serif">✓</text>
+                  <rect x="64" y="212" width="296" height="28" rx="7" fill="#ECFDF5"/>
+                  <text x="76" y="230" fill="#065F46" font-size="10.5" font-weight="800" font-family="Inter, sans-serif">Launch Blackboard Ultra &amp; Week 1 DISC</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 7: Interactive Course FAQs -->
+        <section id="course-faqs" class="space-y-4 scroll-mt-20">
+          <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">07 • Frequently Asked Questions</span>
+          <h2 class="font-display text-2xl font-extrabold text-brandNavy">
+            FAQs for University of Phoenix LDR/531 Students
+          </h2>
+
+          <div class="space-y-3">
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5" open>
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>Can you do my coursework?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes, our leadership specialists can handle your full LDR/531 coursework—including weekly DISC reflections, Learning Team worksheets, APA papers, and final exam prep—on your schedule.
+              </p>
+            </details>
+
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5" open>
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>Do you complete assignments for online classes?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes, you can hire one of our experts to complete your assignments related to your online classes.
+              </p>
+            </details>
+
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5">
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>I am doing a part-time job and am not able to attend my LDR/531 online classes. Will you do it for me?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes, we will do your LDR/531 online class on your behalf. Just share your course details and deadlines, and our specialist will manage the weekly milestones for you.
+              </p>
+            </details>
+
+            <details class="group bg-brandCream/70 border border-orange-100 rounded-2xl p-5">
+              <summary class="font-display font-bold text-brandNavy cursor-pointer flex items-center justify-between">
+                <span>Do you also help with Learning Team reflections and Kotter’s 8-Step Change paper?</span>
+                <span class="text-brandOrange font-extrabold">+</span>
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Yes. Our tutors cover individual sections of your Week 2 Learning Team charter, Week 5 mentor-interview performance plan, and Week 6 organizational failure analysis using Kotter’s 8-step change framework and APA 7th citations.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <!-- Section 8: Organized Relevant LDR/531 Coursework Keywords (In-Page, No Footer) -->
+        <section id="ldr531-related-keywords" class="bg-slate-50 rounded-3xl p-6 sm:p-8 border border-slate-200/80 space-y-6">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandOrange">08 • Related Coursework Topics</span>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-brandNavy mt-1">
+              Popular LDR/531 Assignments &amp; Related UoP Coursework
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs">
+            <!-- Group 1: LDR/531 Weekly Assignments -->
+            <div class="space-y-2.5">
+              <h3 class="font-display font-extrabold uppercase tracking-wider text-brandNavy border-b border-slate-200 pb-2">
+                LDR/531 Weekly Deliverables
+              </h3>
+              <ul class="space-y-2 text-slate-600 font-medium">
+                <li><button type="button" onclick="selectCourse('LDR/531 Week 1 DISC Behavioral Assessment')" class="text-left hover:text-brandOrange transition cursor-pointer">LDR/531 DISC Behavioral Assessment</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 Week 2 Mentorship & Learning Team Reflection')" class="text-left hover:text-brandOrange transition cursor-pointer">LDR/531 Learning Team Reflection</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 Week 3 Leadership Style Comparison Paper')" class="text-left hover:text-brandOrange transition cursor-pointer">Leadership Style Comparison Paper</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 Week 4 Conflict Resolution Paper')" class="text-left hover:text-brandOrange transition cursor-pointer">3-Scenario Conflict Resolution Paper</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 Week 5 Mentor Interview Performance Plan')" class="text-left hover:text-brandOrange transition cursor-pointer">Mentor Interview &amp; Performance Plan</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 Week 6 Kotter 8-Step Change Paper')" class="text-left hover:text-brandOrange transition cursor-pointer">Kotter’s 8-Step Change Paper</button></li>
+              </ul>
+            </div>
+
+            <!-- Group 2: LDR/531 Study & Exam Keywords -->
+            <div class="space-y-2.5">
+              <h3 class="font-display font-extrabold uppercase tracking-wider text-brandNavy border-b border-slate-200 pb-2">
+                LDR/531 Coursework &amp; Exam Prep
+              </h3>
+              <ul class="space-y-2 text-slate-600 font-medium">
+                <li><button type="button" onclick="selectCourse('LDR/531 Organizational Leadership Coursework Help')" class="text-left hover:text-brandOrange transition cursor-pointer">LDR/531 Organizational Leadership Help</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 30-Question Final Exam Prep')" class="text-left hover:text-brandOrange transition cursor-pointer">LDR/531 30-Question Final Exam Prep</button></li>
+                <li><button type="button" onclick="selectCourse('University of Phoenix LDR/531 Study Guide')" class="text-left hover:text-brandOrange transition cursor-pointer">University of Phoenix LDR/531 Study Guide</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 APA 7th Edition Paper Formatting')" class="text-left hover:text-brandOrange transition cursor-pointer">LDR/531 APA 7th Paper Formatting</button></li>
+                <li><button type="button" onclick="selectCourse('LDR/531 Failure Analysis & Change Strategy')" class="text-left hover:text-brandOrange transition cursor-pointer">Failure Analysis &amp; Change Strategy Paper</button></li>
+              </ul>
+            </div>
+
+            <!-- Group 3: Sibling UoP MBA Courses -->
+            <div class="space-y-2.5">
+              <h3 class="font-display font-extrabold uppercase tracking-wider text-brandNavy border-b border-slate-200 pb-2">
+                Related UoP MBA Courses
+              </h3>
+              <ul class="space-y-2 text-slate-600 font-medium">
+                <li><button type="button" onclick="selectCourse('University of Phoenix - QRB/501 Quantitative Reasoning')" class="text-left hover:text-brandOrange transition cursor-pointer">QRB/501 Quantitative Reasoning</button></li>
+                <li><button type="button" onclick="selectCourse('University of Phoenix - HRM/531 Human Capital Management')" class="text-left hover:text-brandOrange transition cursor-pointer">HRM/531 Human Capital Management</button></li>
+                <li><button type="button" onclick="selectCourse('University of Phoenix - LAW/531 Business Law')" class="text-left hover:text-brandOrange transition cursor-pointer">LAW/531 Business Law</button></li>
+                <li><button type="button" onclick="selectCourse('University of Phoenix - FIN/571 Corporate Finance')" class="text-left hover:text-brandOrange transition cursor-pointer">FIN/571 Corporate Finance</button></li>
+                <li><button type="button" onclick="selectCourse('University of Phoenix - OPS/571 Operations Management')" class="text-left hover:text-brandOrange transition cursor-pointer">OPS/571 Operations Management</button></li>
+                <li><button type="button" onclick="selectCourse('University of Phoenix - MKT/571 Marketing')" class="text-left hover:text-brandOrange transition cursor-pointer">MKT/571 Marketing</button></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Compact Tag Pills -->
+          <div class="pt-4 border-t border-slate-200/80 flex flex-wrap items-center gap-2 text-[11px]">
+            <span class="font-extrabold uppercase tracking-wider text-slate-400 mr-1">Quick Tags:</span>
+            <button type="button" onclick="selectCourse('LDR/531 Week 1 DISC Reflection')" class="bg-white hover:bg-brandOrange text-brandNavy hover:text-white border border-slate-200 px-3 py-1 rounded-lg font-semibold transition cursor-pointer">LDR/531 DISC Reflection</button>
+            <button type="button" onclick="selectCourse('LDR/531 Mentorship Agreement Worksheet')" class="bg-white hover:bg-brandOrange text-brandNavy hover:text-white border border-slate-200 px-3 py-1 rounded-lg font-semibold transition cursor-pointer">Mentorship Worksheet</button>
+            <button type="button" onclick="selectCourse('LDR/531 Kotter 8-Step Change Model')" class="bg-white hover:bg-brandOrange text-brandNavy hover:text-white border border-slate-200 px-3 py-1 rounded-lg font-semibold transition cursor-pointer">Kotter’s 8-Step Change Model</button>
+            <button type="button" onclick="selectCourse('University of Phoenix MBA Leadership Coursework')" class="bg-white hover:bg-brandOrange text-brandNavy hover:text-white border border-slate-200 px-3 py-1 rounded-lg font-semibold transition cursor-pointer">UoP MBA Leadership</button>
+            <button type="button" onclick="selectCourse('LDR/531 Blackboard Ultra Weekly Help')" class="bg-white hover:bg-brandOrange text-brandNavy hover:text-white border border-slate-200 px-3 py-1 rounded-lg font-semibold transition cursor-pointer">Blackboard Ultra LDR/531</button>
+          </div>
+        </section>
+
+      </article>
+
+      <!-- Right 4 Cols: Sticky Student Trust, Sample Preview & Quick Action Sidebar -->
+      <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-16">
+
+        <!-- Student Review Card -->
+        <div class="bg-brandCream rounded-2xl p-6 border border-orange-100">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-brandOrange">Verified Student Feedback</span>
+            <span class="text-amber-500 text-sm font-bold">★★★★★ 4.9</span>
+          </div>
+          <p class="text-sm text-slate-700 italic leading-relaxed">
+            “Working 45 hours a week while taking LDR/531 was overwhelming until I matched with a tutor here. They walked me through Kotter’s 8-step paper rubric and APA formatting step by step.”
+          </p>
+          <p class="text-xs font-bold text-brandNavy mt-3">— Amell R., Working MBA Student</p>
+        </div>
+
+        <!-- Sample Rubric & Study Guide Preview Card -->
+        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-slate-100 text-brandNavy px-2.5 py-1 rounded-md">
+            Recent Reference Guide
+          </span>
+          <h3 class="font-display font-bold text-brandNavy text-base">
+            Kotter’s 8-Step Organizational Change Framework (APA 7th Outline)
+          </h3>
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <div>
+              <span class="text-slate-400 block">Length</span>
+              <span class="font-bold text-brandNavy">1,850 Words</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block">Course Fit</span>
+              <span class="font-bold text-brandNavy">LDR/531 Week 6</span>
+            </div>
+          </div>
+          <button type="button" onclick="showToast('Sample Rubric Outline requested — enter your email in the top form to receive a copy.')"
+            class="w-full py-2.5 px-4 rounded-xl border-2 border-brandNavy text-brandNavy hover:bg-brandNavy hover:text-white font-bold text-xs transition">
+            Request Free Study Outline →
+          </button>
+        </div>
+
+        <!-- Sticky Direct Help Card -->
+        <div class="bg-brandNavy text-white rounded-2xl p-6 shadow-lg space-y-3">
+          <h3 class="font-display font-bold text-lg">Need Urgent LDR/531 Help?</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Upload your weekly prompt or rubric and get paired with an Organizational Leadership tutor in minutes.
+          </p>
+          <a href="#instant-intake" class="block text-center bg-brandOrange hover:bg-brandOrangeDark text-white font-bold text-xs py-3 px-4 rounded-xl transition">
+            Submit Your Deadline ↑
+          </a>
+        </div>
+
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-brandNavy text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-xl border border-slate-700">
+    <p id="toastMessage" class="font-medium"></p>
+  </div>
+
+  <script>
+    function triggerImageUpload(slotId) {
+      const input = document.getElementById('upload-' + slotId);
+      if (input) input.click();
+    }
+
+    function previewUploadedImage(event, imgId, overlayId) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.getElementById(imgId);
+        if (img) img.src = e.target.result;
+        showToast('Image preview updated for ' + imgId.replace('img-', '').toUpperCase() + '.');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function selectCourse(courseTitle) {
+      const field = document.getElementById('courseField');
+      if (field) field.value = courseTitle;
+      showToast('Selected: ' + courseTitle + ' — scroll up to submit your deadline.');
+    }
+
+    function handleQuickQuote(e) {
+      e.preventDefault();
+      const course = document.getElementById('courseField').value;
+      const deadline = document.getElementById('deadlineField').value || 'Upcoming Deadline';
+      showToast('Quote request received for ' + course + ' (Deadline: ' + deadline + ').');
+    }
+
+    function openWhatsApp() {
+      const course = document.getElementById('courseField').value;
+      showToast('WhatsApp Ready: "Hi University-Tutors, I need help with ' + course + '."');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+  </script>
+</body>
+</html>

@@ -1,21 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  GraduationCap,
   Menu,
   X,
   User as UserIcon,
-  LogOut,
   ChevronDown,
+  ChevronRight,
+  Globe,
 } from 'lucide-react';
 import { User, UserRole } from '../types';
-import { resolveDedicatedServiceRoute, isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
-import { SUPPORTED_COUNTRIES } from '../data/supportedCountries';
+import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 import {
   ServicesDropdownPanel,
-  ToolsDropdownPanel,
+  MyUniversityMegaMenu,
+  FeaturesToolsMegaMenu,
   MobileNavigationDrawer,
 } from './HeaderMenus';
-import PWAInstallButton from './PWAInstallButton';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -28,6 +28,8 @@ interface HeaderProps {
   onOpenBecomeTutor?: () => void;
 }
 
+type DesktopDropdownId = 'services' | 'universities' | 'tools' | null;
+
 const NAV_LINKS = [
   { name: 'Home', view: 'home' },
   { name: 'Get a Quote', view: 'get-a-quote' },
@@ -39,7 +41,6 @@ const NAV_LINKS = [
 
 export default function Header({
   currentUser,
-  isSessionInitialized = true,
   activeView,
   onNavigate,
   onLogout,
@@ -47,399 +48,569 @@ export default function Header({
   onOpenBecomeTutor,
 }: HeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isServicesDropdownOpen, setIsServicesDropdownOpen] = useState(false);
-  const [isToolsDropdownOpen, setIsToolsDropdownOpen] = useState(false);
-  const [isMdUp, setIsMdUp] = useState<boolean>(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 768px)').matches
-      : true
-  );
+  const [openDropdown, setOpenDropdown] = useState<DesktopDropdownId>(null);
+  const [isReferModalOpen, setIsReferModalOpen] = useState(false);
+  const [referCountryIso, setReferCountryIso] = useState('US');
+  const [referFriendPhone, setReferFriendPhone] = useState('');
+  const [referFriendPhoneFull, setReferFriendPhoneFull] = useState('');
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isLgUp, setIsLgUp] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(min-width: 1024px)').matches
       : true
   );
 
+  const headerRef = useRef<HTMLElement | null>(null);
+  const closeMenuTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mdMql = window.matchMedia('(min-width: 768px)');
     const lgMql = window.matchMedia('(min-width: 1024px)');
-    setIsMdUp(mdMql.matches);
     setIsLgUp(lgMql.matches);
-    const onMd = (e: MediaQueryListEvent) => setIsMdUp(e.matches);
     const onLg = (e: MediaQueryListEvent) => setIsLgUp(e.matches);
-    mdMql.addEventListener('change', onMd);
     lgMql.addEventListener('change', onLg);
     return () => {
-      mdMql.removeEventListener('change', onMd);
       lgMql.removeEventListener('change', onLg);
     };
   }, []);
 
-  const handleLinkClick = (view: string) => {
-    onNavigate(view);
-    setIsMenuOpen(false);
-    setIsServicesDropdownOpen(false);
-    setIsToolsDropdownOpen(false);
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenDropdown(null);
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+      if (closeMenuTimerRef.current) {
+        clearTimeout(closeMenuTimerRef.current);
+      }
+    };
+  }, []);
+
+  const cancelCloseAll = () => {
+    if (closeMenuTimerRef.current) {
+      clearTimeout(closeMenuTimerRef.current);
+      closeMenuTimerRef.current = null;
+    }
   };
 
+  const scheduleCloseAll = () => {
+    cancelCloseAll();
+    closeMenuTimerRef.current = setTimeout(() => {
+      setOpenDropdown(null);
+    }, 180);
+  };
+
+  const openMenu = (menu: Exclude<DesktopDropdownId, null>) => {
+    cancelCloseAll();
+    setOpenDropdown(menu);
+  };
+
+  const toggleMenu = (menu: Exclude<DesktopDropdownId, null>) => {
+    cancelCloseAll();
+    setOpenDropdown((prev) => (prev === menu ? null : menu));
+  };
+
+  const closeAllDropdowns = () => {
+    cancelCloseAll();
+    setOpenDropdown(null);
+  };
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3000);
+  };
+
+  const handleLinkClick = (view: string, e?: React.MouseEvent) => {
+    if (e && !isModifiedAnchorClick(e)) {
+      e.preventDefault();
+    }
+    onNavigate(view);
+    setIsMenuOpen(false);
+    closeAllDropdowns();
+  };
+
+  const handleReferSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const friendContact = referFriendPhoneFull || 'your friend';
+    setIsReferModalOpen(false);
+    setReferCountryIso('US');
+    setReferFriendPhone('');
+    setReferFriendPhoneFull('');
+    showToast(`Referral invite sent to ${friendContact}! Earn $2,000 bonus.`);
+  };
+
+  const isServicesActive =
+    openDropdown === 'services' ||
+    activeView === 'services' ||
+    activeView.startsWith('service-');
+
+  const isUniversitiesActive =
+    openDropdown === 'universities' ||
+    activeView === 'myuniversity' ||
+    activeView === 'uop-hub' ||
+    activeView === 'uop-ldr-531' ||
+    activeView.startsWith('myuniversity-hub:') ||
+    activeView.startsWith('uop-course:') ||
+    activeView.startsWith('uop-subpage:') ||
+    activeView.startsWith('uni-course:') ||
+    activeView.startsWith('uni-subpage:');
+
+  const isToolsActive =
+    openDropdown === 'tools' ||
+    activeView === 'tools' ||
+    activeView.startsWith('tools/');
+
+  const isBlogActive =
+    activeView === 'blog' ||
+    activeView.startsWith('blog-') ||
+    activeView.startsWith('blog/');
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-orange-100/60" id="main-header">
-      {/* Top Banner with Online Counter & Brand Promise */}
-      <div className="bg-gray-900 text-white text-[11px] font-mono py-1.5 px-3 sm:px-4 z-50">
-        <div className="max-w-7xl mx-auto flex items-center gap-2 sm:gap-4 w-full justify-between">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap">
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block shrink-0"></span>
-              <span>{studentsOnline} students online</span>
-            </div>
-            {isMdUp && (
-              <>
-                <span className="hidden md:inline text-gray-500 shrink-0">|</span>
-                <div className="hidden md:flex items-center gap-1.5 text-gray-200 shrink-0">
-                  <span className="text-gray-300">🔥 Regional Online Tutoring:</span>
-                  {SUPPORTED_COUNTRIES.map((c) => (
-                    <a
-                      key={c.slug}
-                      id={`header-country-${c.slug}`}
-                      href={`/online-tutoring-${c.slug}`}
-                      title={`Online Tutoring in ${c.fullName} (${c.currencyCode})`}
-                      onClick={(e) => {
-                        if (!isModifiedAnchorClick(e)) {
-                          e.preventDefault();
-                          handleLinkClick(`online-tutoring-${c.slug}`);
-                        }
-                      }}
-                      className="hover:text-orange-400 hover:underline cursor-pointer text-[10px] font-sans px-1 shrink-0"
-                    >
-                      {c.countryCode === 'US' ? 'USA' : c.countryCode === 'GB' ? 'UK' : c.countryCode === 'AE' ? 'UAE' : c.countryCode} {c.flag}
-                    </a>
-                  ))}
-                </div>
-              </>
-            )}
+    <>
+      {/* TOP UTILITY BAR */}
+      <div className="bg-slate-950 text-slate-300 text-[11px] sm:text-xs border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-8 sm:h-9 flex items-center justify-between">
+          {/* Live Status */}
+          <div className="flex items-center gap-1.5 sm:gap-2 truncate">
+            <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500 shrink-0"></span>
+            <span className="font-medium text-white truncate">{studentsOnline} students online</span>
+            <span className="hidden lg:inline text-slate-600">|</span>
+            <span className="hidden lg:inline text-slate-400 truncate">
+              24/7 Academic Mentorship across UK, US, CA, AU, NZ, IE &amp; GCC
+            </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden xl:flex items-center gap-1.5 text-gray-300 shrink-0 text-[10px]">
-              <span>🌐 Language:</span>
-              <a
-                href="/"
-                onClick={(e) => {
-                  if (!isModifiedAnchorClick(e)) {
-                    e.preventDefault();
-                    handleLinkClick('home');
-                  }
-                }}
-                className="hover:text-white underline"
-              >
-                EN
-              </a>
-              <span>|</span>
-              <a
-                href="/de/online-nachhilfe"
-                onClick={(e) => {
-                  if (!isModifiedAnchorClick(e)) {
-                    e.preventDefault();
-                    handleLinkClick('localized-de');
-                  }
-                }}
-                className="hover:text-white underline"
-              >
-                Deutsch
-              </a>
-              <span>|</span>
-              <a
-                href="/fr/soutien-universitaire"
-                onClick={(e) => {
-                  if (!isModifiedAnchorClick(e)) {
-                    e.preventDefault();
-                    handleLinkClick('localized-fr');
-                  }
-                }}
-                className="hover:text-white underline"
-              >
-                Français
-              </a>
-              <span>|</span>
-              <a
-                href="/ar/online-tutoring"
-                onClick={(e) => {
-                  if (!isModifiedAnchorClick(e)) {
-                    e.preventDefault();
-                    handleLinkClick('localized-ar');
-                  }
-                }}
-                className="hover:text-white underline"
-              >
-                العربية
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="container mx-auto px-4 lg:px-5 xl:px-8 max-w-7xl">
-        <div className="flex h-16 lg:h-20 items-center justify-between gap-3 xl:gap-6">
-          {/* Logo Brand Identity */}
-          <a
-            id="logo-home-nav"
-            href="/"
-            onClick={(e) => {
-              if (!isModifiedAnchorClick(e)) {
-                e.preventDefault();
-                handleLinkClick('home');
-              }
-            }}
-            className="flex items-center cursor-pointer py-1 pr-2 min-h-[44px] group select-none text-left shrink-0"
-          >
-            <picture className="shrink-0 block aspect-[220/84] h-9 sm:h-11 lg:h-10 xl:h-12">
-              <source type="image/avif" srcSet="/logo-440.avif" />
-              <source
-                type="image/webp"
-                srcSet="/logo-220.webp 220w, /logo-440.webp 440w"
-                sizes="(max-width: 640px) 140px, 220px"
+          {/* Direct Language Links & Account */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <nav aria-label="Language Portals" className="flex items-center gap-1 sm:gap-1.5">
+              <Globe
+                className="hidden sm:inline-block w-3 h-3 text-orange-400 shrink-0 mr-0.5"
+                aria-hidden="true"
               />
-              <img
-                src="/logo.webp"
-                alt="Uni Tutors"
-                width={220}
-                height={84}
-                loading="eager"
-                decoding="sync"
-                fetchPriority="high"
-                className="h-full w-auto aspect-[220/84] max-w-[165px] sm:max-w-[195px] lg:max-w-[165px] xl:max-w-[210px] object-contain transition-transform group-hover:scale-102"
-              />
-            </picture>
-          </a>
-
-          {/* Desktop Navigation Links */}
-          {isLgUp && (
-            <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 shrink-0">
-              <a
-                id="nav-home"
-                href="/"
-                onClick={(e) => {
-                  if (!isModifiedAnchorClick(e)) {
-                    e.preventDefault();
-                    handleLinkClick('home');
-                  }
-                }}
-                className={`text-[13px] xl:text-sm font-semibold tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center min-h-[44px] ${
-                  activeView === 'home'
-                    ? 'text-orange-650 border-b-2 border-orange-650'
-                    : 'text-gray-700 hover:text-orange-650'
-                }`}
-              >
-                Home
-              </a>
-
-              {/* Services Dropdown */}
-              <div
-                className="relative group shrink-0"
-                onMouseLeave={() => setIsServicesDropdownOpen(false)}
-              >
-                <button
-                  type="button"
-                  id="nav-services-dropdown"
-                  aria-expanded={isServicesDropdownOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setIsServicesDropdownOpen(!isServicesDropdownOpen)}
-                  onMouseEnter={() => {
-                    setIsServicesDropdownOpen(true);
-                  }}
-                  className={`text-[13px] xl:text-sm font-semibold tracking-wide transition-colors cursor-pointer flex items-center gap-1 min-h-[44px] whitespace-nowrap shrink-0 ${
-                    activeView === 'services' ||
-                    Boolean(resolveDedicatedServiceRoute(activeView)) ||
-                    activeView === 'specialized-service' ||
-                    activeView.startsWith('assignment-guidance') ||
-                    activeView.startsWith('coursework-tutoring') ||
-                    activeView.startsWith('writing-tutoring')
-                      ? 'text-orange-650 border-b-2 border-orange-650'
-                      : 'text-gray-700 hover:text-orange-650'
-                  }`}
-                >
-                  <span>Services</span>
-                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                </button>
-
-                {isServicesDropdownOpen && (
-                  <ServicesDropdownPanel
-                    activeView={activeView}
-                    onLinkClick={handleLinkClick}
-                  />
-                )}
-              </div>
-
-              {/* Free Tools Dropdown */}
-              <div
-                className="relative group shrink-0"
-                onMouseLeave={() => setIsToolsDropdownOpen(false)}
-              >
-                <button
-                  type="button"
-                  id="nav-tools-dropdown"
-                  aria-expanded={isToolsDropdownOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setIsToolsDropdownOpen(!isToolsDropdownOpen)}
-                  onMouseEnter={() => {
-                    setIsToolsDropdownOpen(true);
-                  }}
-                  className={`text-[13px] xl:text-sm font-semibold tracking-wide transition-colors cursor-pointer flex items-center gap-1 min-h-[44px] whitespace-nowrap shrink-0 ${
-                    activeView === 'tools' || activeView.startsWith('tools/')
-                      ? 'text-orange-650 border-b-2 border-orange-650'
-                      : 'text-gray-700 hover:text-orange-650'
-                  }`}
-                >
-                  <span>Free Tools</span>
-                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                </button>
-
-                {isToolsDropdownOpen && (
-                  <ToolsDropdownPanel
-                    activeView={activeView}
-                    onLinkClick={handleLinkClick}
-                  />
-                )}
-              </div>
-
-              {NAV_LINKS.filter((l) => l.view !== 'home').map((link) => {
-                const isActive =
-                  activeView === link.view ||
-                  (link.view === 'blog' && (activeView.startsWith('blog-') || activeView.startsWith('blog/')));
+              {[
+                {
+                  label: 'DE',
+                  title: 'Deutsch (/de)',
+                  href: '/de/online-nachhilfe',
+                  view: 'localized-de',
+                  activePrefixes: ['localized-de', 'services-de', 'service-de-'],
+                },
+                {
+                  label: 'FR',
+                  title: 'Français (/fr)',
+                  href: '/fr/soutien-universitaire',
+                  view: 'localized-fr',
+                  activePrefixes: ['localized-fr', 'services-fr', 'service-fr-'],
+                },
+                {
+                  label: 'AR',
+                  title: 'العربية (/ar)',
+                  href: '/ar/online-tutoring',
+                  view: 'localized-ar',
+                  activePrefixes: ['localized-ar', 'services-ar', 'service-ar-'],
+                },
+                {
+                  label: 'ES',
+                  title: 'Español (/es)',
+                  href: '/es/services',
+                  view: 'services-es',
+                  activePrefixes: ['services-es', 'service-es-'],
+                },
+              ].map((lang) => {
+                const isLangActive = lang.activePrefixes.some(
+                  (p) => activeView === p || activeView.startsWith(p)
+                );
                 return (
                   <a
-                    key={link.view}
-                    id={`nav-${link.view}`}
-                    href={`/${link.view}`}
-                    onClick={(e) => {
-                      if (!isModifiedAnchorClick(e)) {
-                        e.preventDefault();
-                        handleLinkClick(link.view);
-                      }
-                    }}
-                    className={`text-[13px] xl:text-sm font-semibold tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center min-h-[44px] ${
-                      isActive
-                        ? 'text-orange-650 border-b-2 border-orange-650'
-                        : 'text-gray-700 hover:text-orange-650'
+                    key={lang.label}
+                    href={lang.href}
+                    title={lang.title}
+                    onClick={(e) => handleLinkClick(lang.view, e)}
+                    className={`px-1.5 py-0.5 rounded text-[10.5px] sm:text-[11px] font-bold tracking-wide transition cursor-pointer ${
+                      isLangActive
+                        ? 'bg-orange-600 text-white'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
                     }`}
                   >
-                    {link.name}
+                    {lang.label}
                   </a>
                 );
               })}
             </nav>
-          )}
 
-          {/* Right Action buttons */}
-          {isLgUp && (
-            <div className="hidden lg:flex items-center gap-2 xl:gap-2.5 shrink-0 min-w-[260px] justify-end">
-              {!isSessionInitialized && !currentUser ? (
-                <div
-                  className="w-[260px] xl:w-[295px] h-11 rounded-xl bg-slate-100/70 animate-pulse"
-                  aria-hidden="true"
-                />
-              ) : currentUser ? (
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    id="dashboard-header-nav"
-                    onClick={() => handleLinkClick('dashboard')}
-                    className="bg-gray-100 hover:bg-orange-50 text-gray-800 hover:text-orange-650 flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl transition-all cursor-pointer border border-transparent hover:border-orange-100 text-xs font-semibold whitespace-nowrap shrink-0"
-                  >
-                    <UserIcon className="w-4 h-4 text-orange-650 shrink-0" />
-                    <span>My Dashboard ({currentUser.role})</span>
-                  </button>
-                  <button
-                    type="button"
-                    id="logout-header-btn"
-                    onClick={onLogout}
-                    className="text-gray-600 hover:text-red-600 p-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-gray-150 transition-colors cursor-pointer shrink-0"
-                    title="Logout Session"
-                    aria-label="Logout Session"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 xl:gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    id="nav-join-login"
-                    onClick={() => handleLinkClick('auth')}
-                    className="text-xs xl:text-[13px] font-semibold text-gray-700 hover:text-orange-650 transition-colors cursor-pointer px-3 py-2 min-h-[44px] whitespace-nowrap shrink-0"
-                  >
-                    Sign In
-                  </button>
-                  <a
-                    id="nav-join-find"
-                    href="/tutors"
-                    onClick={(e) => {
-                      if (!isModifiedAnchorClick(e)) {
-                        e.preventDefault();
-                        handleLinkClick('tutors');
-                      }
-                    }}
-                    className="bg-orange-600 hover:bg-orange-700 text-white font-bold text-[11px] xl:text-xs tracking-wider uppercase px-3 xl:px-4 py-2 min-h-[44px] rounded-xl shadow-md shadow-orange-500/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
-                  >
-                    Find a Tutor
-                  </a>
-                  <button
-                    type="button"
-                    id="nav-become-tutor-btn"
-                    onClick={() => {
-                      if (onOpenBecomeTutor) onOpenBecomeTutor();
-                    }}
-                    className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] xl:text-xs tracking-wider uppercase px-3 xl:px-4 py-2 min-h-[44px] rounded-xl shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                  >
-                    <GraduationCap className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                    <span>Become a Tutor</span>
-                  </button>
-                  <PWAInstallButton />
-                </div>
-              )}
-            </div>
-          )}
+            <span className="text-slate-700">|</span>
 
-          {/* Mobile Hamburger toggle */}
-          {!isLgUp && (
-            <div className="flex lg:hidden items-center gap-2">
-              <PWAInstallButton />
-              {currentUser && (
-                <button
-                  id="mob-nav-dash"
-                  onClick={() => handleLinkClick('dashboard')}
-                  className="bg-orange-50 text-orange-700 px-3 py-2 rounded-xl text-xs font-semibold min-h-[44px] flex items-center justify-center cursor-pointer"
-                >
-                  Dash
-                </button>
-              )}
-              <button
-                id="mob-nav-menu-toggle"
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-                aria-expanded={isMenuOpen}
-                className="text-gray-650 p-2.5 rounded-xl hover:bg-gray-100 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
-                aria-label="Toggle navigation menu"
-              >
-                {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={() => handleLinkClick(currentUser ? 'dashboard' : 'auth')}
+              className="inline-flex items-center gap-1 text-white font-semibold hover:text-orange-400 transition whitespace-nowrap cursor-pointer"
+            >
+              <UserIcon className="w-3 h-3 text-orange-400" />
+              <span>My Account</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {isMenuOpen && (
-        <MobileNavigationDrawer
-          activeView={activeView}
-          currentUser={currentUser}
-          navLinks={NAV_LINKS}
-          onLinkClick={handleLinkClick}
-          onLogout={onLogout}
-          onCloseMenu={() => setIsMenuOpen(false)}
-          onOpenBecomeTutor={onOpenBecomeTutor}
-        />
+      {/* MAIN NAVIGATION + 4-COLUMN MY UNIVERSITY MEGA-MENU */}
+      <header
+        ref={headerRef}
+        id="main-header"
+        onMouseLeave={scheduleCloseAll}
+        className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)]"
+      >
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 xl:gap-4">
+          {/* 1. Brand Logo (Left) */}
+          <div className="flex items-center justify-start shrink-0">
+            <a
+              id="logo-home-nav"
+              href="/"
+              onClick={(e) => handleLinkClick('home', e)}
+              className="flex items-center cursor-pointer py-1 pr-1 sm:pr-2 group select-none text-left shrink-0"
+            >
+              <picture className="shrink-0 block aspect-[220/84] h-8 sm:h-11 lg:h-10 xl:h-12">
+                <source type="image/avif" srcSet="/logo-440.avif" />
+                <source
+                  type="image/webp"
+                  srcSet="/logo-220.webp 220w, /logo-440.webp 440w"
+                  sizes="(max-width: 640px) 130px, 220px"
+                />
+                <img
+                  src="/logo.webp"
+                  alt="Uni Tutors"
+                  width={220}
+                  height={84}
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  className="h-full w-auto aspect-[220/84] max-w-[140px] sm:max-w-[195px] lg:max-w-[165px] xl:max-w-[205px] object-contain transition-transform group-hover:scale-102"
+                />
+              </picture>
+            </a>
+          </div>
+
+          {/* 2. Center Primary Navigation Links */}
+          {isLgUp && (
+            <nav
+              aria-label="Main Navigation"
+              className="hidden lg:flex items-center gap-1.5 xl:gap-3"
+            >
+              {/* Services Dropdown */}
+              <div
+                className="relative py-3 shrink-0"
+                onMouseEnter={() => openMenu('services')}
+              >
+                <button
+                  type="button"
+                  id="btn-services"
+                  aria-expanded={openDropdown === 'services'}
+                  onClick={() => toggleMenu('services')}
+                  className={`px-3 py-2 rounded-lg text-sm transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    isServicesActive
+                      ? 'text-[#D9531E] bg-orange-50/70 font-semibold'
+                      : 'text-slate-700 font-medium hover:text-[#D9531E] hover:bg-orange-50/60'
+                  }`}
+                >
+                  <span>Services</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      openDropdown === 'services'
+                        ? 'rotate-180 text-[#D9531E]'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                </button>
+                {openDropdown === 'services' && (
+                  <ServicesDropdownPanel
+                    activeView={activeView}
+                    onMouseEnter={cancelCloseAll}
+                    onLinkClick={(view) => handleLinkClick(view)}
+                    onSwitchToUniversities={() => openMenu('universities')}
+                  />
+                )}
+              </div>
+
+              {/* MY UNIVERSITY 4-COLUMN MEGA-MENU TRIGGER */}
+              <div
+                className="static py-3 shrink-0"
+                onMouseEnter={() => openMenu('universities')}
+              >
+                <button
+                  type="button"
+                  id="btn-universities"
+                  aria-expanded={openDropdown === 'universities'}
+                  onClick={() => toggleMenu('universities')}
+                  className={`px-3 py-2 rounded-lg text-sm transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    isUniversitiesActive
+                      ? 'text-[#D9531E] bg-orange-50/70 font-semibold'
+                      : 'text-slate-700 font-medium hover:text-[#D9531E] hover:bg-orange-50/60'
+                  }`}
+                >
+                  <span>My University</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      openDropdown === 'universities'
+                        ? 'rotate-180 text-[#D9531E]'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* FEATURES & TOOLS 4-COLUMN MEGA-MENU TRIGGER */}
+              <div
+                className="static py-3 shrink-0"
+                onMouseEnter={() => openMenu('tools')}
+              >
+                <button
+                  type="button"
+                  id="btn-tools"
+                  aria-expanded={openDropdown === 'tools'}
+                  onClick={() => toggleMenu('tools')}
+                  className={`px-3 py-2 rounded-lg text-sm transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    isToolsActive
+                      ? 'text-[#D9531E] bg-orange-50/70 font-semibold'
+                      : 'text-slate-700 font-medium hover:text-[#D9531E] hover:bg-orange-50/60'
+                  }`}
+                >
+                  <span>Features &amp; Tools</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      openDropdown === 'tools'
+                        ? 'rotate-180 text-[#D9531E]'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Blog Link */}
+              <a
+                href="/blog"
+                onMouseEnter={closeAllDropdowns}
+                onClick={(e) => handleLinkClick('blog', e)}
+                className={`px-3 py-2 rounded-lg text-sm transition whitespace-nowrap cursor-pointer ${
+                  isBlogActive
+                    ? 'text-[#D9531E] bg-orange-50/70 font-semibold'
+                    : 'text-slate-700 font-medium hover:text-[#D9531E]'
+                }`}
+              >
+                Blog
+              </a>
+
+              {/* Earn $2000 Pill Badge */}
+              <a
+                href="/earn$2000"
+                onMouseEnter={closeAllDropdowns}
+                onClick={(e) => handleLinkClick('earn2000', e)}
+                className="inline-flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold text-xs px-3.5 py-1.5 rounded-full transition whitespace-nowrap cursor-pointer"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Earn $2000</span>
+              </a>
+            </nav>
+          )}
+
+          {/* 3. Right CTA Buttons */}
+          <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+            {isLgUp && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeAllDropdowns();
+                    if (onOpenBecomeTutor) onOpenBecomeTutor();
+                  }}
+                  className="bg-slate-100 hover:bg-slate-200/80 text-[#1B2432] font-bold text-xs xl:text-sm px-4 py-2.5 rounded-xl transition whitespace-nowrap cursor-pointer"
+                >
+                  Become a Tutor
+                </button>
+                <a
+                  href="/tutors"
+                  onClick={(e) => handleLinkClick('tutors', e)}
+                  className="bg-[#D9531E] hover:bg-[#b84315] text-white font-bold text-xs xl:text-sm px-4 xl:px-5 py-2.5 rounded-xl shadow-sm transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <span>Find a Tutor</span>
+                  <ChevronRight className="w-4 h-4" />
+                </a>
+              </>
+            )}
+
+            {/* Mobile Hamburger Menu Toggle */}
+            {!isLgUp && (
+              <div className="flex lg:hidden items-center gap-1.5 sm:gap-2">
+                <a
+                  href="/earn$2000"
+                  onClick={(e) => handleLinkClick('earn2000', e)}
+                  className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap cursor-pointer shadow-xs transition"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Earn $2000
+                </a>
+                <button
+                  id="mob-nav-menu-toggle"
+                  onClick={() => setIsMenuOpen(!isMenuOpen)}
+                  aria-expanded={isMenuOpen}
+                  className="text-slate-750 p-2 sm:p-2.5 rounded-xl hover:bg-gray-100 transition-colors min-w-[40px] sm:min-w-[44px] min-h-[40px] sm:min-h-[44px] flex items-center justify-center cursor-pointer shadow-xs border border-slate-200 bg-white"
+                  aria-label="Toggle navigation menu"
+                >
+                  {isMenuOpen ? (
+                    <X className="w-5 h-5 sm:w-6 sm:h-6 text-[#D9531E]" />
+                  ) : (
+                    <Menu className="w-5 h-5 sm:w-6 sm:h-6 text-slate-800" />
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* FULL-WIDTH 4-COLUMN MY UNIVERSITY & COURSEWORK MEGA-MENU */}
+        {isLgUp && openDropdown === 'universities' && (
+          <MyUniversityMegaMenu
+            onMouseEnter={cancelCloseAll}
+            onLinkClick={(view) => handleLinkClick(view)}
+          />
+        )}
+
+        {/* FULL-WIDTH 4-COLUMN FEATURES & TOOLS MEGA-MENU (ALL 82 FREE TOOLS) */}
+        {isLgUp && openDropdown === 'tools' && (
+          <FeaturesToolsMegaMenu
+            activeView={activeView}
+            onMouseEnter={cancelCloseAll}
+            onLinkClick={(view) => handleLinkClick(view)}
+          />
+        )}
+
+        {/* Mobile Drawer */}
+        {isMenuOpen && !isLgUp && (
+          <MobileNavigationDrawer
+            activeView={activeView}
+            currentUser={currentUser}
+            navLinks={NAV_LINKS}
+            onLinkClick={(view) => handleLinkClick(view)}
+            onLogout={onLogout}
+            onCloseMenu={() => setIsMenuOpen(false)}
+            onOpenBecomeTutor={onOpenBecomeTutor}
+          />
+        )}
+      </header>
+
+      {/* Toast Notification */}
+      {toastMsg && (
+        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+          <span>{toastMsg}</span>
+        </div>
       )}
-    </header>
+
+      {/* Refer Your Friend Modal */}
+      {isReferModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+          <div className="relative w-full max-w-md bg-white rounded-3xl p-7 sm:p-8 shadow-2xl border border-slate-100 text-left">
+            <button
+              type="button"
+              onClick={() => setIsReferModalOpen(false)}
+              aria-label="Close modal"
+              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition cursor-pointer"
+            >
+              &times;
+            </button>
+
+            <div className="text-center mb-6">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold uppercase tracking-wide">
+                Earn Up To $2,000
+              </span>
+              <h3 className="text-2xl font-extrabold text-slate-900 mt-3 tracking-tight">
+                Refer Your Friend
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Share University Tutors with classmates and earn cash rewards for every completed
+                session.
+              </p>
+            </div>
+
+            <form onSubmit={handleReferSubmit} className="space-y-4">
+              <div className="text-center space-y-1">
+                <label
+                  htmlFor="refer-your-name"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Your Name
+                </label>
+                <input
+                  id="refer-your-name"
+                  type="text"
+                  required
+                  placeholder="Enter your full name"
+                  className="w-full text-center bg-slate-100/95 focus:bg-white text-sm text-slate-800 placeholder:text-slate-400 px-4 py-3 rounded-xl border border-transparent focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 focus:outline-none transition"
+                />
+              </div>
+
+              <div className="text-center space-y-1">
+                <label
+                  htmlFor="refer-your-email"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Your Email
+                </label>
+                <input
+                  id="refer-your-email"
+                  type="email"
+                  required
+                  placeholder="you@university.edu"
+                  className="w-full text-center bg-slate-100/95 focus:bg-white text-sm text-slate-800 placeholder:text-slate-400 px-4 py-3 rounded-xl border border-transparent focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 focus:outline-none transition"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="refer-friend-phone"
+                  className="block text-center text-xs font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Friend&rsquo;s Phone / WhatsApp
+                </label>
+                <CountryCodePhoneInput
+                  id="refer-friend-phone"
+                  countryIso={referCountryIso}
+                  value={referFriendPhone}
+                  onChange={(local, full, country) => {
+                    setReferFriendPhone(local);
+                    setReferFriendPhoneFull(full);
+                    setReferCountryIso(country.iso);
+                  }}
+                  onCountryChange={(country, full) => {
+                    setReferCountryIso(country.iso);
+                    setReferFriendPhoneFull(full);
+                  }}
+                  placeholder="Friend's phone number"
+                  required
+                  size="md"
+                  variant="emerald"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3.5 px-5 rounded-xl shadow-md shadow-emerald-600/20 transition mt-2 cursor-pointer"
+              >
+                Send Referral Invite &amp; Claim Link
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

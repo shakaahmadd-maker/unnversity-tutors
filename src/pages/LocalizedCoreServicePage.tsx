@@ -3,10 +3,14 @@ import { User } from '../types';
 import ServiceEditorialTemplate from '../components/ServiceEditorialTemplate';
 import { NATIVE_SERVICES_MAP, NativeServiceConfig } from '../data/nativeLanguageServicesData';
 import { EditorialServicePageConfig } from '../data/editorialServiceContent';
-import editorial1on1Img from '../assets/images/editorial_1on1_tutoring_1795258884119.jpg';
-import editorialCourseworkImg from '../assets/images/editorial_coursework_track_1795258883218.jpg';
-import editorialEssayImg from '../assets/images/editorial_essay_rhetoric_1795258884842.jpg';
-import editorialGlobalImg from '../assets/images/editorial_global_tutoring_1795258885459.jpg';
+import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
+
+const HERO_MEDIA = getServiceSectionImageSources('hero');
+const CHALLENGES_MEDIA = getServiceSectionImageSources('challenges');
+const PROCESS_MEDIA = getServiceSectionImageSources('process');
+const INTEGRITY_MEDIA = getServiceSectionImageSources('integrity');
+const PACKAGES_MEDIA = getServiceSectionImageSources('packages');
+const FINAL_CTA_MEDIA = getServiceSectionImageSources('final_cta');
 
 interface LocalizedCoreServicePageProps {
   langKey: 'de' | 'fr' | 'ar' | 'es' | 'it';
@@ -29,10 +33,10 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
       paragraphs: config.paragraphs,
       primaryCta,
       secondaryCta,
-      illustrationSrc: config.serviceSlug === 'assignment-guidance' ? editorialCourseworkImg : config.serviceSlug === 'essay-reference-checks' ? editorialEssayImg : editorialGlobalImg,
+      illustrationSrc: HERO_MEDIA.src,
       illustrationAlt: config.seoTitle,
-      illustrationFallback: editorial1on1Img,
-      isCutout: false,
+      illustrationFallback: HERO_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     challenges: {
       badge: isAr ? 'التحديات الأكاديمية' : config.lang === 'de' ? 'Akademische Herausforderungen' : config.lang === 'fr' ? 'Défis Académiques' : config.lang === 'es' ? 'Desafíos Académicos' : 'Sfide Accademiche',
@@ -40,9 +44,9 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
       intro: config.paragraphs[0],
       bullets: config.features.map((f) => ({ title: f.title, body: f.description })),
       summaryHighlight: config.hourlyRateDisplay,
-      illustrationSrc: editorial1on1Img,
+      illustrationSrc: CHALLENGES_MEDIA.src,
       illustrationAlt: config.badge,
-      illustrationFallback: editorialCourseworkImg,
+      illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
       isCutout: true,
     },
     process: {
@@ -55,9 +59,9 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
         { title: isAr ? 'جلسة تفاعلية مباشرة' : config.lang === 'de' ? 'Live-Sitzung & Whiteboard' : config.lang === 'fr' ? 'Session interactive en direct' : config.lang === 'es' ? 'Sesión interactiva' : 'Sessione interattiva', body: isAr ? 'مناقشة المفاهيم وحل المسائل عبر السبورة التفاعلية.' : 'Diskutieren Sie Konzepte live.' },
         { title: isAr ? 'تحقيق التميز الأكاديمي' : config.lang === 'de' ? 'Akademische Exzellenz' : config.lang === 'fr' ? 'Excellence académique' : config.lang === 'es' ? 'Éxito académico' : 'Successo accademico', body: isAr ? 'ارتقِ بمستواك وأنجز مهامك بثقة تامة.' : 'Erreichen Sie Ihre akademischen Ziele.' },
       ],
-      illustrationSrc: editorialCourseworkImg,
+      illustrationSrc: PROCESS_MEDIA.src,
       illustrationAlt: config.h1,
-      illustrationFallback: editorialGlobalImg,
+      illustrationFallback: PROCESS_MEDIA.fallbackSrc,
       isCutout: true,
     },
     formats: {
@@ -107,9 +111,9 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
         { title: isAr ? 'الشفافية والوضوح' : 'Transparenz', body: isAr ? 'أسعار واضحة وعمل مؤسسي موثوق.' : 'Transparente Konditionen und geschützte Meilensteine.' },
       ],
       closingBox: isAr ? 'جميع الخدمات مقدمة كإرشاد أكاديمي بحت.' : 'Alle Sitzungen dienen dem akademischen Lernerfolg.',
-      illustrationSrc: editorialEssayImg,
+      illustrationSrc: INTEGRITY_MEDIA.src,
       illustrationAlt: config.badge,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
       isCutout: true,
     },
     audience: {
@@ -129,6 +133,10 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
         { name: isAr ? 'جلسة فردية (60 دقيقة)' : '1-on-1 Live-Sitzung (60 Min.)', description: config.hourlyRateDisplay, cta: primaryCta },
         { name: isAr ? 'إشراف فصلي متواصل' : 'Semesterbegleitung', description: isAr ? 'دعم أسبوعي منتظم' : 'Wöchentliches Mentoring', cta: secondaryCta },
       ],
+      illustrationSrc: PACKAGES_MEDIA.src,
+      illustrationAlt: PACKAGES_MEDIA.alt,
+      illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     faqs: config.faqs.map((f) => ({ question: f.question, answer: f.answer })),
     quickEnquiry: {
@@ -162,9 +170,9 @@ export function buildNativeServiceEditorialConfig(config: NativeServiceConfig): 
       primaryCta,
       secondaryCta,
       tertiaryCta: isAr ? 'الاستفسار عبر واتساب' : 'WhatsApp Support',
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: FINAL_CTA_MEDIA.src,
       illustrationAlt: config.seoTitle,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
       isCutout: true,
     },
     sampleModal: {
@@ -208,7 +216,7 @@ export default function LocalizedCoreServicePage({
         topBarSlot={
           <div className="bg-orange-50 border-b border-orange-200 py-3 px-4 text-center text-xs font-semibold text-orange-800">
             <a href={`/${langKey}/services`} onClick={(e) => { e.preventDefault(); onNavigate(`/${langKey}/services`); }} className="underline hover:text-orange-900 font-bold">
-              ← {isAr ? 'العودة إلى جميع الخدمات الأكاديمية' : 'Zurück zur All-Services Übersicht'}
+              ← {isAr ? 'العودة إلى جميع الخدمات الأكاديمية' : langKey === 'de' ? 'Zurück zur All-Services Übersicht' : langKey === 'fr' ? 'Retour à tous les services académiques' : langKey === 'es' ? 'Volver a todos los servicios académicos' : 'Torna a tutti i servizi accademici'}
             </a>
             {' • '}
             <span>{nativeConfig.h1}</span>

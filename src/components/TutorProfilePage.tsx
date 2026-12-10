@@ -173,7 +173,7 @@ export default function TutorProfilePage({
     if (onSearchKeyword) {
       onSearchKeyword(kw);
     } else {
-      onNavigate('tutors-directory');
+      onNavigate('tutors');
     }
   };
 
@@ -189,7 +189,7 @@ export default function TutorProfilePage({
             onClick={(e) => {
               if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                 e.preventDefault();
-                onNavigate('tutors-directory');
+                onNavigate('tutors');
               }
             }}
             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-700 hover:bg-slate-100 active:scale-95 transition cursor-pointer"
@@ -612,7 +612,7 @@ export default function TutorProfilePage({
             onClick={(e) => {
               if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                 e.preventDefault();
-                onNavigate('tutors-directory');
+                onNavigate('tutors');
               }
             }}
             className="inline-flex items-center gap-2 text-xs font-bold text-blue-700 hover:text-blue-900 bg-white px-3.5 py-2 min-h-[44px] rounded-xl border border-slate-200 shadow-xs transition-all cursor-pointer"
@@ -640,7 +640,7 @@ export default function TutorProfilePage({
               onClick={(e) => {
                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                   e.preventDefault();
-                  onNavigate('tutors-directory');
+                  onNavigate('tutors');
                 }
               }}
               className="touch-target-expand inline-block text-blue-600 font-semibold hover:underline"

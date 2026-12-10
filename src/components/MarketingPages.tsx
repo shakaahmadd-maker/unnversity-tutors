@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Sparkles, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { User, Blog, FAQ } from '../types';
 import hero1on1Img from '../assets/images/hero_1on1_tutoring_1787387369345.jpg';
 import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 const HowItWorksSection = React.lazy(() => import('./HowItWorksSection'));
 const HomeFourPillarsCards = React.lazy(() => import('./HomeFourPillarsCards'));
@@ -65,6 +66,32 @@ function MarketingPages({
 
   const [pillarBookingService, setPillarBookingService] = useState<string | null>(null);
   const [pillarBookingToast, setPillarBookingToast] = useState<boolean>(false);
+
+  const [quoteEmail, setQuoteEmail] = useState('');
+  const [quoteCountryIso, setQuoteCountryIso] = useState('US');
+  const [quotePhone, setQuotePhone] = useState('');
+  const [quotePhoneFull, setQuotePhoneFull] = useState('');
+  const [quoteSubject, setQuoteSubject] = useState('University of Phoenix - LDR/531');
+  const [quoteDeadline, setQuoteDeadline] = useState('24h');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToastMsg = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handleQuoteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const contactSuffix = quotePhoneFull ? ` (${quotePhoneFull})` : '';
+    showToastMsg(`Quote request sent for ${quoteSubject}${contactSuffix}`);
+    onNavigate('get-a-quote');
+  };
+
+  const openWhatsApp = () => {
+    const phonePart = quotePhoneFull ? ` | Phone: ${quotePhoneFull}` : '';
+    showToastMsg(`Opening WhatsApp chat pre-filled for ${quoteSubject}`);
+    window.open(`https://wa.me/?text=${encodeURIComponent(`Hi, I need a quote for ${quoteSubject} (Deadline: ${quoteDeadline})${phonePart}`)}`, '_blank');
+  };
 
   // Viewport-gated mount for below-the-fold pillars & lower homepage sections
   const pillarsSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -191,142 +218,246 @@ function MarketingPages({
       {activeView === 'home' && (
         <div id="home-section">
           {/* Hero Section */}
-          <section className="relative overflow-hidden bg-white py-8 sm:py-14 md:py-20 border-b border-gray-100">
-            <div className="container mx-auto px-4 sm:px-6 md:px-8 max-w-7xl flex flex-col lg:flex-row items-center gap-8 lg:gap-12 relative z-10">
-              <div className="flex-1 text-left space-y-4 sm:space-y-6">
-                <span className="inline-flex items-center gap-1.5 bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold tracking-wider uppercase">
-                  <Sparkles className="w-3.5 h-3.5 text-orange-700 animate-spin" />
-                  Your Global Partner for Academic Success
-                </span>
+          <section className="relative overflow-hidden bg-gradient-to-b from-orange-50/50 via-white to-white pt-10 pb-20 lg:pt-16 lg:pb-24 border-b border-gray-100">
+            {/* Subtle Background Accent */}
+            <div className="absolute top-0 right-0 -translate-y-12 translate-x-1/4 w-[600px] h-[600px] bg-orange-100/40 rounded-full blur-3xl pointer-events-none"></div>
 
-                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-gray-950 font-sans leading-tight">
-                  Expert Tutors for Every <span className="text-orange-650 relative inline-block">University Subject</span>{' '}
-                  <br className="hidden md:inline" />
-                  Online, On-Demand
-                </h1>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+                
+                {/* LEFT COLUMN: Copy & Conversion */}
+                <div className="lg:col-span-6 space-y-6 text-left">
+                  {/* Editorial 4-Line H1 */}
+                  <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] xl:text-[58px] font-extrabold text-slate-950 tracking-[-0.03em] leading-[1.07]">
+                    Expert Tutors for
+                    <br />
+                    Every
+                    <br />
+                    <span className="text-[#BA3C0B]">University Subject</span>
+                    <br />
+                    Online, On-Demand
+                  </h1>
 
-                <p className="text-xs sm:text-sm md:text-base text-gray-650 max-w-2xl leading-relaxed text-left">
-                  Get 1-on-1 academic tutoring, subject coaching, coursework guidance, and essay structure review from qualified UK, US, CA, AU, NZ &amp; IE academic mentors. Held in PCI protected escrow payment vaults.
-                </p>
+                  {/* Subtitle */}
+                  <p className="text-base sm:text-[17px] text-slate-600 leading-[1.65] max-w-[540px] font-normal">
+                    Get 1-on-1 academic tutoring, subject coaching, coursework guidance, and essay structure review from qualified UK, US, CA, AU, NZ &amp; IE academic mentors. Held in PCI protected escrow payment vaults.
+                  </p>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-1 sm:pt-2">
-                  <a
-                    id="hero-find-tutor-btn"
-                    href="/tutors"
-                    onClick={(e) => {
-                      if (!isModifiedAnchorClick(e)) {
-                        e.preventDefault();
-                        onNavigate('tutors');
-                      }
-                    }}
-                    className="bg-orange-650 hover:bg-orange-700 text-white font-bold text-xs tracking-wider uppercase px-7 py-3.5 sm:px-8 sm:py-4 min-h-[44px] rounded-xl shadow-lg shadow-orange-650/15 cursor-pointer hover:-translate-y-0.5 transition-all duration-200 text-center inline-flex items-center justify-center"
-                  >
-                    Find a Tutor
-                  </a>
-                  <a
-                    id="hero-get-quote-btn"
-                    href="/contact"
-                    onClick={(e) => {
-                      if (!isModifiedAnchorClick(e)) {
-                        e.preventDefault();
-                        onNavigate('contact');
-                      }
-                    }}
-                    className="bg-white hover:bg-gray-100 text-gray-800 border-2 border-gray-250 font-bold text-xs tracking-wider uppercase px-7 py-3.5 sm:px-8 sm:py-4 min-h-[44px] rounded-xl cursor-pointer hover:-translate-y-0.5 transition-all duration-200 text-center inline-flex items-center justify-center"
-                  >
-                    Get a Free Quote
-                  </a>
+                  {/* Dual Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                    <a
+                      href="/tutors"
+                      onClick={(e) => {
+                        if (!isModifiedAnchorClick(e)) {
+                          e.preventDefault();
+                          onNavigate('tutors');
+                        }
+                      }}
+                      className="inline-flex items-center justify-center bg-[#BA3C0B] hover:bg-[#9E3108] text-white font-extrabold text-xs sm:text-[13px] tracking-[0.06em] uppercase px-7 sm:px-8 py-3 sm:py-3.5 rounded-xl shadow-sm transition cursor-pointer"
+                    >
+                      FIND A TUTOR
+                    </a>
+                    <a
+                      href="/get-a-quote"
+                      onClick={(e) => {
+                        if (!isModifiedAnchorClick(e)) {
+                          e.preventDefault();
+                          onNavigate('get-a-quote');
+                        }
+                      }}
+                      className="inline-flex items-center justify-center bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 font-extrabold text-xs sm:text-[13px] tracking-[0.06em] uppercase px-7 sm:px-8 py-3 sm:py-3.5 rounded-xl transition cursor-pointer"
+                    >
+                      GET A FREE QUOTE
+                    </a>
+                  </div>
+
+                  {/* Trust / Social Proof Strip */}
+                  <div className="pt-6 border-t border-slate-100 flex items-center gap-4">
+                    <div className="flex items-center -space-x-2.5 shrink-0">
+                      {[
+                        {
+                          src: tutors[0]?.avatarUrl,
+                          fallback:
+                            'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=96&auto=format&fit=crop&q=75',
+                          alt: 'University student portrait 1',
+                        },
+                        {
+                          src: tutors[1]?.avatarUrl,
+                          fallback:
+                            'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=96&auto=format&fit=crop&q=75',
+                          alt: 'University student portrait 2',
+                        },
+                        {
+                          src: tutors[2]?.avatarUrl,
+                          fallback:
+                            'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=96&auto=format&fit=crop&q=75',
+                          alt: 'University student portrait 3',
+                        },
+                        {
+                          src: tutors[3]?.avatarUrl,
+                          fallback:
+                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=96&auto=format&fit=crop&q=75',
+                          alt: 'University student portrait 4',
+                        },
+                      ].map((avatar, idx) => (
+                        <ResponsiveAvatar
+                          key={idx}
+                          src={avatar.src || avatar.fallback}
+                          fallbackSrc={avatar.fallback}
+                          alt={avatar.alt}
+                          sizePx={36}
+                          width={36}
+                          height={36}
+                          loading="eager"
+                          className="w-9 h-9 rounded-full object-cover ring-2 ring-white bg-slate-100"
+                        />
+                      ))}
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-[13px] font-extrabold text-slate-950 leading-snug">
+                        Trusted by 10,000+ university students
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500 mt-0.5 leading-snug">
+                        98% satisfaction score across 500+ tutors
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="pt-4 sm:pt-6 border-t border-gray-100 flex items-center gap-3 sm:gap-4 text-xs font-semibold text-gray-600">
-                  <div className="flex -space-x-1.5 shrink-0 h-7">
-                    {tutors.slice(0, 4).map((t, idx) => (
-                      <div key={idx} className="w-7 h-7 rounded-full border-2 border-white overflow-hidden bg-slate-100 shrink-0">
-                        <ResponsiveAvatar
-                          src={t.avatarUrl}
-                          sizePx={28}
-                          width={28}
-                          height={28}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                          alt={t.name || 'Tutor Avatar'}
+                {/* RIGHT COLUMN: Get Assignment Instantly Form Card */}
+                <div className="lg:col-span-6 relative">
+                  <div className="relative mx-auto max-w-md bg-white rounded-3xl p-5 sm:p-7 shadow-2xl shadow-orange-950/10 border border-orange-100 text-left">
+                    
+                    {/* Card Heading */}
+                    <div className="text-center mb-6">
+                      <span className="inline-block px-3 py-1 rounded-full bg-orange-100/70 text-orange-700 text-[11px] font-extrabold uppercase tracking-widest mb-2">
+                        Priority Match Guarantee
+                      </span>
+                      <h2 className="text-2xl sm:text-[28px] font-extrabold text-slate-950 tracking-tight">
+                        Get Assignment Instantly
+                      </h2>
+                    </div>
+
+                    {/* Form (Centered Layout) */}
+                    <form onSubmit={handleQuoteSubmit} className="max-w-sm mx-auto space-y-4">
+                      
+                      {/* Email Field */}
+                      <div className="text-left space-y-1.5">
+                        <label htmlFor="quote-email" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                          Your University Email
+                        </label>
+                        <input 
+                          id="quote-email"
+                          type="email" 
+                          required
+                          value={quoteEmail}
+                          onChange={(e) => setQuoteEmail(e.target.value)}
+                          placeholder="you@university.edu" 
+                          className="w-full bg-slate-50 hover:bg-slate-100 focus:bg-white text-sm font-medium text-slate-900 placeholder:text-slate-400 px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 focus:outline-none transition"
                         />
                       </div>
-                    ))}
-                  </div>
-                  <div>
-                    <span className="text-gray-900 font-bold block text-xs">
-                      Trusted by 10,000+ university students
-                    </span>
-                    <span className="text-[10px] text-gray-600 block -mt-0.5 font-mono">
-                      98% satisfaction score across 500+ tutors
-                    </span>
-                  </div>
-                </div>
-              </div>
 
-              {/* Right Hero: Modern Image/Layout overlapping details */}
-              <div className="flex-1 relative w-full h-[320px] sm:h-[380px] lg:h-[400px] mt-6 lg:mt-0 max-w-[340px] sm:max-w-none mx-auto">
-                <div className="absolute top-6 sm:top-10 right-2 sm:right-4 w-64 sm:w-72 h-72 sm:h-80 bg-orange-600 rounded-3xl transform rotate-2 sm:rotate-3 shadow-2xl overflow-hidden group">
-                  <ResponsivePicture
-                    src={hero1on1Img}
-                    alt="University students on tutoring simulation call"
-                    width={400}
-                    height={320}
-                    sizes="(max-width: 640px) 280px, 320px"
-                    loading="eager"
-                    fetchPriority="high"
-                    className="w-full h-full object-cover brightness-95 group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-gray-950/80 via-transparent to-transparent"></div>
-                  <div className="absolute bottom-4 left-4 right-4 text-white text-left z-10">
-                    <span className="text-[9px] font-mono tracking-widest text-orange-200 font-bold block uppercase">
-                      Live Sessions
-                    </span>
-                    <p className="text-[11px] leading-tight font-medium opacity-95 mt-0.5">
-                      Interactive virtual whiteboard
-                    </p>
+                      {/* Phone / WhatsApp Field */}
+                      <div className="text-left space-y-1.5">
+                        <label htmlFor="quote-phone" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                          Phone / WhatsApp Number
+                        </label>
+                        <CountryCodePhoneInput
+                          id="quote-phone"
+                          countryIso={quoteCountryIso}
+                          value={quotePhone}
+                          onChange={(local, full, country) => {
+                            setQuotePhone(local);
+                            setQuotePhoneFull(full);
+                            setQuoteCountryIso(country.iso);
+                          }}
+                          onCountryChange={(country, full) => {
+                            setQuoteCountryIso(country.iso);
+                            setQuotePhoneFull(full);
+                          }}
+                          placeholder="WhatsApp or phone number"
+                          size="md"
+                          variant="slate"
+                        />
+                      </div>
+
+                      {/* Subject Field */}
+                      <div className="text-left space-y-1.5">
+                        <label htmlFor="quote-subject" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                          Course / Subject Name
+                        </label>
+                        <input 
+                          id="quote-subject"
+                          type="text" 
+                          required
+                          value={quoteSubject}
+                          onChange={(e) => setQuoteSubject(e.target.value)}
+                          placeholder="Enter Course or Subject" 
+                          className="w-full bg-slate-50 hover:bg-slate-100 focus:bg-white text-sm font-medium text-slate-900 placeholder:text-slate-400 px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 focus:outline-none transition"
+                        />
+                      </div>
+
+                      {/* Deadline Field */}
+                      <div className="text-left space-y-1.5">
+                        <label htmlFor="quote-deadline" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                          Required Deadline
+                        </label>
+                        <div className="relative">
+                          <select 
+                            id="quote-deadline"
+                            required
+                            value={quoteDeadline}
+                            onChange={(e) => setQuoteDeadline(e.target.value)}
+                            className="w-full appearance-none bg-slate-50 hover:bg-slate-100 focus:bg-white text-sm font-medium text-slate-800 px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 focus:outline-none transition cursor-pointer"
+                          >
+                            <option value="" disabled>Select Deadline</option>
+                            <option value="6h">Within 6 Hours (Urgent)</option>
+                            <option value="12h">Within 12 Hours</option>
+                            <option value="24h">Within 24 Hours</option>
+                            <option value="2d">2 Days</option>
+                            <option value="3d">3 - 5 Days</option>
+                            <option value="7d">1 Week+</option>
+                          </select>
+                          <svg className="w-4 h-4 text-slate-400 pointer-events-none absolute right-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                            <path d="m6 9 6 6 6-6"/>
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Centered Action Buttons */}
+                      <div className="pt-3 space-y-3">
+                        <button 
+                          type="submit" 
+                          className="w-full bg-gradient-to-r from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800 text-white font-bold text-xs sm:text-sm tracking-wider uppercase py-3 sm:py-3.5 px-6 rounded-xl shadow-lg shadow-orange-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          GET FREE PRICE QUOTE
+                          <span className="text-base leading-none">&rsaquo;</span>
+                        </button>
+
+                        <button 
+                          type="button" 
+                          onClick={openWhatsApp}
+                          className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs sm:text-sm py-2.5 sm:py-3 px-5 rounded-xl border border-emerald-300 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                        >
+                          <svg className="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                            <path d="M8 12h.01M12 12h.01M16 12h.01"/>
+                          </svg>
+                          Instant WhatsApp Pre-Filled Chat
+                        </button>
+                      </div>
+
+                    </form>
                   </div>
                 </div>
 
-                <div className="absolute top-0 left-2 sm:left-4 w-56 sm:w-64 h-64 sm:h-72 bg-white p-3 sm:p-4 rounded-3xl transform -rotate-4 sm:-rotate-6 shadow-xl border border-orange-100/70 flex flex-col justify-between">
-                  <div className="w-full h-full bg-orange-50 rounded-2xl flex flex-col p-4 items-center justify-center text-center">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white rounded-full flex items-center justify-center mb-2 shadow-sm font-serif text-orange-700 font-bold text-xs sm:text-sm">
-                      5.0 ★
-                    </div>
-                    <p className="text-xs font-bold text-gray-900">Expert Guidance</p>
-                    <p className="text-[10px] text-gray-600 font-sans">Available 24/7</p>
-                  </div>
-                </div>
-
-                <div className="absolute bottom-2 sm:bottom-4 left-6 sm:left-16 bg-white py-2.5 sm:py-3.5 px-3.5 sm:px-4 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-2.5 sm:gap-3 z-20">
-                  <div className="flex -space-x-2">
-                    <p className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-orange-200 border-2 border-white flex items-center justify-center text-[9px] sm:text-[10px] font-bold text-orange-850 m-0">
-                      💬
-                    </p>
-                    <p className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-300 border-2 border-white flex items-center justify-center text-[9px] sm:text-[10px] font-bold text-slate-800 m-0">
-                      10k
-                    </p>
-                    <p className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-orange-100 border-2 border-white flex items-center justify-center text-[9px] sm:text-[10px] font-bold text-orange-700 m-0 font-sans">
-                      ✓
-                    </p>
-                  </div>
-                  <div className="text-left">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-gray-900 block leading-tight">
-                      10,000+ Online
-                    </span>
-                    <span className="text-[8px] sm:text-[9px] text-gray-600 block font-sans">
-                      SOP Compliant Advisors
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
           </section>
 
           {/* Responsive University Trust Bar (Mounts only active viewport variant) */}
           {!isSmUp ? (
-            <div className="py-4 bg-white border-t border-b border-slate-100 overflow-hidden">
+            <div className="py-3 sm:py-3.5 bg-white border-t border-b border-slate-100 overflow-hidden">
               <div className="text-center mb-3 px-4">
                 <span className="text-[9px] font-bold tracking-widest text-slate-600 uppercase block mb-0.5">
                   Global Academic Excellence

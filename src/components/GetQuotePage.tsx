@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { User } from '../types';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface GetQuotePageProps {
   currentUser?: User | null;
@@ -58,9 +59,12 @@ export default function GetQuotePage({ currentUser, onNavigate, tutors, onOpenCh
   const [uploadedFiles, setUploadedFiles] = useState<{ id: string; name: string; size: string; progress: number }[]>([]);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Notes & Deliverables
+  // Notes, Deliverables & Contact Phone
   const [notes, setNotes] = useState('');
   const [selectedDeliverables, setSelectedDeliverables] = useState<string[]>([]);
+  const [phoneCountryIso, setPhoneCountryIso] = useState('US');
+  const [phoneLocal, setPhoneLocal] = useState('');
+  const [phoneFull, setPhoneFull] = useState('');
   const [errors, setErrors] = useState<Record<string, string | null>>({});
 
   const deliverablesOptions = [
@@ -353,6 +357,9 @@ export default function GetQuotePage({ currentUser, onNavigate, tutors, onOpenCh
                     setSubject('');
                     setNotes('');
                     setSelectedDeliverables([]);
+                    setPhoneCountryIso('US');
+                    setPhoneLocal('');
+                    setPhoneFull('');
                   }}
                   className="text-xs font-bold text-slate-400 hover:text-orange-600 transition underline cursor-pointer"
                 >
@@ -723,6 +730,36 @@ export default function GetQuotePage({ currentUser, onNavigate, tutors, onOpenCh
                         <p className="text-slate-700 text-xs font-bold">✓ {uploadedFiles.length} file(s) attached</p>
                       </div>
                     )}
+                    {phoneFull && (
+                      <div className="border-t border-orange-100 pt-1.5">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">WhatsApp / Phone:</span>
+                        <p className="text-slate-800 text-xs font-bold">{phoneFull}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Contact Phone / WhatsApp with Searchable Country Code Selector */}
+                  <div className="space-y-1.5 pt-1">
+                    <label htmlFor="quote-step5-phone" className="text-xs font-bold text-slate-700 block">
+                      WhatsApp / Phone Number (for faster quote delivery)
+                    </label>
+                    <CountryCodePhoneInput
+                      id="quote-step5-phone"
+                      countryIso={phoneCountryIso}
+                      value={phoneLocal}
+                      onChange={(local, full, country) => {
+                        setPhoneLocal(local);
+                        setPhoneFull(full);
+                        setPhoneCountryIso(country.iso);
+                      }}
+                      onCountryChange={(country, full) => {
+                        setPhoneCountryIso(country.iso);
+                        setPhoneFull(full);
+                      }}
+                      placeholder="Enter phone or WhatsApp number"
+                      size="sm"
+                      variant="default"
+                    />
                   </div>
                 </div>
               )}

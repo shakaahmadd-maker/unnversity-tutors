@@ -30,7 +30,11 @@ interface SeoMetadataOptions {
  */
 export function getCleanCanonicalUrl(pathname?: string): string {
   const raw = pathname || (typeof window !== 'undefined' ? window.location.pathname : '/');
-  const withoutQuery = String(raw).split('?')[0].split('#')[0];
+  const withoutQuery = String(raw)
+    .split('?')[0]
+    .split('#')[0]
+    .replace(/[\x00-\x1F\x7F\u2028\u2029\\]+/g, '')
+    .trim();
   let normalizedPath = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`;
   normalizedPath = normalizedPath.replace(/\/{2,}/g, '/');
   if (normalizedPath.length > 1 && normalizedPath.endsWith('/')) {

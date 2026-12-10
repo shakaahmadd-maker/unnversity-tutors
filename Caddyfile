@@ -1,6 +1,57 @@
 :80 {
     root * /srv
     encode gzip zstd
+
+    # 1. Consolidate www.university-tutors.com -> https://university-tutors.com (301)
+    @wwwHost header_regexp Host (?i)^www\.university-tutors\.com(?::\d+)?$
+    redir @wwwHost https://university-tutors.com{uri} 301
+
+    # 2. Never serve frontend HTML or sitemap on api.university-tutors.com
+    @apiHost header_regexp Host (?i)^api\.university-tutors\.com(?::\d+)?$
+    handle @apiHost {
+        header X-Robots-Tag "noindex, nofollow, noarchive"
+        header Content-Type "application/json; charset=utf-8"
+        respond `{"error":"Not Found","code":"NOT_FOUND","status":404}` 404
+    }
+
+    # 3. Duplicate/legacy path 301 redirects to single canonical URLs
+    @aliasFaq path /faq /faq/
+    redir @aliasFaq https://university-tutors.com/faqs 301
+
+    @aliasGetQuote path /get-quote /get-quote/ /pricing /pricing/ /book /book/
+    redir @aliasGetQuote https://university-tutors.com/get-a-quote 301
+
+    @aliasTutorsDir path /tutors-directory /tutors-directory/ /find-a-tutor /find-a-tutor/ /tutor /tutor/
+    redir @aliasTutorsDir https://university-tutors.com/tutors 301
+
+    @aliasOurBlogRoot path /our-blog /our-blog/
+    redir @aliasOurBlogRoot https://university-tutors.com/blog 301
+
+    @aliasOurBlogPost path_regexp ourblog ^/our-blog/(.+?)/?$
+    redir @aliasOurBlogPost https://university-tutors.com/blog/{re.ourblog.1} 301
+
+    @aliasAbout path /about-us /about-us/
+    redir @aliasAbout https://university-tutors.com/about 301
+
+    @aliasContact path /contact-us /contact-us/
+    redir @aliasContact https://university-tutors.com/contact 301
+
+    @aliasHome path /home /home/ /how-it-works /how-it-works/
+    redir @aliasHome https://university-tutors.com/ 301
+
+    @aliasEarn path /earn-2000 /earn-2000/ /affiliate /affiliate/
+    redir @aliasEarn https://university-tutors.com/earn$2000 301
+
+    @aliasPrivacy path /privacy-policy /privacy-policy/
+    redir @aliasPrivacy https://university-tutors.com/privacy 301
+
+    @aliasTerms path /terms-of-service /terms-of-service/
+    redir @aliasTerms https://university-tutors.com/terms 301
+
+    # 4. Enforce no trailing slash on non-root public paths
+    @trailingSlash path_regexp ts ^/(.+)/$
+    redir @trailingSlash https://university-tutors.com/{re.ts.1} 301
+
     file_server
 
     # Static assets with content hashing

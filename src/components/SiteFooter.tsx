@@ -404,6 +404,25 @@ export default function SiteFooter({ onNavigate, onOpenBecomeTutor }: SiteFooter
               </React.Fragment>
             ))}
           </div>
+
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-slate-500 pt-2 border-t border-slate-100">
+            <span className="font-bold text-[#111827]">International Languages:</span>
+            <a href="/de/online-nachhilfe" onClick={(e) => handleNav(e, 'localized-de')} className="hover:text-[#EA580C] transition-colors cursor-pointer">🇩🇪 Deutsch (/de)</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/de/services" onClick={(e) => handleNav(e, 'services-de')} className="hover:text-[#EA580C] transition-colors cursor-pointer">DE Services</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/fr/soutien-universitaire" onClick={(e) => handleNav(e, 'localized-fr')} className="hover:text-[#EA580C] transition-colors cursor-pointer">🇫🇷 Français (/fr)</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/fr/services" onClick={(e) => handleNav(e, 'services-fr')} className="hover:text-[#EA580C] transition-colors cursor-pointer">FR Services</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/ar/online-tutoring" onClick={(e) => handleNav(e, 'localized-ar')} className="hover:text-[#EA580C] transition-colors cursor-pointer">🇸🇦 العربية (/ar)</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/ar/services" onClick={(e) => handleNav(e, 'services-ar')} className="hover:text-[#EA580C] transition-colors cursor-pointer">AR Services</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/es/services" onClick={(e) => handleNav(e, 'services-es')} className="hover:text-[#EA580C] transition-colors cursor-pointer">🇪🇸 Español (/es)</a>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <a href="/it/services" onClick={(e) => handleNav(e, 'services-it')} className="hover:text-[#EA580C] transition-colors cursor-pointer">🇮🇹 Italiano (/it)</a>
+          </div>
         </div>
       </div>
 

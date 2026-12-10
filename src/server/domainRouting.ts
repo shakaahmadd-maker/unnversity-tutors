@@ -8,6 +8,15 @@ import {
   matchScienceRouteView,
   matchStudentToolRoute,
 } from '../data/toolRouteMatchers';
+import { sanitizeRawQueryString } from '../utils/urlSanitizer';
+import { UNIVERSITIES_DATA } from '../data/universities54';
+import { getUopDeliverableSubpage, isKnownUopTier2CourseSlug } from '../data/uopCoursesCatalog';
+import {
+  isKnownGlobalUniCourse,
+  isKnownGlobalUniDeliverable,
+} from '../data/globalUniversityCoursesCatalog';
+
+const UNIVERSITY_HUB_SLUG_SET = new Set<string>(UNIVERSITIES_DATA.map((u) => u.slug.toLowerCase()));
 
 export const CANONICAL_MAIN_SITE_ORIGIN = 'https://university-tutors.com';
 export const API_SUBDOMAIN_HOST = 'api.university-tutors.com';
@@ -37,6 +46,28 @@ const STATIC_MAIN_WEBSITE_PATHS = new Set<string>([
   '/pricing',
   '/book',
   '/how-it-works',
+  '/earn$2000',
+  '/earn%242000',
+  '/earn-2000',
+  '/affiliate',
+  '/myuniversity',
+  '/myuniversity/university-of-phoenix',
+  '/myuniversity/university-of-phoenix/ldr-531',
+  '/universities',
+  '/universities/university-of-phoenix',
+  '/universities/university-of-phoenix/ldr-531',
+  '/de/online-nachhilfe',
+  '/fr/soutien-universitaire',
+  '/ar/online-tutoring',
+  '/de/services',
+  '/fr/services',
+  '/ar/services',
+  '/es/services',
+  '/it/services',
+  '/tutoring',
+  '/assignment-help',
+  '/coursework-management',
+  '/essay-referencing-checks',
   '/privacy',
   '/privacy-policy',
   '/terms',
@@ -75,6 +106,7 @@ const DYNAMIC_DETAIL_PREFIXES = [
   '/fr/blog/',
   '/ar/blog/',
 ];
+const NATIVE_SERVICE_DETAIL_RE = /^\/(de|fr|ar|es|it)\/services\/(1-on-1-live-tutoring|assignment-guidance|coursework-track|essay-reference-checks)$/i;
 const SAFE_SLUG_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9_-]{0,160}$/i;
 
 function readFirstHeaderValue(value: string | string[] | undefined): string {
@@ -170,6 +202,82 @@ export function isApiOrUploadPath(reqPath: string): boolean {
 }
 
 /**
+ * Legacy and alias public routes that must 301-redirect permanently to their single canonical URL
+ * so Google Search Console never records duplicate or alternate-canonical conflicts.
+ */
+export const LEGACY_ALIAS_REDIRECTS: Record<string, string> = {
+  '/home': '/',
+  '/how-it-works': '/',
+  '/pricing': '/get-a-quote',
+  '/get-quote': '/get-a-quote',
+  '/book': '/get-a-quote',
+  '/tutors-directory': '/tutors',
+  '/find-a-tutor': '/tutors',
+  '/tutor': '/tutors',
+  '/about-us': '/about',
+  '/faq': '/faqs',
+  '/contact-us': '/contact',
+  '/our-blog': '/blog',
+  '/earn-2000': '/earn$2000',
+  '/earn%242000': '/earn$2000',
+  '/affiliate': '/earn$2000',
+  '/universities': '/myuniversity',
+  '/universities/university-of-phoenix': '/myuniversity/university-of-phoenix',
+  '/universities/university-of-phoenix/ldr-531': '/myuniversity/university-of-phoenix/ldr-531',
+  '/tutoring': '/services/1-on-1-live-tutoring',
+  '/assignment-help': '/services/assignment-guidance',
+  '/coursework-management': '/services/coursework-track',
+  '/essay-referencing-checks': '/services/essay-reference-checks',
+  '/de': '/de/online-nachhilfe',
+  '/fr': '/fr/soutien-universitaire',
+  '/ar': '/ar/online-tutoring',
+  '/es': '/es/services',
+  '/it': '/it/services',
+  '/privacy-policy': '/privacy',
+  '/terms-of-service': '/terms',
+  '/google-oauth-disclosure': '/google-disclosure',
+  '/data-deletion-instructions': '/data-deletion',
+  '/user-data-deletion': '/data-deletion',
+};
+
+/**
+ * Canonicalizes a public pathname: strips control chars/backslashes, collapses duplicate
+ * slashes, removes trailing slashes (except root '/'), lowercases, and resolves legacy alias paths.
+ */
+export function canonicalizePublicPath(rawPathname: string): string {
+  const cleaned = String(rawPathname || '/')
+    .replace(/[\r\n\0\\]/g, '')
+    .replace(/\/{2,}/g, '/');
+
+  let normalized = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+  if (normalized.length > 1 && normalized.endsWith('/')) {
+    normalized = normalized.slice(0, -1);
+  }
+  normalized = normalized.toLowerCase();
+
+  if (Object.prototype.hasOwnProperty.call(LEGACY_ALIAS_REDIRECTS, normalized)) {
+    return LEGACY_ALIAS_REDIRECTS[normalized];
+  }
+  if (normalized.startsWith('/our-blog/')) {
+    const rest = normalized.slice('/our-blog/'.length).replace(/^\/+/, '');
+    return rest ? `/blog/${rest}` : '/blog';
+  }
+  if (normalized.startsWith('/tutor-profile/')) {
+    const rest = normalized.slice('/tutor-profile/'.length).replace(/^\/+/, '');
+    return rest ? `/tutor/${rest}` : '/tutors';
+  }
+  if (normalized.startsWith('/tutors/') && normalized !== '/tutors-directory') {
+    const rest = normalized.slice('/tutors/'.length).replace(/^\/+/, '');
+    return rest ? `/tutor/${rest}` : '/tutors';
+  }
+  if (normalized.startsWith('/universities/')) {
+    const rest = normalized.slice('/universities/'.length).replace(/^\/+/, '');
+    return rest ? `/myuniversity/${rest}` : '/myuniversity';
+  }
+  return normalized || '/';
+}
+
+/**
  * Returns true if the requested path corresponds to a real page on https://university-tutors.com
  * that should permanently 301-redirect from api.university-tutors.com to the main website.
  * Unknown paths, file extensions (.xml, .html, .php, .js, etc.), and traversal inputs return false
@@ -208,6 +316,42 @@ export function isEquivalentMainWebsitePath(rawPathname: string): boolean {
     return true;
   }
 
+  const uniHubMatch = lower.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)$/);
+  if (uniHubMatch && UNIVERSITY_HUB_SLUG_SET.has(uniHubMatch[1])) {
+    return true;
+  }
+
+  const uopCourseMatch = lower.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/);
+  if (uopCourseMatch && isKnownUopTier2CourseSlug(uopCourseMatch[1])) {
+    return true;
+  }
+
+  const uopSubpageMatch = lower.match(
+    /^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/([a-z0-9-]+)$/
+  );
+  if (uopSubpageMatch && getUopDeliverableSubpage(uopSubpageMatch[1], uopSubpageMatch[2])) {
+    return true;
+  }
+
+  const globalSubpageMatch = lower.match(
+    /^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/
+  );
+  if (
+    globalSubpageMatch &&
+    isKnownGlobalUniDeliverable(globalSubpageMatch[1], globalSubpageMatch[2], globalSubpageMatch[3])
+  ) {
+    return true;
+  }
+
+  const globalCourseMatch = lower.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+  if (globalCourseMatch && isKnownGlobalUniCourse(globalCourseMatch[1], globalCourseMatch[2])) {
+    return true;
+  }
+
+  if (NATIVE_SERVICE_DETAIL_RE.test(lower)) {
+    return true;
+  }
+
   if (COUNTRY_TUTORING_PATH_SET.has(lower)) {
     return true;
   }
@@ -243,53 +387,23 @@ export function isEquivalentMainWebsitePath(rawPathname: string): boolean {
 }
 
 /**
- * Builds a strict, open-redirect-safe canonical redirect URL on https://university-tutors.com,
- * preserving the normalized path and original query string.
+ * Builds a strict, open-redirect-safe, single-hop canonical redirect URL on
+ * https://university-tutors.com from api.university-tutors.com.
+ * Resolves aliases/trailing slashes immediately and strips filter/malformed query bloat
+ * (e.g. ?subject=... with spaces/newlines, ?page=...) so search engines converge cleanly
+ * on the primary canonical URL in a single 301 hop.
  */
-export function buildCanonicalMainSiteRedirectUrl(reqPath: string, originalUrl = ''): string {
-  const safePathBody = String(reqPath || '/')
-    .replace(/[\r\n\0\\]/g, '')
-    .replace(/^\/+/, '');
-  const canonicalPath = safePathBody ? `/${safePathBody}` : '/';
-
-  let querySuffix = '';
-  const rawOriginal = String(originalUrl || '');
-  const qIdx = rawOriginal.indexOf('?');
-  if (qIdx >= 0) {
-    querySuffix = rawOriginal.slice(qIdx).replace(/[\r\n\0]/g, '');
-  }
-
-  return `${CANONICAL_MAIN_SITE_ORIGIN}${canonicalPath}${querySuffix}`;
+export function buildCanonicalMainSiteRedirectUrl(reqPath: string, _originalUrl = ''): string {
+  const canonicalPath = canonicalizePublicPath(reqPath);
+  return `${CANONICAL_MAIN_SITE_ORIGIN}${canonicalPath}`;
 }
 
 /**
- * Legacy and alias public routes that must 301-redirect permanently to their single canonical URL
- * so Google Search Console never records duplicate or alternate-canonical conflicts.
- */
-export const LEGACY_ALIAS_REDIRECTS: Record<string, string> = {
-  '/home': '/',
-  '/how-it-works': '/',
-  '/pricing': '/get-a-quote',
-  '/get-quote': '/get-a-quote',
-  '/book': '/get-a-quote',
-  '/tutors-directory': '/tutors',
-  '/find-a-tutor': '/tutors',
-  '/tutor': '/tutors',
-  '/about-us': '/about',
-  '/faq': '/faqs',
-  '/contact-us': '/contact',
-  '/our-blog': '/blog',
-  '/privacy-policy': '/privacy',
-  '/terms-of-service': '/terms',
-  '/google-oauth-disclosure': '/google-disclosure',
-  '/data-deletion-instructions': '/data-deletion',
-  '/user-data-deletion': '/data-deletion',
-};
-
-/**
  * Evaluates a main-site GET/HEAD request and returns a canonical 301 redirect target URL
- * when host (www.), duplicate slashes, trailing slashes, uppercase letters, or legacy/alias routes
- * need consolidation. Returns null when the request is already canonical or should bypass redirects.
+ * when host (www.), duplicate slashes, trailing slashes, uppercase letters, legacy/alias routes,
+ * or malformed query parameters (newlines, raw spaces, slashes, %26, redundant ?page=1,
+ * or unused ?subject= on /get-a-quote) need consolidation.
+ * Returns null when the request is already canonical or should bypass redirects.
  */
 export function resolveCanonicalMainSiteRedirect(req: express.Request): string | null {
   if (req.method !== 'GET' && req.method !== 'HEAD') return null;
@@ -297,8 +411,22 @@ export function resolveCanonicalMainSiteRedirect(req: express.Request): string |
   const rawPath = String(req.path || '/');
   if (/[\r\n\0\\]/.test(rawPath) || rawPath.includes('..')) return null;
 
+  const host = getNormalizedRequestHost(req);
+  const isWwwHost = host === 'www.university-tutors.com';
+
   // Never redirect API, uploads, static assets, dev bundler internals, well-known, or case-sensitive /v/:code verification links
   const lowerRaw = rawPath.toLowerCase();
+  const isCrawlerMetadataFile =
+    lowerRaw === '/robots.txt' ||
+    lowerRaw === '/sitemap.xml' ||
+    lowerRaw === '/llms.txt' ||
+    /^\/sitemap-\d+\.xml$/i.test(lowerRaw);
+
+  if (isCrawlerMetadataFile) {
+    // Consolidate www.university-tutors.com/sitemap.xml (and robots/llms) to apex host
+    return isWwwHost ? `${CANONICAL_MAIN_SITE_ORIGIN}${lowerRaw}` : null;
+  }
+
   if (
     isApiOrUploadPath(lowerRaw) ||
     lowerRaw.startsWith('/assets/') ||
@@ -307,51 +435,49 @@ export function resolveCanonicalMainSiteRedirect(req: express.Request): string |
     lowerRaw.startsWith('/src/') ||
     lowerRaw.startsWith('/node_modules/') ||
     lowerRaw.startsWith('/v/') ||
-    lowerRaw === '/robots.txt' ||
-    lowerRaw === '/sitemap.xml' ||
-    lowerRaw === '/llms.txt' ||
-    /^\/sitemap-\d+\.xml$/i.test(lowerRaw) ||
     /\.[a-z0-9]{1,8}$/i.test(lowerRaw)
   ) {
     return null;
   }
 
-  const host = getNormalizedRequestHost(req);
-  const isWwwHost = host === 'www.university-tutors.com';
-
-  // Collapse duplicate slashes, strip trailing slash (except root '/'), and lowercase path
-  let normalizedPath = rawPath.replace(/\/{2,}/g, '/');
-  if (!normalizedPath.startsWith('/')) {
-    normalizedPath = `/${normalizedPath}`;
-  }
-  if (normalizedPath.length > 1 && normalizedPath.endsWith('/')) {
-    normalizedPath = normalizedPath.slice(0, -1);
-  }
-  normalizedPath = normalizedPath.toLowerCase();
-
-  // Map legacy alias paths and prefix aliases
-  if (Object.prototype.hasOwnProperty.call(LEGACY_ALIAS_REDIRECTS, normalizedPath)) {
-    normalizedPath = LEGACY_ALIAS_REDIRECTS[normalizedPath];
-  } else if (normalizedPath.startsWith('/our-blog/')) {
-    const rest = normalizedPath.slice('/our-blog/'.length).replace(/^\/+/, '');
-    normalizedPath = rest ? `/blog/${rest}` : '/blog';
-  }
-
+  const normalizedPath = canonicalizePublicPath(rawPath);
   const pathChanged = normalizedPath !== rawPath;
-  if (!isWwwHost && !pathChanged) {
+
+  const rawOriginal = String(req.originalUrl || '');
+  const qIdx = rawOriginal.indexOf('?');
+  const rawQuerySuffix = qIdx >= 0 ? rawOriginal.slice(qIdx).split('#')[0] : '';
+
+  let cleanQuerySuffix = '';
+  let queryChanged = false;
+
+  if (rawQuerySuffix) {
+    // Strip unused filter query bloat from non-filter static routes like /get-a-quote?subject=...
+    if (normalizedPath === '/get-a-quote') {
+      const sanitized = sanitizeRawQueryString(rawQuerySuffix);
+      const parsed = new URLSearchParams(sanitized.cleanQuery.replace(/^\?/, ''));
+      if (parsed.has('subject')) {
+        parsed.delete('subject');
+        const rebuilt = parsed.toString();
+        cleanQuerySuffix = rebuilt ? `?${rebuilt}` : '';
+        queryChanged = true;
+      } else {
+        cleanQuerySuffix = sanitized.cleanQuery;
+        queryChanged = sanitized.changed;
+      }
+    } else {
+      const sanitized = sanitizeRawQueryString(rawQuerySuffix);
+      cleanQuerySuffix = sanitized.cleanQuery;
+      queryChanged = sanitized.changed;
+    }
+  }
+
+  if (!isWwwHost && !pathChanged && !queryChanged) {
     return null;
   }
 
-  let querySuffix = '';
-  const rawOriginal = String(req.originalUrl || '');
-  const qIdx = rawOriginal.indexOf('?');
-  if (qIdx >= 0) {
-    querySuffix = rawOriginal.slice(qIdx).replace(/[\r\n\0]/g, '');
-  }
-
   if (isWwwHost) {
-    return `${CANONICAL_MAIN_SITE_ORIGIN}${normalizedPath}${querySuffix}`;
+    return `${CANONICAL_MAIN_SITE_ORIGIN}${normalizedPath}${cleanQuerySuffix}`;
   }
-  return `${normalizedPath}${querySuffix}`;
+  return `${normalizedPath}${cleanQuerySuffix}`;
 }
 

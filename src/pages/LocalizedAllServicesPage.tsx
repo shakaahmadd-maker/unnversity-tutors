@@ -2,9 +2,14 @@ import React, { useEffect, useMemo } from 'react';
 import { User } from '../types';
 import ServiceEditorialTemplate from '../components/ServiceEditorialTemplate';
 import { EditorialServicePageConfig } from '../data/editorialServiceContent';
-import editorial1on1Img from '../assets/images/editorial_1on1_tutoring_1795258884119.jpg';
-import editorialCourseworkImg from '../assets/images/editorial_coursework_track_1795258883218.jpg';
-import editorialGlobalImg from '../assets/images/editorial_global_tutoring_1795258885459.jpg';
+import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
+
+const HERO_MEDIA = getServiceSectionImageSources('hero');
+const CHALLENGES_MEDIA = getServiceSectionImageSources('challenges');
+const PROCESS_MEDIA = getServiceSectionImageSources('process');
+const INTEGRITY_MEDIA = getServiceSectionImageSources('integrity');
+const PACKAGES_MEDIA = getServiceSectionImageSources('packages');
+const FINAL_CTA_MEDIA = getServiceSectionImageSources('final_cta');
 
 interface LocalizedAllServicesPageProps {
   langKey: 'en' | 'de' | 'fr' | 'ar' | 'es' | 'it';
@@ -45,10 +50,10 @@ export function buildAllServicesEditorialConfig(langKey: 'en' | 'de' | 'fr' | 'a
       paragraphs,
       primaryCta,
       secondaryCta,
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: HERO_MEDIA.src,
       illustrationAlt: seoTitle,
-      illustrationFallback: editorial1on1Img,
-      isCutout: false,
+      illustrationFallback: HERO_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     challenges: {
       badge: isAr ? 'الخدمات الأساسية الأربع' : isDe ? 'Die 4 Kern-Dienste' : isFr ? 'Les 4 Services Clés' : isEs ? 'Los 4 Servicios Principales' : isIt ? 'I 4 Servizi Principali' : 'The 4 Core Services Overview',
@@ -93,9 +98,9 @@ export function buildAllServicesEditorialConfig(langKey: 'en' | 'de' | 'fr' | 'a
         },
       ],
       summaryHighlight: isAr ? 'ضمان أكاديمي 100%' : isDe ? '100% Akademische Integrität' : isFr ? '100% Intégrité Académique' : isEs ? '100% Integridad Académica' : isIt ? '100% Integrità Accademica' : '100% Academic Integrity',
-      illustrationSrc: editorial1on1Img,
+      illustrationSrc: CHALLENGES_MEDIA.src,
       illustrationAlt: badge,
-      illustrationFallback: editorialGlobalImg,
+      illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
       isCutout: true,
     },
     process: {
@@ -108,9 +113,9 @@ export function buildAllServicesEditorialConfig(langKey: 'en' | 'de' | 'fr' | 'a
         { title: isAr ? 'المطابقة مع الخبير' : isDe ? 'Experten-Matching' : 'Jumelage d’experts', body: isAr ? 'نوصلك بأستاذ يحمل درجة عليا في تخصصك.' : isDe ? 'Wir verbinden Sie mit einem promovierten Fachexperten.' : 'Nous vous connectons avec un expert qualifié.' },
         { title: isAr ? 'بدء الجلسات والتميز' : isDe ? 'Erfolgreich lernen' : 'Réussir ses études', body: isAr ? 'ارتقِ بمستواك وحقق أهدافك الأكاديمية بثقة.' : isDe ? 'Erreichen Sie Ihre akademischen Ziele mit nachhaltigem Verständnis.' : 'Atteignez vos objectifs académiques.' },
       ],
-      illustrationSrc: editorialCourseworkImg,
+      illustrationSrc: PROCESS_MEDIA.src,
       illustrationAlt: h1,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: PROCESS_MEDIA.fallbackSrc,
       isCutout: true,
     },
     formats: {
@@ -165,9 +170,9 @@ export function buildAllServicesEditorialConfig(langKey: 'en' | 'de' | 'fr' | 'a
         { title: isAr ? 'الشفافية الكاملة' : isDe ? 'Transparenz' : 'Transparence', body: isAr ? 'أسعار واضحة وعمل مؤسسي موثوق.' : isDe ? 'Transparente Konditionen und geschützte Meilensteine.' : 'Conditions transparentes et jalons sécurisés.' },
       ],
       closingBox: isAr ? 'جميع الخدمات مقدمة كإرشاد أكاديمي بحت.' : isDe ? 'Alle Dienste dienen dem akademischen Lernerfolg.' : 'Tous les services servent la réussite académique.',
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: INTEGRITY_MEDIA.src,
       illustrationAlt: badge,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: INTEGRITY_MEDIA.fallbackSrc,
       isCutout: true,
     },
     audience: {
@@ -187,6 +192,10 @@ export function buildAllServicesEditorialConfig(langKey: 'en' | 'de' | 'fr' | 'a
         { name: isAr ? 'جلسة فردية (60 دقيقة)' : isDe ? '1-on-1 Live-Sitzung (60 Min.)' : 'Séance 1-on-1 (60 min)', description: isAr ? 'تبدأ من €30' : isDe ? 'Ab 30 € / Std.' : 'À partir de 30 € / h', cta: primaryCta },
         { name: isAr ? 'إشراف ومتابعة فصلية' : isDe ? 'Semesterbegleitung' : 'Suivi semestriel', description: isAr ? 'باقات مخصصة للفصل الدراسي' : isDe ? 'Wöchentliches Mentoring' : 'Mentoring hebdomadaire', cta: secondaryCta },
       ],
+      illustrationSrc: PACKAGES_MEDIA.src,
+      illustrationAlt: PACKAGES_MEDIA.alt,
+      illustrationFallback: PACKAGES_MEDIA.fallbackSrc,
+      isCutout: true,
     },
     faqs: [
       { question: isAr ? 'ما هي الخدمة الأنسب لي؟' : isDe ? 'Welcher Dienst passt zu mir?' : 'Quel service me convient ?', answer: isAr ? 'يعتمد على احتياجك: اختر الدروس المباشرة للفهم، أو إرشاد الواجبات للمشاريع، أو Coursework Track للفصل بأكمله.' : isDe ? 'Das hängt von Ihrem Ziel ab: Live-Nachhilfe zum Verstehen, Assignment Guidance für Projekte oder Coursework Track für das ganze Semester.' : 'Cela dépend de votre objectif : tutorat en direct, aide aux devoirs ou parcours semestriel.' },
@@ -228,9 +237,9 @@ export function buildAllServicesEditorialConfig(langKey: 'en' | 'de' | 'fr' | 'a
       primaryCta,
       secondaryCta,
       tertiaryCta: isAr ? 'الاستفسار عبر واتساب' : isDe ? 'WhatsApp Support' : 'Support WhatsApp',
-      illustrationSrc: editorialGlobalImg,
+      illustrationSrc: FINAL_CTA_MEDIA.src,
       illustrationAlt: seoTitle,
-      illustrationFallback: editorial1on1Img,
+      illustrationFallback: FINAL_CTA_MEDIA.fallbackSrc,
       isCutout: true,
     },
     sampleModal: {
@@ -277,20 +286,48 @@ export default function LocalizedAllServicesPage({
              langKey === 'it' ? 'Esplora i 4 servizi accademici principali di University Tutors' :
              'Explore all 4 comprehensive academic tutoring services at University Tutors'}
             {' • '}
-            <a href={`/${langKey === 'en' ? '' : langKey + '/'}services/1-on-1-live-tutoring`} onClick={(e) => { e.preventDefault(); onNavigate(`${langKey === 'en' ? '' : langKey + '/'}services/1-on-1-live-tutoring`); }} className="underline hover:text-orange-900">
-              {isAr ? '1-on-1 Live' : '1-on-1 Live'}
+            <a
+              href={langKey === 'en' ? '/services/1-on-1-live-tutoring' : `/${langKey}/services/1-on-1-live-tutoring`}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate(langKey === 'en' ? 'service-1on1' : `/${langKey}/services/1-on-1-live-tutoring`);
+              }}
+              className="underline hover:text-orange-900"
+            >
+              {isAr ? 'دروس 1-on-1 مباشرة' : langKey === 'de' ? '1-on-1 Live Nachhilfe' : langKey === 'fr' ? 'Tutorat 1-on-1' : langKey === 'es' ? 'Clases 1-on-1' : langKey === 'it' ? 'Ripetizioni 1-on-1' : '1-on-1 Live Tutoring'}
             </a>
             {' | '}
-            <a href={`/${langKey === 'en' ? '' : langKey + '/'}services/assignment-guidance`} onClick={(e) => { e.preventDefault(); onNavigate(`${langKey === 'en' ? '' : langKey + '/'}services/assignment-guidance`); }} className="underline hover:text-orange-900">
-              {isAr ? 'إرشاد الواجبات' : 'Assignment Guidance'}
+            <a
+              href={langKey === 'en' ? '/services/assignment-guidance' : `/${langKey}/services/assignment-guidance`}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate(langKey === 'en' ? 'service-assignment' : `/${langKey}/services/assignment-guidance`);
+              }}
+              className="underline hover:text-orange-900"
+            >
+              {isAr ? 'إرشاد الواجبات' : langKey === 'de' ? 'Assignment Guidance' : langKey === 'fr' ? 'Aide aux Travaux' : langKey === 'es' ? 'Guía de Trabajos' : langKey === 'it' ? 'Guida Tesine' : 'Assignment Guidance'}
             </a>
             {' | '}
-            <a href={`/${langKey === 'en' ? '' : langKey + '/'}services/coursework-track`} onClick={(e) => { e.preventDefault(); onNavigate(`${langKey === 'en' ? '' : langKey + '/'}services/coursework-track`); }} className="underline hover:text-orange-900">
-              {isAr ? 'المتابعة الفصلية' : 'Coursework Track'}
+            <a
+              href={langKey === 'en' ? '/services/coursework-track' : `/${langKey}/services/coursework-track`}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate(langKey === 'en' ? 'service-coursework' : `/${langKey}/services/coursework-track`);
+              }}
+              className="underline hover:text-orange-900"
+            >
+              {isAr ? 'المتابعة الفصلية' : langKey === 'de' ? 'Coursework Track' : langKey === 'fr' ? 'Suivi Semestriel' : langKey === 'es' ? 'Seguimiento Semestral' : langKey === 'it' ? 'Coursework Track' : 'Coursework Track'}
             </a>
             {' | '}
-            <a href={`/${langKey === 'en' ? '' : langKey + '/'}services/essay-reference-checks`} onClick={(e) => { e.preventDefault(); onNavigate(`${langKey === 'en' ? '' : langKey + '/'}services/essay-reference-checks`); }} className="underline hover:text-orange-900">
-              {isAr ? 'تدقيق المقالات' : 'Essay Checks'}
+            <a
+              href={langKey === 'en' ? '/services/essay-reference-checks' : `/${langKey}/services/essay-reference-checks`}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate(langKey === 'en' ? 'service-essay' : `/${langKey}/services/essay-reference-checks`);
+              }}
+              className="underline hover:text-orange-900"
+            >
+              {isAr ? 'تدقيق المقالات' : langKey === 'de' ? 'Essay- & Referenzprüfung' : langKey === 'fr' ? 'Relecture & Citations' : langKey === 'es' ? 'Revisión y Citas' : langKey === 'it' ? 'Revisione Saggi' : 'Essay & Reference Checks'}
             </a>
           </div>
         }

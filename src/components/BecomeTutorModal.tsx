@@ -18,6 +18,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import TutorImageUploader from './TutorImageUploader';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 export interface BecomeTutorFormData {
   name: string;
@@ -58,6 +59,8 @@ export default function BecomeTutorModal({ isOpen, onClose, onSubmit }: BecomeTu
     avatarUrl: ''
   });
 
+  const [phoneCountryIso, setPhoneCountryIso] = useState('US');
+  const [phoneLocal, setPhoneLocal] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -95,6 +98,8 @@ export default function BecomeTutorModal({ isOpen, onClose, onSubmit }: BecomeTu
   const handleResetAndClose = () => {
     setSubmittedSuccess(false);
     setErrorMessage(null);
+    setPhoneCountryIso('US');
+    setPhoneLocal('');
     setFormData({
       name: '',
       email: '',
@@ -243,20 +248,27 @@ export default function BecomeTutorModal({ isOpen, onClose, onSubmit }: BecomeTu
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="become-tutor-phone" className="block text-xs font-semibold text-slate-700 mb-1">
                       Phone Number <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                      <input 
-                        type="tel"
-                        required
-                        placeholder="+1 (555) 019-2834"
-                        value={formData.phoneNumber}
-                        onChange={(e) => handleChange('phoneNumber', e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-orange-500 outline-none transition-all"
-                      />
-                    </div>
+                    <CountryCodePhoneInput
+                      id="become-tutor-phone"
+                      countryIso={phoneCountryIso}
+                      value={phoneLocal}
+                      onChange={(local, full, country) => {
+                        setPhoneLocal(local);
+                        setPhoneCountryIso(country.iso);
+                        handleChange('phoneNumber', full);
+                      }}
+                      onCountryChange={(country, full) => {
+                        setPhoneCountryIso(country.iso);
+                        handleChange('phoneNumber', full);
+                      }}
+                      placeholder="(555) 019-2834"
+                      required
+                      size="xs"
+                      variant="slate"
+                    />
                   </div>
 
                   <div>

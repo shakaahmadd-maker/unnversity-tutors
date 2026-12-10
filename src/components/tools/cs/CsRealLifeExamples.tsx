@@ -51,7 +51,7 @@ export default function CsRealLifeExamples({ tool, onNavigate }: CsRealLifeExamp
 
         <button
           type="button"
-          onClick={() => onNavigate?.('book?subject=computer-science')}
+          onClick={() => onNavigate?.('get-a-quote')}
           className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <span>1-on-1 CS Lab Walkthrough</span>

@@ -128,6 +128,94 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
     { text: 'guided software project tutor', href: '/services/assignment-guidance', view: 'service-assignment' },
   ];
 
+  const localizedLanguagePortals = [
+    {
+      code: 'DE',
+      flag: '🇩🇪',
+      name: 'Deutsch (/de)',
+      hubHref: '/de/online-nachhilfe',
+      hubView: 'localized-de',
+      hubLabel: 'Online Nachhilfe Hub',
+      servicesHref: '/de/services',
+      servicesView: 'services-de',
+      servicesLabel: 'Alle Dienste (/de/services)',
+      links: [
+        { label: '1-on-1 Live Nachhilfe', href: '/de/services/1-on-1-live-tutoring', view: 'service-de-1-on-1-live-tutoring' },
+        { label: 'Assignment Guidance', href: '/de/services/assignment-guidance', view: 'service-de-assignment-guidance' },
+        { label: 'Coursework Track', href: '/de/services/coursework-track', view: 'service-de-coursework-track' },
+        { label: 'Essay- & Referenzprüfung', href: '/de/services/essay-reference-checks', view: 'service-de-essay-reference-checks' },
+      ],
+    },
+    {
+      code: 'FR',
+      flag: '🇫🇷',
+      name: 'Français (/fr)',
+      hubHref: '/fr/soutien-universitaire',
+      hubView: 'localized-fr',
+      hubLabel: 'Soutien Universitaire',
+      servicesHref: '/fr/services',
+      servicesView: 'services-fr',
+      servicesLabel: 'Tous les Services (/fr/services)',
+      links: [
+        { label: 'Tutorat 1-on-1 en Direct', href: '/fr/services/1-on-1-live-tutoring', view: 'service-fr-1-on-1-live-tutoring' },
+        { label: 'Aide aux Travaux', href: '/fr/services/assignment-guidance', view: 'service-fr-assignment-guidance' },
+        { label: 'Suivi Semestriel', href: '/fr/services/coursework-track', view: 'service-fr-coursework-track' },
+        { label: 'Relecture & Citations', href: '/fr/services/essay-reference-checks', view: 'service-fr-essay-reference-checks' },
+      ],
+    },
+    {
+      code: 'AR',
+      flag: '🇸🇦',
+      name: 'العربية (/ar)',
+      hubHref: '/ar/online-tutoring',
+      hubView: 'localized-ar',
+      hubLabel: 'الدروس الخصوصية الجامعية',
+      servicesHref: '/ar/services',
+      servicesView: 'services-ar',
+      servicesLabel: 'جميع الخدمات (/ar/services)',
+      links: [
+        { label: 'دروس 1-on-1 مباشرة', href: '/ar/services/1-on-1-live-tutoring', view: 'service-ar-1-on-1-live-tutoring' },
+        { label: 'إرشاد الواجبات والأبحاث', href: '/ar/services/assignment-guidance', view: 'service-ar-assignment-guidance' },
+        { label: 'المتابعة الفصلية', href: '/ar/services/coursework-track', view: 'service-ar-coursework-track' },
+        { label: 'تدقيق المقالات والمراجع', href: '/ar/services/essay-reference-checks', view: 'service-ar-essay-reference-checks' },
+      ],
+    },
+    {
+      code: 'ES',
+      flag: '🇪🇸',
+      name: 'Español (/es)',
+      hubHref: '/es/services',
+      hubView: 'services-es',
+      hubLabel: 'Servicios en Español',
+      servicesHref: '/es/services',
+      servicesView: 'services-es',
+      servicesLabel: 'Todos los Servicios (/es/services)',
+      links: [
+        { label: 'Clases 1-on-1 en Directo', href: '/es/services/1-on-1-live-tutoring', view: 'service-es-1-on-1-live-tutoring' },
+        { label: 'Guía para Trabajos y TFG', href: '/es/services/assignment-guidance', view: 'service-es-assignment-guidance' },
+        { label: 'Seguimiento Semestral', href: '/es/services/coursework-track', view: 'service-es-coursework-track' },
+        { label: 'Revisión y Referencias', href: '/es/services/essay-reference-checks', view: 'service-es-essay-reference-checks' },
+      ],
+    },
+    {
+      code: 'IT',
+      flag: '🇮🇹',
+      name: 'Italiano (/it)',
+      hubHref: '/it/services',
+      hubView: 'services-it',
+      hubLabel: 'Servizi in Italiano',
+      servicesHref: '/it/services',
+      servicesView: 'services-it',
+      servicesLabel: 'Tutti i Servizi (/it/services)',
+      links: [
+        { label: 'Ripetizioni 1-on-1', href: '/it/services/1-on-1-live-tutoring', view: 'service-it-1-on-1-live-tutoring' },
+        { label: 'Guida per Tesine', href: '/it/services/assignment-guidance', view: 'service-it-assignment-guidance' },
+        { label: 'Coursework Track', href: '/it/services/coursework-track', view: 'service-it-coursework-track' },
+        { label: 'Revisione Saggi e Citazioni', href: '/it/services/essay-reference-checks', view: 'service-it-essay-reference-checks' },
+      ],
+    },
+  ];
+
   return (
     <footer
       id="main-footer"
@@ -280,13 +368,13 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
             </h3>
             <ul className="space-y-2.5 text-[13px] font-medium text-stone-800">
               <li>
-                <a
-                  href="/sop"
-                  onClick={(e) => handleLinkClick(e, 'sop')}
-                  className="touch-target-expand inline-block hover:text-terracotta-700 transition-colors cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => onNavigate('sop')}
+                  className="touch-target-expand inline-block hover:text-terracotta-700 transition-colors cursor-pointer text-left"
                 >
                   Standard Operating Procedures (SOP)
-                </a>
+                </button>
               </li>
               <li>
                 <a
@@ -791,6 +879,86 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
           </div>
         </section>
 
+        {/* Divider */}
+        <div className="border-t border-cream-400/80" />
+
+        {/* 2B. INTERNATIONAL LANGUAGES & LOCALIZED SERVICES DIRECTORY (/de, /fr, /ar, /es, /it) */}
+        <section aria-labelledby="international-languages-heading" className="space-y-3 sm:space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md sm:rounded-lg bg-cream-200 border border-cream-400 flex items-center justify-center text-xs shrink-0" aria-hidden="true">
+                🌐
+              </span>
+              <h3
+                id="international-languages-heading"
+                className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-stone-900"
+              >
+                INTERNATIONAL LANGUAGES &amp; LOCALIZED ACADEMIC PORTALS
+              </h3>
+            </div>
+            <span className="text-[10px] sm:text-[11px] font-medium text-stone-600">
+              Deutsch (/de) &bull; Français (/fr) &bull; العربية (/ar) &bull; Español (/es) &bull; Italiano (/it)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 text-left">
+            {localizedLanguagePortals.map((lang) => (
+              <div
+                key={lang.code}
+                className="bg-[#fffaf5] rounded-xl border border-[#f1d4be] p-3.5 sm:p-4 space-y-2 shadow-2xs"
+              >
+                <div className="flex items-center justify-between border-b border-[#f3cbb0]/70 pb-2">
+                  <a
+                    href={lang.hubHref}
+                    onClick={(e) => handleLinkClick(e, lang.hubView)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-900 hover:text-terracotta-700 transition-colors cursor-pointer"
+                  >
+                    <span aria-hidden="true">{lang.flag}</span>
+                    <span>{lang.name}</span>
+                  </a>
+                  <span className="text-[10px] font-mono font-bold text-terracotta-700 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded">
+                    {lang.code}
+                  </span>
+                </div>
+
+                <ul className="space-y-1.5 text-[11.5px] text-stone-700 font-medium">
+                  {lang.hubHref !== lang.servicesHref && (
+                    <li>
+                      <a
+                        href={lang.hubHref}
+                        onClick={(e) => handleLinkClick(e, lang.hubView)}
+                        className="hover:text-terracotta-700 hover:underline transition-colors block cursor-pointer font-semibold text-stone-900"
+                      >
+                        {lang.hubLabel}
+                      </a>
+                    </li>
+                  )}
+                  <li>
+                    <a
+                      href={lang.servicesHref}
+                      onClick={(e) => handleLinkClick(e, lang.servicesView)}
+                      className="hover:text-terracotta-700 hover:underline transition-colors block cursor-pointer font-semibold text-terracotta-700"
+                    >
+                      {lang.servicesLabel}
+                    </a>
+                  </li>
+                  {lang.links.map((item) => (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        onClick={(e) => handleLinkClick(e, item.view)}
+                        className="hover:text-terracotta-700 hover:underline transition-colors block cursor-pointer"
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* 3. PLATFORM IDENTITY & ACADEMIC INTEGRITY DISCLOSURES ACCORDION (Ultra-Compact) */}
         <section aria-label="Platform Identity and Academic Integrity Disclosures" className="pt-0.5">
           <div className="flex flex-col items-center">
@@ -1002,17 +1170,18 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
             >
               Contact Us
             </a>
-            <a
+            <button
               id="footer-cc-sop"
-              href="/sop"
-              onClick={(e) => handleLinkClick(e, 'sop')}
+              type="button"
+              onClick={() => onNavigate('sop')}
               className="touch-target-expand inline-flex items-center hover:text-terracotta-700 transition-colors cursor-pointer"
             >
               System SOP
-            </a>
+            </button>
             <a
               id="footer-cc-admin"
               href="/admin-login"
+              rel="nofollow"
               onClick={(e) => handleLinkClick(e, 'admin-login')}
               className="touch-target-expand inline-flex items-center hover:text-terracotta-700 transition-colors cursor-pointer"
             >

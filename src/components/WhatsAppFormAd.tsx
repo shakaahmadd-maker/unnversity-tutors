@@ -17,6 +17,7 @@ import {
   PhoneCall
 } from 'lucide-react';
 import { User } from '../types';
+import CountryCodePhoneInput from './CountryCodePhoneInput';
 
 interface WhatsAppFormAdProps {
   currentUser?: User | null;
@@ -42,7 +43,9 @@ export default function WhatsAppFormAd({
   onSuccess
 }: WhatsAppFormAdProps) {
   const [name, setName] = useState(currentUser?.name || '');
-  const [emailOrPhone, setEmailOrPhone] = useState(currentUser?.email || '');
+  const [countryIso, setCountryIso] = useState('US');
+  const [phoneLocal, setPhoneLocal] = useState('');
+  const [phoneFull, setPhoneFull] = useState('');
   const [service, setService] = useState(defaultService);
   const [subject, setSubject] = useState(defaultSubject);
   const [urgency, setUrgency] = useState('Within 24-48 hours');
@@ -62,7 +65,8 @@ export default function WhatsAppFormAd({
     if (!message) setMessage(quick.text);
     
     // Construct direct WhatsApp link immediately
-    const textMsg = `Hello University Tutors! 👋\n\n*Service:* ${quick.service}\n*Details:* ${quick.text}\n${name ? `*Name:* ${name}\n` : ''}${emailOrPhone ? `*Contact:* ${emailOrPhone}\n` : ''}`;
+    const contactDisplay = phoneFull || currentUser?.email || '';
+    const textMsg = `Hello University Tutors! 👋\n\n*Service:* ${quick.service}\n*Details:* ${quick.text}\n${name ? `*Name:* ${name}\n` : ''}${contactDisplay ? `*Contact:* ${contactDisplay}\n` : ''}`;
     const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(textMsg)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -73,7 +77,7 @@ export default function WhatsAppFormAd({
 
     const formattedMessage = `Hello University Tutors! 👋\n\n*New Inquiry via WhatsApp Ad Form:*\n` +
       `👤 *Name:* ${name.trim() || 'Student'}\n` +
-      `📞 *Contact (Phone/Email):* ${emailOrPhone.trim() || 'Not specified'}\n` +
+      `📞 *WhatsApp / Phone:* ${phoneFull.trim() || 'Not specified'}\n` +
       `🎯 *Service:* ${service}\n` +
       (subject.trim() ? `📚 *Subject/Module:* ${subject.trim()}\n` : '') +
       `⏰ *Timeline/Urgency:* ${urgency}\n` +
@@ -290,18 +294,28 @@ export default function WhatsAppFormAd({
                     />
                   </div>
 
-                  {/* Phone / Email */}
+                  {/* WhatsApp / Phone Number */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      WhatsApp / Phone / Email <span className="text-red-500">*</span>
+                    <label htmlFor="wa-ad-phone" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      WhatsApp / Phone Number <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <CountryCodePhoneInput
+                      id="wa-ad-phone"
+                      countryIso={countryIso}
+                      value={phoneLocal}
+                      onChange={(local, full, country) => {
+                        setPhoneLocal(local);
+                        setPhoneFull(full);
+                        setCountryIso(country.iso);
+                      }}
+                      onCountryChange={(country, full) => {
+                        setCountryIso(country.iso);
+                        setPhoneFull(full);
+                      }}
+                      placeholder="555-0199"
                       required
-                      value={emailOrPhone}
-                      onChange={(e) => setEmailOrPhone(e.target.value)}
-                      placeholder="e.g. +1 555-0199 or email"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
+                      size="sm"
+                      variant="emerald"
                     />
                   </div>
                 </div>

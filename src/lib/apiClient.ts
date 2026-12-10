@@ -205,7 +205,8 @@ export function resolveMediaUrl(url: string | undefined | null): string {
   if (
     trimmed.startsWith('/uploads/') ||
     trimmed.startsWith('/api/files/') ||
-    trimmed.startsWith('/api/documents/')
+    trimmed.startsWith('/api/documents/') ||
+    trimmed.startsWith('/api/service-assets/')
   ) {
     return resolveApiUrl(trimmed);
   }
@@ -215,7 +216,8 @@ export function resolveMediaUrl(url: string | undefined | null): string {
       const isUploadOrFilePath =
         parsed.pathname.startsWith('/uploads/') ||
         parsed.pathname.startsWith('/api/files/') ||
-        parsed.pathname.startsWith('/api/documents/');
+        parsed.pathname.startsWith('/api/documents/') ||
+        parsed.pathname.startsWith('/api/service-assets/');
       if (isUploadOrFilePath && isDisallowedApiBaseUrl(trimmed)) {
         return resolveApiUrl(`${parsed.pathname}${parsed.search}`);
       }

@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University-Tutors Header &amp; Universities Coursework Mega-Menu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brandOrange: '#D9531E',
+            brandOrangeBright: '#F97316',
+            brandCream: '#FAF6F0',
+            brandNavy: '#1B2432',
+            brandInk: '#0F172A',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-gradient-to-br from-[#FFF9F2] via-[#FFFDFB] to-[#FFF6EC] min-h-screen text-brandInk font-sans antialiased">
+
+  <!-- ======================================================================
+       GLOBAL HEADER BAR (Matching Your University-Tutors Design + Mega-Menu)
+  ====================================================================== -->
+  <header id="site-header" onmouseleave="scheduleCloseAll()" class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_16px_rgba(15,23,42,0.03)]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+
+      <!-- 1. Left Brand Logo ("University tutors" U-Emblem) -->
+      <a href="/" onclick="event.preventDefault(); showToast('Navigating to Home (/)')" class="flex items-center gap-2.5 shrink-0 group">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F97316] to-[#D9531E] flex items-center justify-center shadow-sm">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 28 28" fill="none">
+            <path d="M7 6V16C7 19.866 10.134 23 14 23C17.866 23 21 19.866 21 16V6" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M18 4L23 8M23 4L18 8" stroke="#FDE68A" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="leading-none">
+          <span class="block font-display text-[17px] font-extrabold text-brandNavy tracking-tight">University</span>
+          <span class="block font-display text-[15px] font-bold text-slate-700 tracking-tight -mt-0.5">tutors</span>
+        </div>
+      </a>
+
+      <!-- 2. Center Primary Navigation Links -->
+      <nav aria-label="Main Navigation" class="hidden lg:flex items-center gap-2 xl:gap-3">
+
+        <!-- Services Dropdown -->
+        <div class="relative py-3" onmouseenter="openDropdown('menu-services', 'btn-services')">
+          <button type="button" id="btn-services" onclick="toggleDropdown('menu-services', 'btn-services')"
+            class="nav-trigger px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brandOrange hover:bg-orange-50/60 transition inline-flex items-center gap-1.5 cursor-pointer">
+            <span>Services</span>
+            <svg class="nav-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-150" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
+
+          <!-- Services Clean Popover -->
+          <div id="menu-services" onmouseenter="cancelCloseAll()" class="nav-panel hidden absolute left-0 top-full w-80 bg-white rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-100 p-3 space-y-1 z-50">
+            <a href="/tutoring" onclick="event.preventDefault(); showToast('Route → /tutoring')" class="flex items-start gap-3 p-3 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold mt-0.5">🎓</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">1-on-1 Live Tutoring</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Concept walkthroughs, exam prep &amp; quantitative labs</p>
+              </div>
+            </a>
+            <a href="/coursework-management" onclick="event.preventDefault(); showToast('Route → /coursework-management')" class="flex items-start gap-3 p-3 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold mt-0.5">📅</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Coursework Management</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Weekly module support for 6- &amp; 8-week accelerated terms</p>
+              </div>
+            </a>
+            <a href="/assignment-help" onclick="event.preventDefault(); showToast('Route → /assignment-help')" class="flex items-start gap-3 p-3 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold mt-0.5">📝</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Assignment Help</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Rubric-aligned outlines, case studies &amp; coding support</p>
+              </div>
+            </a>
+            <a href="/essay-referencing-checks" onclick="event.preventDefault(); showToast('Route → /essay-referencing-checks')" class="flex items-start gap-3 p-3 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold mt-0.5">✓</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Essay &amp; Referencing Checks</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">APA 7th, IEEE &amp; Harvard formatting and originality checks</p>
+              </div>
+            </a>
+            <div class="pt-2 border-t border-slate-100">
+              <a href="/myuniversity/" onclick="event.preventDefault(); openDropdown('menu-universities', 'btn-universities'); showToast('Switched to My University & Course Codes (/myuniversity/)')"
+                class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-brandCream hover:bg-orange-100 text-xs font-extrabold text-brandNavy transition">
+                <span>Browse by University &amp; Course Code</span>
+                <span class="text-brandOrange">→</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- MY UNIVERSITY 4-COLUMN MEGA-MENU (Auto-expands smoothly on hover) -->
+        <div class="static py-3" onmouseenter="openDropdown('menu-universities', 'btn-universities')">
+          <button type="button" id="btn-universities" onclick="toggleDropdown('menu-universities', 'btn-universities')"
+            class="nav-trigger px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brandOrange hover:bg-orange-50/60 transition inline-flex items-center gap-1.5 cursor-pointer">
+            <span>My University</span>
+            <svg class="nav-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-150" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
+        </div>
+
+        <!-- Features & Tools Dropdown -->
+        <div class="relative py-3" onmouseenter="openDropdown('menu-tools', 'btn-tools')">
+          <button type="button" id="btn-tools" onclick="toggleDropdown('menu-tools', 'btn-tools')"
+            class="nav-trigger px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brandOrange hover:bg-orange-50/60 transition inline-flex items-center gap-1.5 cursor-pointer">
+            <span>Features &amp; Tools</span>
+            <svg class="nav-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-150" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
+
+          <div id="menu-tools" onmouseenter="cancelCloseAll()" class="nav-panel hidden absolute left-0 top-full w-80 bg-white rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-100 p-3 space-y-1 z-50">
+            <a href="#cs-hub" onclick="event.preventDefault(); showToast('Opening Computer Science Hub (10)')" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-mono text-xs font-extrabold mt-0.5">&gt;_</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Computer Science Hub (10)</p>
+                <p class="text-[11px] text-slate-500">SQL, Truth Tables, IEEE 754, BST, CIDR, Big-O &amp; JWT</p>
+              </div>
+            </a>
+            <a href="#math-hub" onclick="event.preventDefault(); showToast('Opening Mathematics & Stats Hub (27)')" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold text-xs mt-0.5">∑</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Mathematics &amp; Stats Hub (27)</p>
+                <p class="text-[11px] text-slate-500">Algebra, Calculus, RREF, Eigenvalues, ANOVA &amp; RSA</p>
+              </div>
+            </a>
+            <a href="#bio-hub" onclick="event.preventDefault(); showToast('Opening Biology Knowledge Hub (14)')" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold text-xs mt-0.5">🧬</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Biology Knowledge Hub (14)</p>
+                <p class="text-[11px] text-slate-500">Punnett, DNA→Protein, PCR, CRISPR, Gel &amp; CFU</p>
+              </div>
+            </a>
+            <a href="#chem-hub" onclick="event.preventDefault(); showToast('Opening Chemistry Knowledge Hub (16)')" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold text-xs mt-0.5">⚗️</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Chemistry Knowledge Hub (16)</p>
+                <p class="text-[11px] text-slate-500">Periodic Table, Stoichiometry, pH, Nernst &amp; NMR</p>
+              </div>
+            </a>
+            <a href="#paraphraser" onclick="event.preventDefault(); showToast('Opening Academic Paraphraser & AI Checker')" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-orange-50/70 transition border-t border-slate-100 pt-3">
+              <span class="text-brandOrange font-bold text-xs mt-0.5">☑️</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">Academic Paraphraser &amp; AI Checker</p>
+                <p class="text-[11px] text-slate-500">4 Rewrite Modes, Burstiness &amp; N-Gram Originality</p>
+              </div>
+            </a>
+            <a href="#all-utilities" onclick="event.preventDefault(); showToast('Opening All Student Utilities (15)')" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-orange-50/70 transition">
+              <span class="text-brandOrange font-bold text-xs mt-0.5">🛠️</span>
+              <div>
+                <p class="text-xs font-extrabold text-brandOrange">All Student Utilities (15)</p>
+                <p class="text-[11px] text-slate-500">Grade Converter, Graph Theory, PDF, CV &amp; Citations</p>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <!-- Blog Link -->
+        <a href="/blog" onmouseenter="closeAllDropdowns()" onclick="event.preventDefault(); showToast('Navigating to Blog (/blog)')" class="px-3 py-2 text-sm font-medium text-slate-700 hover:text-brandOrange transition">
+          Blog
+        </a>
+
+        <!-- Earn $2000 Pill Badge -->
+        <a href="/earn" onmouseenter="closeAllDropdowns()" onclick="event.preventDefault(); showToast('Navigating to Referral Program (/earn)')"
+          class="inline-flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold text-xs px-3.5 py-1.5 rounded-full transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Earn $2000</span>
+        </a>
+      </nav>
+
+      <!-- 3. Right CTA Buttons ("Become a Tutor" + "Find a Tutor >") -->
+      <div class="hidden sm:flex items-center gap-2.5 shrink-0">
+        <a href="/become-a-tutor" onclick="event.preventDefault(); showToast('Navigating to Tutor Application (/become-a-tutor)')"
+          class="bg-slate-100 hover:bg-slate-200/80 text-brandNavy font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition">
+          Become a Tutor
+        </a>
+        <a href="#hero-intake"
+          class="bg-[#D9531E] hover:bg-[#b84315] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
+          <span>Find a Tutor</span>
+          <span>&rsaquo;</span>
+        </a>
+      </div>
+
+      <!-- Mobile Menu Button -->
+      <button type="button" onclick="toggleMobileDrawer()" class="lg:hidden p-2.5 rounded-xl bg-slate-100 text-brandNavy font-bold text-xs cursor-pointer">
+        ☰ Menu
+      </button>
+    </div>
+
+    <!-- ====================================================================
+         FULL-WIDTH 4-COLUMN MY UNIVERSITY & COURSEWORK MEGA-MENU
+    ==================================================================== -->
+    <div id="menu-universities" onmouseenter="cancelCloseAll()" class="nav-panel hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4">
+      <div class="bg-white rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.14)] border border-slate-200/90 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- COLUMN 1 (3 Cols): HOW IT WORKS FOR YOU -->
+        <div class="lg:col-span-3 bg-[#FAF6F0]/80 p-5 border-b lg:border-b-0 lg:border-r border-slate-200/80 flex flex-col justify-between">
+          <div class="space-y-1">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 pb-2 border-b border-orange-200/60">
+              HOW IT WORKS <span class="italic font-normal text-slate-400">for you</span>
+            </p>
+
+            <button type="button" onclick="setMegaServiceTab('Assignments')" class="w-full text-left block py-2.5 border-b border-slate-200/70 group cursor-pointer">
+              <p class="text-[11px] font-extrabold text-brandNavy group-hover:text-brandOrange transition">
+                <span class="font-normal text-slate-400">for</span> ASSIGNMENT
+              </p>
+              <p class="text-[11px] italic text-slate-500 mt-0.5">We deliver best rubric guidance in time</p>
+            </button>
+
+            <button type="button" onclick="setMegaServiceTab('Writing & Essays')" class="w-full text-left block py-2.5 border-b border-slate-200/70 group cursor-pointer">
+              <p class="text-[11px] font-extrabold text-brandNavy group-hover:text-brandOrange transition">
+                <span class="font-normal text-slate-400">for</span> DISSERTATION &amp; ESSAYS
+              </p>
+              <p class="text-[11px] italic text-slate-500 mt-0.5">APA 7th, IEEE &amp; Harvard referencing checks</p>
+            </button>
+
+            <button type="button" onclick="setMegaServiceTab('IT & Labs')" class="w-full text-left block py-2.5 border-b border-slate-200/70 group cursor-pointer">
+              <p class="text-[11px] font-extrabold text-brandNavy group-hover:text-brandOrange transition">
+                <span class="font-normal text-slate-400">for</span> PROGRAMMING, DATABASE &amp; IT
+              </p>
+              <p class="text-[11px] italic text-slate-500 mt-0.5">Python, SQL, Cloud &amp; Algorithms coaching</p>
+            </button>
+
+            <button type="button" onclick="setMegaServiceTab('ALL')" class="w-full text-left block py-2.5 group cursor-pointer">
+              <p class="text-[11px] font-extrabold text-brandNavy group-hover:text-brandOrange transition">
+                <span class="font-normal text-slate-400">for</span> ONLINE COURSEWORK
+              </p>
+              <p class="text-[11px] italic text-slate-500 mt-0.5">Out of time? View all weekly modules</p>
+            </button>
+          </div>
+
+          <a href="/myuniversity/" onclick="event.preventDefault(); showToast('Route → /myuniversity/ (All 54 Online Universities)')"
+            class="mt-4 inline-flex items-center justify-between bg-brandNavy hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl transition">
+            <span>All 54 Universities</span>
+            <span class="text-brandOrangeBright">→</span>
+          </a>
+        </div>
+
+        <!-- COLUMN 2 (3 Cols): INTERACTIVE UNIVERSITIES LIST -->
+        <div class="lg:col-span-3 p-3 bg-white border-b lg:border-b-0 lg:border-r border-slate-200/80">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 py-1.5">
+            Select Online University
+          </p>
+          <ul id="megaUniList" class="divide-y divide-slate-100 text-xs sm:text-[13px]">
+            <!-- Populated by JS -->
+          </ul>
+        </div>
+
+        <!-- COLUMNS 3 & 4 (6 Cols): DYNAMIC SERVICE TABS + 2-COLUMN COURSEWORK LINKS -->
+        <div class="lg:col-span-6 p-5 bg-white flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+              <div>
+                <span id="megaUniRegionBadge" class="text-[10px] font-extrabold uppercase tracking-wider bg-orange-100 text-brandOrange px-2 py-0.5 rounded">USA</span>
+                <h3 id="megaUniHeading" class="font-display text-base font-extrabold text-brandNavy mt-1">
+                  University of Phoenix Coursework
+                </h3>
+              </div>
+              <a id="megaUniHubLink" href="/myuniversity/university-of-phoenix/"
+                onclick="event.preventDefault(); showToast('Opening Hub → ' + this.getAttribute('href'))"
+                class="text-xs font-bold text-brandOrange hover:underline">
+                View University Hub →
+              </a>
+            </div>
+
+            <!-- Interactive Service Tabs inside My University Mega-Menu -->
+            <div id="megaServiceTabs" class="flex flex-wrap items-center gap-1.5 mb-3 pb-2.5 border-b border-slate-100">
+              <!-- Populated dynamically with All, Assignments, IT & Labs, Writing & Essays -->
+            </div>
+
+            <!-- 2-Column Coursework Links Grid -->
+            <div id="megaCourseGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 divide-y sm:divide-y-0">
+              <!-- Populated dynamically on hover/click -->
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>Don’t see your exact course code?</span>
+            <button type="button" onclick="prefillHeroFromMega()" class="font-bold text-brandOrange hover:underline cursor-pointer">
+              + Pre-fill Custom Course in Quote Form →
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       HERO PREVIEW SECTION
+  ====================================================================== -->
+  <main id="hero-intake" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+      <!-- Left 7 Cols -->
+      <div class="lg:col-span-7 space-y-6">
+        <div class="inline-flex items-center gap-2 bg-[#FFF4EC] border border-orange-200/80 px-4 py-1.5 rounded-full">
+          <span class="text-xs">✨</span>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-brandOrange">
+            YOUR GLOBAL PARTNER FOR ACADEMIC SUCCESS
+          </span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold text-brandNavy tracking-tight leading-[1.08]">
+          Expert Tutors for <span class="text-[#D9531E]">Every University</span> Subject, On-Demand
+        </h1>
+
+        <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+          Get 1-on-1 academic tutoring and coursework coaching from vetted mentors—protected by PCI-compliant escrow payment vaults.
+        </p>
+
+        <!-- Search Bar Box -->
+        <div class="bg-white rounded-2xl p-2 shadow-[0_10px_30px_rgba(15,23,42,0.06)] border border-slate-200/80 flex items-center gap-2 max-w-xl">
+          <span class="pl-3 text-slate-400">🔍</span>
+          <input type="text" id="heroSearchInput" placeholder="Search subject (e.g., LDR/531, QRB/501, PJM 5900...)"
+            class="w-full text-sm text-brandNavy placeholder-slate-400 focus:outline-none py-2" />
+          <button type="button" onclick="applyHeroSearch()" class="bg-[#D9531E] hover:bg-[#b84315] text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-xl shrink-0 transition cursor-pointer">
+            Find a Tutor
+          </button>
+        </div>
+
+        <!-- Popular Pills -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-400 font-medium">Popular:</span>
+          <button type="button" onclick="selectCourse('University of Phoenix - LDR/531')" class="bg-white hover:bg-orange-50 border border-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">LDR/531 Leadership</button>
+          <button type="button" onclick="selectCourse('University of Phoenix - QRB/501')" class="bg-white hover:bg-orange-50 border border-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">QRB/501 Quant</button>
+          <button type="button" onclick="selectCourse('Northeastern - PJM 5900')" class="bg-white hover:bg-orange-50 border border-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">PJM 5900 Project Mgmt</button>
+          <button type="button" onclick="selectCourse('WGU - C949 Data Structures')" class="bg-white hover:bg-orange-50 border border-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">WGU C949</button>
+        </div>
+      </div>
+
+      <!-- Right 5 Cols: Priority Match Guarantee Card -->
+      <div class="lg:col-span-5">
+        <div class="bg-white rounded-3xl p-7 sm:p-8 shadow-[0_20px_50px_rgba(217,83,30,0.08)] border border-orange-100">
+          <div class="text-center mb-5">
+            <span class="inline-block bg-[#FFF4EC] text-[#D9531E] text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-1 rounded-full">
+              PRIORITY MATCH GUARANTEE
+            </span>
+            <h2 class="font-display text-2xl sm:text-[1.7rem] font-extrabold text-brandNavy mt-2">
+              Get Assignment Instantly
+            </h2>
+          </div>
+
+          <form onsubmit="handleHeroForm(event)" class="space-y-4">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">YOUR UNIVERSITY EMAIL</label>
+              <input type="email" required placeholder="you@university.edu"
+                class="w-full text-sm bg-slate-50 border border-slate-200 focus:border-brandOrange focus:bg-white rounded-xl px-4 py-3 focus:outline-none transition" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">PHONE / WHATSAPP NUMBER</label>
+              <div class="flex gap-2">
+                <select class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-brandNavy focus:outline-none">
+                  <option>US +1</option>
+                  <option>UK +44</option>
+                  <option>CA +1</option>
+                  <option>AU +61</option>
+                  <option>UAE +971</option>
+                  <option>KSA +966</option>
+                </select>
+                <input type="tel" placeholder="WhatsApp or phone number"
+                  class="w-full text-sm bg-slate-50 border border-slate-200 focus:border-brandOrange focus:bg-white rounded-xl px-4 py-3 focus:outline-none transition" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">COURSE / SUBJECT NAME</label>
+              <input type="text" id="heroCourseField" value="University of Phoenix - LDR/531"
+                class="w-full text-sm font-semibold bg-slate-50 border border-slate-200 focus:border-brandOrange focus:bg-white rounded-xl px-4 py-3 text-brandNavy focus:outline-none transition" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">REQUIRED DEADLINE</label>
+              <select class="w-full text-sm font-medium bg-slate-50 border border-slate-200 focus:border-brandOrange rounded-xl px-4 py-3 text-brandNavy focus:outline-none">
+                <option>Within 24 Hours</option>
+                <option>2 – 3 Days</option>
+                <option>Within 7 Days (Weekly Module)</option>
+                <option>Full 6-Week / 8-Week Course</option>
+              </select>
+            </div>
+
+            <button type="submit"
+              class="w-full bg-[#D9531E] hover:bg-[#b84315] text-white font-bold text-xs sm:text-sm uppercase tracking-wider py-3.5 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+              <span>GET FREE PRICE QUOTE</span>
+              <span>&rsaquo;</span>
+            </button>
+
+            <button type="button" onclick="showToast('Opening WhatsApp Pre-Filled Chat for ' + document.getElementById('heroCourseField').value)"
+              class="w-full bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold text-xs py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+              <span>💬 Instant WhatsApp Pre-Filled Chat</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-brandNavy text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-xl border border-slate-700">
+    <p id="toastMessage" class="font-medium"></p>
+  </div>
+
+  <script>
+    const MEGA_UNIVERSITIES = [
+      {
+        id: 'uop',
+        label: 'University of Phoenix Coursework',
+        region: 'USA',
+        hubUrl: '/myuniversity/university-of-phoenix/',
+        courses: [
+          { code: 'QRB/501', label: 'QRB/501 Quantitative Reasoning', type: 'Assignments', url: '/myuniversity/university-of-phoenix/qrb-501/' },
+          { code: 'LDR/531', label: 'LDR/531 Organizational Leadership', type: 'Writing & Essays', url: '/myuniversity/university-of-phoenix/ldr-531/' },
+          { code: 'HRM/531', label: 'HRM/531 Human Capital Management', type: 'Writing & Essays', url: '/myuniversity/university-of-phoenix/hrm-531/' },
+          { code: 'LAW/531', label: 'LAW/531 Business Law Case Briefs', type: 'Writing & Essays', url: '/myuniversity/university-of-phoenix/law-531/' },
+          { code: 'ECO/561', label: 'ECO/561 Managerial Economics', type: 'Assignments', url: '/myuniversity/university-of-phoenix/eco-561/' },
+          { code: 'QNT/561', label: 'QNT/561 Applied Statistics & SPSS', type: 'IT & Labs', url: '/myuniversity/university-of-phoenix/qnt-561/' },
+          { code: 'ACC/561', label: 'ACC/561 Financial Accounting', type: 'Assignments', url: '/myuniversity/university-of-phoenix/acc-561/' },
+          { code: 'OPS/571', label: 'OPS/571 Operations & Excel Solver', type: 'IT & Labs', url: '/myuniversity/university-of-phoenix/ops-571/' },
+          { code: 'FIN/571', label: 'FIN/571 Corporate Finance Models', type: 'Assignments', url: '/myuniversity/university-of-phoenix/fin-571/' },
+          { code: 'MKT/571', label: 'MKT/571 Capstone Marketing Plan', type: 'Writing & Essays', url: '/myuniversity/university-of-phoenix/mkt-571/' },
+        ]
+      },
+      {
+        id: 'umass',
+        label: 'UMass Online Coursework',
+        region: 'USA',
+        hubUrl: '/myuniversity/umass-global/',
+        courses: [
+          { code: 'OLCU 301', label: 'OLCU 301 Organizational Leadership', type: 'Writing & Essays', url: '/myuniversity/umass-global/olcu-301/' },
+          { code: 'BUSU 305', label: 'BUSU 305 Finance & Accounting', type: 'Assignments', url: '/myuniversity/umass-global/busu-305/' },
+          { code: 'PSYU 101', label: 'PSYU 101 Research & Essays', type: 'Writing & Essays', url: '/myuniversity/umass-global/psyu-101/' },
+          { code: 'CSCU 200', label: 'CSCU 200 Cybersecurity & Networks', type: 'IT & Labs', url: '/myuniversity/umass-global/cscu-200/' },
+          { code: 'MKTU 310', label: 'MKTU 310 Digital Brand Analytics', type: 'IT & Labs', url: '/myuniversity/umass-global/mktu-310/' },
+          { code: 'MBAU 601', label: 'MBAU 601 Strategic Management', type: 'Assignments', url: '/myuniversity/umass-global/mbau-601/' },
+        ]
+      },
+      {
+        id: 'devry',
+        label: 'DeVry University Online Coursework',
+        region: 'USA',
+        hubUrl: '/myuniversity/devry-university/',
+        courses: [
+          { code: 'TECH 101', label: 'TECH 101 Technology & IoT Labs', type: 'IT & Labs', url: '/myuniversity/devry-university/tech-101/' },
+          { code: 'TECH 110', label: 'TECH 110 Python Coding & Scripting', type: 'IT & Labs', url: '/myuniversity/devry-university/tech-110/' },
+          { code: 'NETW 212', label: 'NETW 212 Cloud Computing Labs', type: 'IT & Labs', url: '/myuniversity/devry-university/netw-212/' },
+          { code: 'SEC 285', label: 'SEC 285 Info System Security', type: 'IT & Labs', url: '/myuniversity/devry-university/sec-285/' },
+          { code: 'ACCT 212', label: 'ACCT 212 Financial Accounting', type: 'Assignments', url: '/myuniversity/devry-university/acct-212/' },
+          { code: 'MGMT 303', label: 'MGMT 303 Management Case Papers', type: 'Writing & Essays', url: '/myuniversity/devry-university/mgmt-303/' },
+        ]
+      },
+      {
+        id: 'walden',
+        label: 'Walden University Online Coursework',
+        region: 'USA',
+        hubUrl: '/myuniversity/walden-university/',
+        courses: [
+          { code: 'NURS 6003', label: 'NURS 6003 Graduate Nursing Study', type: 'Writing & Essays', url: '/myuniversity/walden-university/nurs-6003/' },
+          { code: 'NURS 6050', label: 'NURS 6050 Population Health Policy', type: 'Writing & Essays', url: '/myuniversity/walden-university/nurs-6050/' },
+          { code: 'NURS 6052', label: 'NURS 6052 Evidence-Based Practice', type: 'Writing & Essays', url: '/myuniversity/walden-university/nurs-6052/' },
+          { code: 'NURS 6501', label: 'NURS 6501 Advanced Pathophysiology', type: 'Assignments', url: '/myuniversity/walden-university/nurs-6501/' },
+          { code: 'NURS 6521', label: 'NURS 6521 Advanced Pharmacology', type: 'Assignments', url: '/myuniversity/walden-university/nurs-6521/' },
+          { code: 'RSCH 8110', label: 'RSCH 8110 Quantitative SPSS Lab', type: 'IT & Labs', url: '/myuniversity/walden-university/rsch-8110/' },
+        ]
+      },
+      {
+        id: 'ashford',
+        label: 'Ashford / UAGC Online Coursework',
+        region: 'USA',
+        hubUrl: '/myuniversity/uagc-ashford/',
+        courses: [
+          { code: 'BUS 114', label: 'BUS 114 Principles of Supervision', type: 'Assignments', url: '/myuniversity/uagc-ashford/bus-114/' },
+          { code: 'BUS 117', label: 'BUS 117 Organizational Dynamics', type: 'Writing & Essays', url: '/myuniversity/uagc-ashford/bus-117/' },
+          { code: 'BUS 119', label: 'BUS 119 Organizational Leadership', type: 'Writing & Essays', url: '/myuniversity/uagc-ashford/bus-119/' },
+          { code: 'MGT 330', label: 'MGT 330 Management Case Study', type: 'Assignments', url: '/myuniversity/uagc-ashford/mgt-330/' },
+          { code: 'ACC 205', label: 'ACC 205 Financial Accounting', type: 'Assignments', url: '/myuniversity/uagc-ashford/acc-205/' },
+          { code: 'GEN 103', label: 'GEN 103 Information Literacy & APA', type: 'Writing & Essays', url: '/myuniversity/uagc-ashford/gen-103/' },
+        ]
+      },
+      {
+        id: 'capella',
+        label: 'Capella University Online Coursework',
+        region: 'USA',
+        hubUrl: '/myuniversity/capella-university/',
+        courses: [
+          { code: 'MBA-FPX5002', label: 'MBA-FPX5002 Core MBA Leadership', type: 'Writing & Essays', url: '/myuniversity/capella-university/mba-fpx5002/' },
+          { code: 'MBA-FPX5006', label: 'MBA-FPX5006 Business Strategy', type: 'Writing & Essays', url: '/myuniversity/capella-university/mba-fpx5006/' },
+          { code: 'MBA-FPX5008', label: 'MBA-FPX5008 Business Analytics Lab', type: 'IT & Labs', url: '/myuniversity/capella-university/mba-fpx5008/' },
+          { code: 'MBA-FPX5010', label: 'MBA-FPX5010 Accounting Methods', type: 'Assignments', url: '/myuniversity/capella-university/mba-fpx5010/' },
+          { code: 'MBA-FPX5014', label: 'MBA-FPX5014 Managerial Finance', type: 'Assignments', url: '/myuniversity/capella-university/mba-fpx5014/' },
+          { code: 'NURS-FPX4010', label: 'NURS-FPX4010 Interprofessional Care', type: 'Writing & Essays', url: '/myuniversity/capella-university/nurs-fpx4010/' },
+        ]
+      },
+      {
+        id: 'rmit',
+        label: 'RMIT Online Coursework (Australia)',
+        region: 'Australia',
+        hubUrl: '/myuniversity/rmit-online/',
+        courses: [
+          { code: 'ACCT2289', label: 'ACCT2289 Management Decisions', type: 'Assignments', url: '/myuniversity/rmit-online/acct2289/' },
+          { code: 'ACCT2290', label: 'ACCT2290 Accounting & Society', type: 'Writing & Essays', url: '/myuniversity/rmit-online/acct2290/' },
+          { code: 'BUSM1542', label: 'BUSM1542 Global Innovation Mgmt', type: 'Writing & Essays', url: '/myuniversity/rmit-online/busm1542/' },
+          { code: 'BUSM1546', label: 'BUSM1546 New Venture Pitch', type: 'Assignments', url: '/myuniversity/rmit-online/busm1546/' },
+          { code: 'COSC2673', label: 'COSC2673 Machine Learning Python', type: 'IT & Labs', url: '/myuniversity/rmit-online/cosc2673/' },
+          { code: 'ISYS1118', label: 'ISYS1118 Software Engineering', type: 'IT & Labs', url: '/myuniversity/rmit-online/isys1118/' },
+        ]
+      },
+      {
+        id: 'middlesex',
+        label: 'Middlesex University (UK)',
+        region: 'UK',
+        hubUrl: '/myuniversity/middlesex-university/',
+        courses: [
+          { code: 'MGT4810', label: 'MGT4810 Strategic Management', type: 'Writing & Essays', url: '/myuniversity/middlesex-university/mgt4810/' },
+          { code: 'FIN4820', label: 'FIN4820 Corporate Finance', type: 'Assignments', url: '/myuniversity/middlesex-university/fin4820/' },
+          { code: 'HRM4830', label: 'HRM4830 International HRM Essay', type: 'Writing & Essays', url: '/myuniversity/middlesex-university/hrm4830/' },
+          { code: 'CST4070', label: 'CST4070 Applied Data Analytics', type: 'IT & Labs', url: '/myuniversity/middlesex-university/cst4070/' },
+          { code: 'LAW4110', label: 'LAW4110 Commercial Law Dissertation', type: 'Writing & Essays', url: '/myuniversity/middlesex-university/law4110/' },
+          { code: 'PSY4020', label: 'PSY4020 Research Methods SPSS', type: 'IT & Labs', url: '/myuniversity/middlesex-university/psy4020/' },
+        ]
+      }
+    ];
+
+    const MEGA_SERVICE_TABS = ['ALL', 'Assignments', 'IT & Labs', 'Writing & Essays'];
+    let activeMegaUni = MEGA_UNIVERSITIES[0];
+    let activeMegaServiceTab = 'ALL';
+
+    function setMegaServiceTab(tabName) {
+      activeMegaServiceTab = tabName;
+      renderMegaMenu(activeMegaUni);
+    }
+
+    function renderMegaMenu(selectedUni) {
+      activeMegaUni = selectedUni;
+      const listEl = document.getElementById('megaUniList');
+      listEl.innerHTML = MEGA_UNIVERSITIES.map((u) => {
+        const isActive = u.id === selectedUni.id;
+        return `
+          <li>
+            <button type="button"
+              onmouseenter="renderMegaMenu(MEGA_UNIVERSITIES.find(x => x.id === '${u.id}'))"
+              onclick="renderMegaMenu(MEGA_UNIVERSITIES.find(x => x.id === '${u.id}'))"
+              class="w-full text-left px-3 py-2.5 rounded-lg font-medium transition flex items-center justify-between cursor-pointer ${
+                isActive ? 'bg-slate-100 text-brandOrange font-bold' : 'text-slate-700 hover:bg-slate-50'
+              }">
+              <span class="truncate">${u.label}</span>
+              ${isActive ? '<span class="text-brandOrange text-xs font-extrabold">›</span>' : ''}
+            </button>
+          </li>
+        `;
+      }).join('');
+
+      document.getElementById('megaUniRegionBadge').textContent = selectedUni.region;
+      document.getElementById('megaUniHeading').textContent = selectedUni.label;
+      const hubLink = document.getElementById('megaUniHubLink');
+      hubLink.href = selectedUni.hubUrl;
+
+      const tabsEl = document.getElementById('megaServiceTabs');
+      tabsEl.innerHTML = MEGA_SERVICE_TABS.map((tab) => {
+        const count = tab === 'ALL'
+          ? selectedUni.courses.length
+          : selectedUni.courses.filter((c) => c.type === tab).length;
+        const isTabActive = activeMegaServiceTab === tab;
+        const label = tab === 'ALL' ? `All Coursework (${count})` : `${tab} (${count})`;
+        return `
+          <button type="button"
+            onclick="setMegaServiceTab('${tab}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+              isTabActive
+                ? 'bg-brandNavy text-white'
+                : 'bg-brandCream hover:bg-orange-100 text-slate-700'
+            }">
+            ${label}
+          </button>
+        `;
+      }).join('');
+
+      const visibleCourses = activeMegaServiceTab === 'ALL'
+        ? selectedUni.courses
+        : selectedUni.courses.filter((c) => c.type === activeMegaServiceTab);
+
+      const courseGrid = document.getElementById('megaCourseGrid');
+      if (visibleCourses.length === 0) {
+        courseGrid.innerHTML = `
+          <div class="col-span-2 py-6 text-center text-xs text-slate-500">
+            No preset courses tagged under <strong>${activeMegaServiceTab}</strong> for this university yet — click below to request a custom course code.
+          </div>
+        `;
+        return;
+      }
+
+      courseGrid.innerHTML = visibleCourses.map((c) => `
+        <a href="${c.url}"
+          onclick="event.preventDefault(); selectCourse('${selectedUni.label.replace(' Coursework', '')} - ${c.code} (${c.type})'); closeAllDropdowns(); showToast('Opening Course Page → ${c.url}')"
+          class="py-2.5 border-b border-slate-100 text-xs sm:text-[13px] text-slate-700 hover:text-brandOrange font-medium transition flex items-center justify-between gap-2 group">
+          <span class="truncate">${c.label}</span>
+          <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500 group-hover:bg-orange-100 group-hover:text-brandOrange">${c.type}</span>
+        </a>
+      `).join('');
+    }
+
+    let closeMenuTimer;
+
+    function cancelCloseAll() {
+      clearTimeout(closeMenuTimer);
+    }
+
+    function scheduleCloseAll() {
+      clearTimeout(closeMenuTimer);
+      closeMenuTimer = setTimeout(() => {
+        closeAllDropdowns();
+      }, 180);
+    }
+
+    function closeAllDropdowns() {
+      document.querySelectorAll('.nav-panel').forEach((el) => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-trigger').forEach((btn) => {
+        btn.classList.remove('text-brandOrange', 'bg-orange-50/70', 'font-semibold');
+        btn.classList.add('text-slate-700', 'font-medium');
+        const chev = btn.querySelector('.nav-chevron');
+        if (chev) {
+          chev.classList.remove('rotate-180', 'text-brandOrange');
+          chev.classList.add('text-slate-400');
+        }
+      });
+    }
+
+    function openDropdown(panelId, btnId) {
+      cancelCloseAll();
+      const targetPanel = document.getElementById(panelId);
+      if (!targetPanel) return;
+
+      closeAllDropdowns();
+      targetPanel.classList.remove('hidden');
+
+      const activeBtn = document.getElementById(btnId);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-700', 'font-medium');
+        activeBtn.classList.add('text-brandOrange', 'bg-orange-50/70', 'font-semibold');
+        const chev = activeBtn.querySelector('.nav-chevron');
+        if (chev) {
+          chev.classList.remove('text-slate-400');
+          chev.classList.add('rotate-180', 'text-brandOrange');
+        }
+      }
+    }
+
+    function toggleDropdown(panelId, btnId) {
+      const targetPanel = document.getElementById(panelId);
+      if (!targetPanel) return;
+      if (targetPanel.classList.contains('hidden')) {
+        openDropdown(panelId, btnId);
+      } else {
+        closeAllDropdowns();
+      }
+    }
+
+    function toggleMobileDrawer() {
+      const uniPanel = document.getElementById('menu-universities');
+      if (uniPanel) uniPanel.classList.toggle('hidden');
+    }
+
+    function selectCourse(value) {
+      const field = document.getElementById('heroCourseField');
+      if (field) field.value = value;
+    }
+
+    function prefillHeroFromMega() {
+      selectCourse(activeMegaUni.label.replace(' Coursework', '') + ' — Custom Course');
+      document.getElementById('menu-universities').classList.add('hidden');
+      document.getElementById('heroCourseField').focus();
+      showToast('Pre-filled quote form with ' + activeMegaUni.label);
+    }
+
+    function applyHeroSearch() {
+      const q = document.getElementById('heroSearchInput').value.trim();
+      if (q) {
+        selectCourse(q);
+        showToast('Matched subject "' + q + '" into the quote form.');
+      }
+    }
+
+    function handleHeroForm(e) {
+      e.preventDefault();
+      showToast('Quote request sent for ' + document.getElementById('heroCourseField').value);
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3800);
+    }
+
+    renderMegaMenu(MEGA_UNIVERSITIES[0]);
+  </script>
+</body>
+</html>

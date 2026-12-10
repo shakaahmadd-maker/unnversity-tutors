@@ -41,7 +41,7 @@
       "identifier": "urn:air:university-tutors.com:services:quote-request",
       "displayName": "Request a Tutoring & Coursework Milestone Quote",
       "type": "text/html",
-      "url": "https://university-tutors.com/get-quote",
+      "url": "https://university-tutors.com/get-a-quote",
       "description": "Transparent pricing calculator and custom academic support quote request page for 1-on-1 tutoring sessions, assignment guidance, dissertation coaching, and semester coursework packages.",
       "representativeQueries": [
         "get a quote for university tutoring or assignment guidance",

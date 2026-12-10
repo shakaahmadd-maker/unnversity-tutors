@@ -1035,11 +1035,10 @@ export class AppStore {
   private startLiveStudentCounter() {
     if (typeof window === 'undefined' || this.liveCounterTimer) return;
     this.liveCounterTimer = setInterval(() => {
-      if (document.hidden) return;
       const delta = Math.floor(Math.random() * 5) - 2;
-      this.activeStudentsOnline = Math.max(45, Math.min(140, this.activeStudentsOnline + delta));
+      this.activeStudentsOnline = Math.max(50, Math.min(150, this.activeStudentsOnline + delta));
       this.notify();
-    }, 45000);
+    }, 6000);
   }
 
   subscribe(listener: () => void) {
