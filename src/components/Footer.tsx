@@ -1139,6 +1139,38 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
             className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 sm:gap-x-5 sm:gap-y-2 text-[11px] sm:text-xs font-semibold text-stone-700 text-center"
           >
             <a
+              id="footer-btn-faqs"
+              href="/faqs"
+              onClick={(e) => handleLinkClick(e, 'faqs')}
+              className="touch-target-expand inline-flex items-center px-3 py-1 rounded-full bg-orange-100/70 hover:bg-orange-200 text-orange-900 transition-colors cursor-pointer font-bold"
+            >
+              FAQs
+            </a>
+            <a
+              id="footer-btn-contact"
+              href="/contact"
+              onClick={(e) => handleLinkClick(e, 'contact')}
+              className="touch-target-expand inline-flex items-center px-3 py-1 rounded-full bg-orange-100/70 hover:bg-orange-200 text-orange-900 transition-colors cursor-pointer font-bold"
+            >
+              Contact Us
+            </a>
+            <a
+              id="footer-btn-quote"
+              href="/get-a-quote"
+              onClick={(e) => handleLinkClick(e, 'get-a-quote')}
+              className="touch-target-expand inline-flex items-center px-3 py-1 rounded-full bg-orange-650 hover:bg-orange-700 text-white transition-colors cursor-pointer font-bold shadow-xs"
+            >
+              Get a Quotation
+            </a>
+            <a
+              id="footer-btn-earn"
+              href="/earn2000"
+              onClick={(e) => handleLinkClick(e, 'earn2000')}
+              className="touch-target-expand inline-flex items-center px-3 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 transition-colors cursor-pointer font-bold"
+            >
+              Earn with us
+            </a>
+            <a
               id="footer-cc-priv"
               href="/privacy"
               onClick={(e) => handleLinkClick(e, 'privacy')}
@@ -1161,14 +1193,6 @@ export default function Footer({ onNavigate, onOpenBecomeTutor }: FooterProps) {
               className="touch-target-expand inline-flex items-center hover:text-terracotta-700 transition-colors cursor-pointer"
             >
               Google Disclosure
-            </a>
-            <a
-              id="footer-cc-contact"
-              href="/contact"
-              onClick={(e) => handleLinkClick(e, 'contact')}
-              className="touch-target-expand inline-flex items-center hover:text-terracotta-700 transition-colors cursor-pointer"
-            >
-              Contact Us
             </a>
             <button
               id="footer-cc-sop"
