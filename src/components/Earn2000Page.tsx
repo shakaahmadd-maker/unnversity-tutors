@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface Earn2000PageProps {
   onNavigate?: (view: string) => void;
@@ -123,14 +124,27 @@ export default function Earn2000Page({ onNavigate: _onNavigate }: Earn2000PagePr
   const handleAffiliateSignup = (e: React.FormEvent, source: 'hero' | 'footer') => {
     e.preventDefault();
     const rawName = source === 'hero' ? heroName : bottomName;
+    const rawEmail = source === 'hero' ? heroEmail : bottomEmail;
+    const rawPhone = source === 'hero' ? heroPhone : bottomPhone;
     const name = rawName.trim() || 'Partner';
     const cleanCode = name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'PARTNER';
     const randomNum = Math.floor(100 + Math.random() * 900);
+    const refLink = `https://university-tutors.com/?ref=${cleanCode}${randomNum}`;
+
+    void submitPublicFormInquiry({
+      formName: 'Earn $2,000 Partner Signup',
+      sourcePage: '/earn$2000',
+      studentName: name,
+      studentEmail: rawEmail,
+      whatsappNumber: rawPhone,
+      subject: `Affiliate Partner Signup (${source === 'hero' ? 'Hero Form' : 'Footer Form'})`,
+      query: `Generated Referral Link: ${refLink}`,
+    });
 
     setWelcomePartnerText(
       `Hi ${name}! Your university-tutors.com affiliate link is ready. Share it with classmates to give them 10% off and earn up to 15% recurring commission.`
     );
-    setGeneratedRefLink(`https://university-tutors.com/?ref=${cleanCode}${randomNum}`);
+    setGeneratedRefLink(refLink);
 
     if (source === 'hero') {
       setHeroName('');

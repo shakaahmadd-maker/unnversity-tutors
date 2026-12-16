@@ -16,6 +16,7 @@ import {
   MobileNavigationDrawer,
 } from './HeaderMenus';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -142,7 +143,15 @@ export default function Header({
 
   const handleReferSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const friendContact = referFriendPhoneFull || 'your friend';
+    const friendContact = referFriendPhoneFull || referFriendPhone || 'your friend';
+    void submitPublicFormInquiry({
+      formName: 'Refer a Friend Form',
+      studentName: currentUser?.name || 'Referrer',
+      studentEmail: currentUser?.email || undefined,
+      whatsappNumber: referFriendPhoneFull || referFriendPhone,
+      subject: 'Header Referral Invite ($2,000 Bonus)',
+      query: `Friend Phone/WhatsApp: ${friendContact}`,
+    });
     setIsReferModalOpen(false);
     setReferCountryIso('US');
     setReferFriendPhone('');

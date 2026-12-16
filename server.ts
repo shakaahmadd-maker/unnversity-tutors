@@ -7901,38 +7901,157 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
 
   // ==========================================
-  // INQUIRIES (Quotes & WhatsApp Submissions)
+  // INQUIRIES (All Page Forms, Get Assignment Instantly, Quotes & WhatsApp Submissions)
   // ==========================================
 
-  // GET /api/inquiries (Orders & Assignments module only, paginated)
+  const PERSISTED_INQUIRIES_FILE = path.join(UPLOADS_DIR, 'persisted_inquiries.json');
+
+  const readPersistedInquiriesFromDisk = (): any[] => {
+    try {
+      if (fs.existsSync(PERSISTED_INQUIRIES_FILE)) {
+        const raw = fs.readFileSync(PERSISTED_INQUIRIES_FILE, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e: any) {
+      console.warn('[Storage] Notice reading persisted_inquiries.json:', e.message);
+    }
+    return [];
+  };
+
+  const writePersistedInquiriesToDisk = (records: any[]): void => {
+    try {
+      const dir = path.dirname(PERSISTED_INQUIRIES_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(PERSISTED_INQUIRIES_FILE, JSON.stringify(records, null, 2), 'utf-8');
+    } catch (e: any) {
+      console.warn('[Storage] Notice saving persisted_inquiries.json:', e.message);
+    }
+  };
+
+  // Hydrate memoryStore with any persisted inquiries on startup
+  for (const diskRow of readPersistedInquiriesFromDisk()) {
+    if (diskRow && diskRow.id) {
+      memoryStore.setInquiry(diskRow);
+    }
+  }
+
+  const parseInquiryMetadata = (row: any) => {
+    const rawQuery = String(row?.query || '');
+    let formName = typeof row?.formName === 'string' && row.formName.trim() ? row.formName.trim() : '';
+    let sourcePage = typeof row?.sourcePage === 'string' && row.sourcePage.trim() ? row.sourcePage.trim() : '';
+    let cleanQuery = rawQuery;
+
+    // Extract structured header: [Form: ... | Page: ...]
+    const metaMatch = rawQuery.match(/^\[Form:\s*([^|\]]+?)(?:\s*\|\s*Page:\s*([^\]]+))?\]\s*\n?([\s\S]*)$/i);
+    if (metaMatch) {
+      if (!formName && metaMatch[1]) formName = metaMatch[1].trim();
+      if (!sourcePage && metaMatch[2]) sourcePage = metaMatch[2].trim();
+      cleanQuery = (metaMatch[3] || '').trim();
+    }
+
+    // Extract legacy phone prefix if whatsappNumber was empty
+    let whatsappNumber = row?.whatsappNumber ? String(row.whatsappNumber).trim() : '';
+    const phoneMatch = cleanQuery.match(/\[Phone\/WhatsApp:\s*([^\]]+)\]/i);
+    if (!whatsappNumber && phoneMatch && phoneMatch[1]) {
+      whatsappNumber = phoneMatch[1].trim();
+    }
+
+    if (!formName) {
+      const subLower = String(row?.subject || '').toLowerCase();
+      const qLower = rawQuery.toLowerCase();
+      if (qLower.includes('get assignment instantly')) {
+        formName = 'Get Assignment Instantly';
+      } else if (qLower.includes('whatsapp')) {
+        formName = 'Instant WhatsApp Chat';
+      } else if (subLower.includes('quote') || qLower.includes('quote wizard')) {
+        formName = 'Get a Quote Wizard';
+      } else if (subLower.includes('contact') || qLower.includes('contact')) {
+        formName = 'Contact Advising Team';
+      } else if (row?.deadline === 'Requested via Academic Mentorship Portal') {
+        formName = 'Service Mentorship Booking';
+      } else {
+        formName = 'Get Assignment Instantly';
+      }
+    }
+
+    if (!sourcePage) {
+      sourcePage = '/';
+    }
+
+    return {
+      ...row,
+      whatsappNumber: whatsappNumber || null,
+      formName,
+      sourcePage,
+      cleanQuery: cleanQuery || rawQuery,
+    };
+  };
+
+  // GET /api/inquiries (Orders & Assignments module only, paginated + summary counts)
   app.get('/api/inquiries', requirePermission('orders'), async (req, res) => {
     try {
       const page = Math.max(1, parseInt((req.query.page as string) || '1', 10) || 1);
-      const limit = Math.min(200, Math.max(1, parseInt((req.query.limit as string) || '50', 10) || 50));
+      const limit = Math.min(500, Math.max(1, parseInt((req.query.limit as string) || '200', 10) || 200));
       const offset = (page - 1) * limit;
+      const formFilter = typeof req.query.formName === 'string' ? req.query.formName.trim().toLowerCase() : '';
+      const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim().toLowerCase() : '';
 
-      let rows: any[] = [];
+      const mergedById = new Map<string, any>();
+
       if (isDbConnected() && db) {
         try {
-          rows = await withDbTimeout(
+          const dbRows = await withDbTimeout(
             db.select().from(inquiries).orderBy(desc(inquiries.createdAt)),
             10000,
             'Query inquiries'
           );
+          for (const r of dbRows) {
+            mergedById.set(r.id, r);
+          }
         } catch (dbErr: any) {
           console.warn('[API] Notice querying inquiries from DB:', dbErr.message);
         }
       }
-      if (rows.length === 0) {
-        rows = memoryStore.getInquiries();
+
+      for (const mRow of memoryStore.getInquiries()) {
+        if (!mergedById.has(mRow.id)) {
+          mergedById.set(mRow.id, mRow);
+        }
       }
-      const total = rows.length;
-      const paginated = rows.slice(offset, offset + limit);
+
+      const allEnriched = Array.from(mergedById.values())
+        .map(parseInquiryMetadata)
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+      const formCounts: Record<string, number> = {};
+      const statusCounts: Record<string, number> = {};
+      for (const item of allEnriched) {
+        formCounts[item.formName] = (formCounts[item.formName] || 0) + 1;
+        const st = String(item.status || 'new').toLowerCase();
+        statusCounts[st] = (statusCounts[st] || 0) + 1;
+      }
+
+      const filtered = allEnriched.filter((item) => {
+        if (formFilter && formFilter !== 'all' && item.formName.toLowerCase() !== formFilter) {
+          return false;
+        }
+        if (statusFilter && statusFilter !== 'all' && String(item.status || 'new').toLowerCase() !== statusFilter) {
+          return false;
+        }
+        return true;
+      });
+
+      const total = filtered.length;
+      const paginated = filtered.slice(offset, offset + limit);
 
       return res.status(200).json({
         success: true,
         inquiries: paginated,
         total,
+        totalAll: allEnriched.length,
+        formCounts,
+        statusCounts,
         page,
         limit,
         totalPages: Math.max(1, Math.ceil(total / limit)),
@@ -7942,44 +8061,157 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
   });
 
-  // POST /api/inquiries
+  // POST /api/inquiries (Public endpoint for all site forms: Get Assignment Instantly, Quotes, Contact, WhatsApp, etc.)
   app.post('/api/inquiries', async (req, res) => {
     try {
-      const { studentName, studentEmail, whatsappNumber, subject, academicLevel, deadline, query: inqQuery } = req.body;
+      const body = req.body || {};
+      const rawEmail = typeof body.studentEmail === 'string' ? body.studentEmail.trim().toLowerCase() : '';
+      const rawPhone =
+        (typeof body.whatsappNumber === 'string' && body.whatsappNumber.trim()) ||
+        (typeof body.studentPhone === 'string' && body.studentPhone.trim()) ||
+        (typeof body.phone === 'string' && body.phone.trim()) ||
+        '';
+      const rawSubject = typeof body.subject === 'string' ? body.subject.trim() : '';
+      const rawName = typeof body.studentName === 'string' ? body.studentName.trim() : '';
+      const rawFormName = typeof body.formName === 'string' && body.formName.trim()
+        ? body.formName.trim().slice(0, 120)
+        : 'Get Assignment Instantly';
+      const rawSourcePage = typeof body.sourcePage === 'string' && body.sourcePage.trim()
+        ? body.sourcePage.trim().slice(0, 240)
+        : '/';
+      const rawDeadline = typeof body.deadline === 'string' && body.deadline.trim() ? body.deadline.trim().slice(0, 120) : null;
+      const rawAcademicLevel =
+        typeof body.academicLevel === 'string' && body.academicLevel.trim()
+          ? body.academicLevel.trim().slice(0, 120)
+          : null;
+      const rawQuery = typeof body.query === 'string' ? body.query.trim() : '';
 
-      if (!studentName || !studentEmail || !subject || !inqQuery) {
-        return res.status(400).json({ error: 'Missing required inquiry fields.' });
+      if (!rawEmail && !rawPhone && !rawSubject && !rawQuery) {
+        return res.status(400).json({ error: 'Please provide at least an email, phone number, or subject.' });
       }
 
+      const derivedName =
+        rawName ||
+        (rawEmail && rawEmail.includes('@') ? rawEmail.split('@')[0].replace(/[._-]+/g, ' ').trim() : '') ||
+        'Student Inquiry';
+      const normalizedEmail = rawEmail || 'not-provided@phone-lead.local';
+      const normalizedSubject = rawSubject || `${rawFormName} Request`;
+
+      const metadataHeader = `[Form: ${rawFormName} | Page: ${rawSourcePage}]`;
+      const baseDetails =
+        rawQuery ||
+        `Submitted via ${rawFormName} on ${rawSourcePage}${rawDeadline ? ` | Deadline: ${rawDeadline}` : ''}`;
+      const storedQuery = baseDetails.startsWith('[Form:') ? baseDetails : `${metadataHeader}\n${baseDetails}`;
+
       const inqId = 'inq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      const newInquiry = {
+      const dbRecord = {
         id: inqId,
-        studentName,
-        studentEmail: studentEmail.toLowerCase().trim(),
-        whatsappNumber: whatsappNumber || null,
-        subject,
-        academicLevel: academicLevel || null,
-        deadline: deadline || null,
-        query: inqQuery,
+        studentName: derivedName.slice(0, 140),
+        studentEmail: normalizedEmail.slice(0, 180),
+        whatsappNumber: rawPhone ? rawPhone.slice(0, 60) : null,
+        subject: normalizedSubject.slice(0, 240),
+        academicLevel: rawAcademicLevel,
+        deadline: rawDeadline,
+        query: storedQuery.slice(0, 4000),
         status: 'new',
         createdAt: new Date().toISOString(),
       };
 
-      memoryStore.setInquiry(newInquiry);
+      const memoryRecord = {
+        ...dbRecord,
+        formName: rawFormName,
+        sourcePage: rawSourcePage,
+      };
+
+      memoryStore.setInquiry(memoryRecord);
+      writePersistedInquiriesToDisk(memoryStore.getInquiries());
 
       if (isDbConnected() && db) {
         try {
-          await db.insert(inquiries).values(newInquiry);
+          await db.insert(inquiries).values(dbRecord);
         } catch (dbErr: any) {
           console.warn('[API] Notice inserting inquiry to DB:', dbErr.message);
         }
       }
 
-      await logAudit('INQUIRY_CREATE', `Inquiry submitted by ${studentEmail} (${subject})`, inqId, studentName, 'student', req);
+      await logAudit(
+        'INQUIRY_CREATE',
+        `Form "${rawFormName}" submitted from ${rawSourcePage} by ${normalizedEmail} (${normalizedSubject})`,
+        inqId,
+        derivedName,
+        'student',
+        req
+      );
 
-      return res.status(201).json({ success: true, inquiry: newInquiry });
+      return res.status(201).json({ success: true, inquiry: parseInquiryMetadata(memoryRecord) });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
+    }
+  });
+
+  // PATCH /api/inquiries/:id - Update inquiry status
+  app.patch('/api/inquiries/:id', requirePermission('orders'), async (req, res) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      const status = String(req.body?.status || '').trim().toLowerCase();
+      const allowedStatuses = new Set(['new', 'in_review', 'quoted', 'converted', 'closed']);
+      if (!id || !allowedStatuses.has(status)) {
+        return res.status(400).json({ error: 'Invalid inquiry ID or status.' });
+      }
+
+      memoryStore.updateInquiryStatus(id, status);
+      writePersistedInquiriesToDisk(memoryStore.getInquiries());
+
+      if (isDbConnected() && db) {
+        try {
+          await withDbTimeout(
+            db.update(inquiries).set({ status }).where(eq(inquiries.id, id)),
+            10000,
+            'Update inquiry status'
+          );
+        } catch (dbErr: any) {
+          console.warn('[API] Notice updating inquiry status in DB:', dbErr.message);
+        }
+      }
+
+      const caller = (req as any).user;
+      await logAudit('INQUIRY_UPDATE', `Updated inquiry ${id} status to ${status}`, caller?.id || 'admin', caller?.name, caller?.role || 'admin', req);
+
+      return res.status(200).json({ success: true, id, status });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Failed to update inquiry' });
+    }
+  });
+
+  // DELETE /api/inquiries/:id - Delete an inquiry record
+  app.delete('/api/inquiries/:id', requirePermission('orders'), async (req, res) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      if (!id) {
+        return res.status(400).json({ error: 'Inquiry ID is required.' });
+      }
+
+      memoryStore.deleteInquiry(id);
+      writePersistedInquiriesToDisk(memoryStore.getInquiries());
+
+      if (isDbConnected() && db) {
+        try {
+          await withDbTimeout(
+            db.delete(inquiries).where(eq(inquiries.id, id)),
+            10000,
+            'Delete inquiry'
+          );
+        } catch (dbErr: any) {
+          console.warn('[API] Notice deleting inquiry from DB:', dbErr.message);
+        }
+      }
+
+      const caller = (req as any).user;
+      await logAudit('INQUIRY_DELETE', `Deleted inquiry ${id}`, caller?.id || 'admin', caller?.name, caller?.role || 'admin', req);
+
+      return res.status(200).json({ success: true, id });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Failed to delete inquiry' });
     }
   });
 
@@ -9750,6 +9982,7 @@ How would you like to begin working through this?`;
     }
     return {
       ...r,
+      author: (typeof r.author === 'string' && r.author.trim()) ? r.author.trim() : 'Editorial Team',
       image: r.image || r.imageUrl || '',
       imageUrl: r.imageUrl || r.image || '',
       tags: parsedTags,
@@ -10128,6 +10361,9 @@ How would you like to begin working through this?`;
       }
       if (typeof body.slug === 'string' && body.slug.trim()) {
         body.slug = body.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+      }
+      if (typeof body.author === 'string') {
+        body.author = body.author.trim() || 'Editorial Team';
       }
       if (body.translationGroupId !== undefined) {
         body.translationGroupId =

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { User } from '../types';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface WhatsAppFormAdProps {
   currentUser?: User | null;
@@ -74,6 +75,16 @@ export default function WhatsAppFormAd({
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSending(true);
+
+    void submitPublicFormInquiry({
+      formName: 'WhatsApp Fast Track Form',
+      studentName: name.trim() || currentUser?.name || 'Student',
+      studentEmail: currentUser?.email || undefined,
+      whatsappNumber: phoneFull.trim() || phoneLocal.trim(),
+      subject: `${service}${subject.trim() ? ` — ${subject.trim()}` : ''}`,
+      deadline: urgency,
+      query: message.trim() || `Requested WhatsApp fast-track support for ${service}`,
+    });
 
     const formattedMessage = `Hello University Tutors! 👋\n\n*New Inquiry via WhatsApp Ad Form:*\n` +
       `👤 *Name:* ${name.trim() || 'Student'}\n` +

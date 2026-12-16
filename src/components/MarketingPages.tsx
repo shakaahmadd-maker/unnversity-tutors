@@ -5,6 +5,7 @@ import hero1on1Img from '../assets/images/hero_1on1_tutoring_1787387369345.jpg';
 import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { buildWhatsAppPrefillUrl, submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 const HowItWorksSection = React.lazy(() => import('./HowItWorksSection'));
 const HomeFourPillarsCards = React.lazy(() => import('./HomeFourPillarsCards'));
@@ -83,14 +84,41 @@ function MarketingPages({
   const handleQuoteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const contactSuffix = quotePhoneFull ? ` (${quotePhoneFull})` : '';
+    void submitPublicFormInquiry({
+      formName: 'Get Assignment Instantly',
+      sourcePage: '/',
+      studentEmail: quoteEmail,
+      whatsappNumber: quotePhoneFull || quotePhone,
+      subject: quoteSubject,
+      deadline: quoteDeadline,
+      query: `Home Hero Form | Course/Subject: ${quoteSubject} | Deadline: ${quoteDeadline}${contactSuffix}`,
+    });
     showToastMsg(`Quote request sent for ${quoteSubject}${contactSuffix}`);
     onNavigate('get-a-quote');
   };
 
-  const openWhatsApp = () => {
-    const phonePart = quotePhoneFull ? ` | Phone: ${quotePhoneFull}` : '';
-    showToastMsg(`Opening WhatsApp chat pre-filled for ${quoteSubject}`);
-    window.open(`https://wa.me/?text=${encodeURIComponent(`Hi, I need a quote for ${quoteSubject} (Deadline: ${quoteDeadline})${phonePart}`)}`, '_blank');
+  const heroWhatsAppUrl = buildWhatsAppPrefillUrl({
+    subject: quoteSubject,
+    deadline: quoteDeadline,
+    email: quoteEmail,
+    phone: quotePhoneFull || quotePhone,
+    sourcePage: '/',
+    formName: 'Get Assignment Instantly',
+  });
+
+  const handleHeroWhatsAppClick = () => {
+    showToastMsg(`Opening WhatsApp chat (+1 917-809-4906) pre-filled for ${quoteSubject}`);
+    if (quoteEmail.trim() || quotePhoneFull.trim() || quotePhone.trim()) {
+      void submitPublicFormInquiry({
+        formName: 'Get Assignment Instantly',
+        sourcePage: '/',
+        studentEmail: quoteEmail,
+        whatsappNumber: quotePhoneFull || quotePhone,
+        subject: quoteSubject,
+        deadline: quoteDeadline,
+        query: `Initiated Instant WhatsApp Pre-Filled Chat (+1 917-809-4906) for ${quoteSubject} (Deadline: ${quoteDeadline})`,
+      });
+    }
   };
 
   // Viewport-gated mount for below-the-fold pillars & lower homepage sections
@@ -434,9 +462,11 @@ function MarketingPages({
                           <span className="text-base leading-none">&rsaquo;</span>
                         </button>
 
-                        <button 
-                          type="button" 
-                          onClick={openWhatsApp}
+                        <a
+                          href={heroWhatsAppUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={handleHeroWhatsAppClick}
                           className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs sm:text-sm py-2.5 sm:py-3 px-5 rounded-xl border border-emerald-300 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                         >
                           <svg className="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -444,7 +474,7 @@ function MarketingPages({
                             <path d="M8 12h.01M12 12h.01M16 12h.01"/>
                           </svg>
                           Instant WhatsApp Pre-Filled Chat
-                        </button>
+                        </a>
                       </div>
 
                     </form>

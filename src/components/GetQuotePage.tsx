@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { User } from '../types';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface GetQuotePageProps {
   currentUser?: User | null;
@@ -212,6 +213,30 @@ export default function GetQuotePage({ currentUser, onNavigate, tutors, onOpenCh
   const handleFinalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validateCurrentStep()) {
+      const deadlineLabel =
+        timelineType === 'Urgent' && deadlineDate
+          ? `${deadlineDate}${deadlineTime ? ` ${deadlineTime}` : ''} (Urgent)`
+          : timelineType;
+      const detailsParts = [
+        `Service: ${selectedService}`,
+        `Study Level: ${studyLevel}`,
+        `Timeline: ${deadlineLabel}`,
+        selectedDeliverables.length > 0 ? `Deliverables: ${selectedDeliverables.join(', ')}` : '',
+        uploadedFiles.length > 0 ? `Attached Files: ${uploadedFiles.map((f) => f.name).join(', ')}` : '',
+        notes.trim() ? `Notes: ${notes.trim()}` : '',
+      ].filter(Boolean);
+
+      void submitPublicFormInquiry({
+        formName: 'Get a Quote Wizard',
+        sourcePage: '/get-a-quote',
+        studentName: currentUser?.name || undefined,
+        studentEmail: currentUser?.email || undefined,
+        whatsappNumber: phoneFull || phoneLocal,
+        subject: `${selectedService} — ${subject.trim() || 'Custom Request'}`,
+        academicLevel: studyLevel,
+        deadline: deadlineLabel,
+        query: detailsParts.join(' | '),
+      });
       setIsSubmitted(true);
     }
   };

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { User, Blog, FAQ } from '../types';
 import { store } from '../lib/store';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
 import '../data/serviceHeroesMedia';
 import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
@@ -434,6 +435,15 @@ export default function MarketingSubpages({
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const phoneSuffix = contactPhoneFull ? ` | Phone: ${contactPhoneFull}` : '';
+    void submitPublicFormInquiry({
+      formName: 'Contact Advising Team',
+      sourcePage: '/contact',
+      studentName: contactName,
+      studentEmail: contactEmail,
+      whatsappNumber: contactPhoneFull || contactPhone,
+      subject: `Contact Us — ${contactSubject}`,
+      query: contactMessage,
+    });
     onRaisedConsult(
       `Inquiry raised by ${contactName} (${contactEmail}${phoneSuffix}) under category: ${contactSubject}.\nMessage: ${contactMessage}`
     );
@@ -1518,6 +1528,9 @@ export default function MarketingSubpages({
                               <time dateTime={b.publishedAt} className="text-[10px] text-gray-600 font-mono">
                                 {new Date(b.publishedAt).toLocaleDateString()}
                               </time>
+                              <span className="text-[10px] font-semibold text-gray-700">
+                                · By {b.author || 'Editorial Team'}
+                              </span>
                             </div>
                             <h2 className="text-lg font-bold text-gray-950 font-sans leading-tight group-hover:text-orange-650 transition-colors">
                               <a
@@ -1693,7 +1706,7 @@ export default function MarketingSubpages({
                     <div className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-2xl max-w-sm">
                       <ResponsiveAvatar
                         src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=120&auto=format&fit=crop&q=80"
-                        alt="Academic Coordinator"
+                        alt={selectedBlog.author || 'Editorial Team'}
                         sizePx={48}
                         width={40}
                         height={40}

@@ -108,6 +108,8 @@ export interface InquiryRecord {
   query: string;
   status: string;
   createdAt: string;
+  formName?: string | null;
+  sourcePage?: string | null;
 }
 
 export interface ChatRoomRecord {
@@ -546,8 +548,24 @@ export class MemoryStore {
     );
   }
 
+  public getInquiryById(id: string): InquiryRecord | undefined {
+    return this.inquiries.get(id);
+  }
+
   public setInquiry(inquiry: InquiryRecord): void {
     this.inquiries.set(inquiry.id, inquiry);
+  }
+
+  public updateInquiryStatus(id: string, status: string): InquiryRecord | null {
+    const existing = this.inquiries.get(id);
+    if (!existing) return null;
+    const updated: InquiryRecord = { ...existing, status };
+    this.inquiries.set(id, updated);
+    return updated;
+  }
+
+  public deleteInquiry(id: string): boolean {
+    return this.inquiries.delete(id);
   }
 
   // --- Chat Rooms ---

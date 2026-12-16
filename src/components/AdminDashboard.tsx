@@ -38,7 +38,8 @@ import {
   Copy,
   Activity,
   Maximize2,
-  Minimize2
+  Minimize2,
+  ClipboardList
 } from 'lucide-react';
 import { 
   User, Blog, FAQ, Assignment, Payment, SupportTicket, UserRole, Chat, Message,
@@ -50,6 +51,7 @@ import AssignmentLedgerView from './AssignmentLedgerView';
 import UserDataPage from './UserDataPage';
 import OperationalChatDesk from './OperationalChatDesk';
 import AdminSubAdminsPanel from './AdminSubAdminsPanel';
+import AdminFormSubmissionsPanel from './AdminFormSubmissionsPanel';
 import AdminBlogStudio, { BlogStudioSavePayload } from './AdminBlogStudio';
 import {
   ADMIN_MODULE_DEFINITIONS,
@@ -196,6 +198,7 @@ type AdminTab =
   | 'blogs'
   | 'subjects'
   | 'assignments'
+  | 'form_submissions'
   | 'payments_ledger'
   | 'create_invoice'
   | 'activity_log'
@@ -480,10 +483,32 @@ export default function AdminDashboard({
     }
   };
 
+  const [formSubmissionsBadge, setFormSubmissionsBadge] = useState<{ total: number; newCount: number }>({
+    total: 0,
+    newCount: 0,
+  });
+
+  useEffect(() => {
+    if (!hasModulePermission(currentUser, 'orders')) return;
+    let cancelled = false;
+    apiFetch('/api/inquiries?limit=1', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const total = Number(data.totalAll ?? data.total ?? 0) || 0;
+        const newCount = Number(data.statusCounts?.new ?? 0) || 0;
+        setFormSubmissionsBadge({ total, newCount });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
+
   useEffect(() => {
     if (deniedRouteAttempt) return;
     if (!canAccessAdminTab(currentUser, activeTab)) return;
-    if (onLoadTab && activeTab !== 'subadmins') {
+    if (onLoadTab && activeTab !== 'subadmins' && activeTab !== 'form_submissions') {
       onLoadTab(activeTab);
     }
     if (activeTab === 'activity_log' && hasModulePermission(currentUser, 'settings')) {
@@ -879,6 +904,7 @@ export default function AdminDashboard({
     { id: 'user_data', group: 'Academics & Tutors', label: 'User Data Directory' },
     { id: 'users', group: 'Academics & Tutors', label: 'User Ledger List' },
     { id: 'assignments', group: 'Academics & Tutors', label: 'New Assignment Ledger' },
+    { id: 'form_submissions', group: 'Academics & Tutors', label: 'Form Submissions (All Pages)' },
     { id: 'reports', group: 'Academics & Tutors', label: 'Assignment Reports Desk' },
     { id: 'agreements', group: 'Academics & Tutors', label: 'Student Agreements' },
     { id: 'payments_ledger', group: 'Accounting Center', label: 'Payments Dashboard' },
@@ -1150,6 +1176,7 @@ export default function AdminDashboard({
                 { id: 'user_data' as AdminTab, label: 'User Data Directory', icon: <UsersIcon className="w-4 h-4 text-orange-500" /> },
                 { id: 'users' as AdminTab, label: 'User Ledger List', icon: <UsersIcon className="w-4 h-4" /> },
                 { id: 'assignments' as AdminTab, label: 'New Assignment Ledger', icon: <BookOpen className="w-4 h-4" /> },
+                { id: 'form_submissions' as AdminTab, label: 'Form Submissions', icon: <ClipboardList className="w-4 h-4 text-orange-500" /> },
                 { id: 'reports' as AdminTab, label: 'Assignment Reports Desk', icon: <Settings className="w-4 h-4" /> },
                 { id: 'agreements' as AdminTab, label: 'Student Agreements', icon: <ShieldAlert className="w-4 h-4" /> },
               ].filter((tab) => canAccessAdminTab(currentUser, tab.id));
@@ -1265,6 +1292,18 @@ export default function AdminDashboard({
                                 {assignments.length}
                               </span>
                             )}
+                            {tab.id === 'form_submissions' && formSubmissionsBadge.total > 0 && (
+                              <span
+                                className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                                  activeTab === tab.id && !deniedRouteAttempt
+                                    ? 'bg-white/25 text-white'
+                                    : 'bg-orange-100 text-orange-700'
+                                }`}
+                                title={`${formSubmissionsBadge.total} total submissions (${formSubmissionsBadge.newCount} new)`}
+                              >
+                                {formSubmissionsBadge.total}
+                              </span>
+                            )}
                           </button>
                         ))}
                         {section.extraAfter}
@@ -1378,6 +1417,13 @@ export default function AdminDashboard({
                   <AdminSubAdminsPanel
                     currentUser={currentUser}
                     onRefreshStore={() => onLoadTab?.('users', true)}
+                  />
+                )}
+
+                {/* ALL SITE FORM SUBMISSIONS (INCLUDING GET ASSIGNMENT INSTANTLY) */}
+                {activeTab === 'form_submissions' && (
+                  <AdminFormSubmissionsPanel
+                    onCountChange={setFormSubmissionsBadge}
                   />
                 )}
               
@@ -3783,6 +3829,7 @@ export default function AdminDashboard({
                   }
                   const matchesSearch = b.title.toLowerCase().includes(query) ||
                                         b.content.toLowerCase().includes(query) ||
+                                        (b.author && b.author.toLowerCase().includes(query)) ||
                                         (b.tags && b.tags.some(tag => tag.toLowerCase().includes(query))) ||
                                         b.id.toLowerCase().includes(query);
                   const matchesCategory = blogCategoryFilter === 'All' || b.category === blogCategoryFilter;
@@ -3799,7 +3846,7 @@ export default function AdminDashboard({
                           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                           <input
                             type="text"
-                            placeholder="Search articles by title, tags, or content..."
+                            placeholder="Search articles by title, writer, tags, or content..."
                             value={blogSearchQuery}
                             onChange={(e) => setBlogSearchQuery(e.target.value)}
                             className="w-full bg-gray-50 hover:bg-gray-100/70 focus:bg-white border border-gray-200 focus:border-orange-500 py-2.5 pl-10 pr-4 rounded-xl text-xs font-semibold focus:outline-hidden transition-all"
@@ -3910,6 +3957,7 @@ export default function AdminDashboard({
                           <thead>
                             <tr className="bg-gray-50 text-gray-400 border-b border-gray-150 font-bold font-mono tracking-wider text-[10px] uppercase">
                               <th className="py-3 px-4">Article Details</th>
+                              <th className="py-3 px-4">Writer</th>
                               <th className="py-3 px-4">Category</th>
                               <th className="py-3 px-4">Tags</th>
                               <th className="py-3 px-4">Article ID</th>
@@ -3958,6 +4006,9 @@ export default function AdminDashboard({
                                         <p className="text-gray-500 text-[11px] leading-normal line-clamp-2">{b.excerpt || b.content}</p>
                                       </div>
                                     </div>
+                                  </td>
+                                  <td className="py-4 px-4 whitespace-nowrap text-xs font-semibold text-slate-700">
+                                    {b.author || 'Editorial Team'}
                                   </td>
                                   <td className="py-4 px-4 whitespace-nowrap">
                                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${catBadgeClass}`}>
@@ -4028,6 +4079,9 @@ export default function AdminDashboard({
                               {/* Card Body */}
                               <div className="p-5 text-left space-y-2">
                                 <h4 className="font-bold text-gray-900 text-sm tracking-tight line-clamp-1">{b.title}</h4>
+                                <p className="text-[11px] font-semibold text-orange-700">
+                                  By {b.author || 'Editorial Team'}
+                                </p>
                                 <p className="text-gray-500 text-xs leading-relaxed line-clamp-2">{b.excerpt || b.content}</p>
                                 
                                 {/* Tags */}

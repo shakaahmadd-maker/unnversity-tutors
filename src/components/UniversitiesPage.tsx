@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { buildWhatsAppPrefillUrl, submitPublicFormInquiry } from '../utils/formLeadSubmission';
 import {
   UNIVERSITIES_DATA,
   type CountryRegion,
@@ -170,16 +171,45 @@ export default function UniversitiesPage({
     const chosenSubject = subject.trim() || 'Online University Coursework';
     const chosenDeadline = deadline || 'Upcoming Deadline';
     const phoneSuffix = phoneFull ? ` and ${phoneFull}` : '';
+    void submitPublicFormInquiry({
+      formName: 'Get Assignment Instantly',
+      sourcePage: '/myuniversity',
+      studentEmail: email,
+      whatsappNumber: phoneFull || phoneLocal,
+      subject: chosenSubject,
+      deadline: chosenDeadline,
+      query: `My University Directory Form | Course: ${chosenSubject} | Deadline: ${chosenDeadline}`,
+    });
     showNotification(
       `Quote request received for "${chosenSubject}" (Deadline: ${chosenDeadline}). Our coordinator will reply to ${email}${phoneSuffix} shortly.`
     );
   };
 
+  const whatsAppPrefillUrl = buildWhatsAppPrefillUrl({
+    subject: subject.trim() || 'Online University Coursework',
+    deadline: deadline || '',
+    email,
+    phone: phoneFull || phoneLocal,
+    sourcePage: '/myuniversity',
+    formName: 'Get Assignment Instantly',
+  });
+
   const handleWhatsAppTrigger = () => {
     const chosenSubject = subject.trim() || 'an online university course';
     showNotification(
-      `WhatsApp Intake Ready: "Hi University-Tutors, I need coursework guidance for ${chosenSubject}."`
+      `Opening WhatsApp (+1 917-809-4906) pre-filled for ${chosenSubject}.`
     );
+    if (email.trim() || phoneFull.trim() || phoneLocal.trim()) {
+      void submitPublicFormInquiry({
+        formName: 'Get Assignment Instantly',
+        sourcePage: '/myuniversity',
+        studentEmail: email,
+        whatsappNumber: phoneFull || phoneLocal,
+        subject: chosenSubject,
+        deadline: deadline || undefined,
+        query: `Initiated Instant WhatsApp Pre-Filled Chat (+1 917-809-4906) for ${chosenSubject}`,
+      });
+    }
   };
 
   return (
@@ -381,14 +411,16 @@ export default function UniversitiesPage({
                       <span className="text-base leading-none">&rsaquo;</span>
                     </button>
 
-                    <button
-                      type="button"
+                    <a
+                      href={whatsAppPrefillUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={handleWhatsAppTrigger}
                       className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 font-bold text-xs sm:text-sm py-2.5 sm:py-3 px-5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                     >
                       <MessageSquare className="w-4 h-4 text-emerald-700 shrink-0" />
                       <span>Instant WhatsApp Pre-Filled Chat</span>
-                    </button>
+                    </a>
                   </div>
                 </form>
               </div>

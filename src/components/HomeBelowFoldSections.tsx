@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface CardData {
   id: number;
@@ -599,6 +600,15 @@ export default function HomeBelowFoldSections({
   const handleLeadFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const phoneSuffix = leadPhoneFull ? ` | Phone: ${leadPhoneFull}` : '';
+    void submitPublicFormInquiry({
+      formName: 'Online Class Help Popup',
+      sourcePage: '/',
+      studentName: leadName,
+      studentEmail: leadEmail,
+      whatsappNumber: leadPhoneFull || leadPhone,
+      subject: leadSubject,
+      query: `Source: ${modalSource} | Subject: ${leadSubject}${phoneSuffix}`,
+    });
     onRaisedConsult(
       `New interactive online class help inquiry: ${leadName} (${leadEmail}${phoneSuffix}) for ${leadSubject} via ${modalSource}`
     );

@@ -419,13 +419,17 @@ export default function ServiceEditorialTemplate({
     if (eqSubmitting) return;
     setEqSubmitting(true);
     const phonePrefix = eqPhoneFull.trim() ? `[Phone/WhatsApp: ${eqPhoneFull.trim()}]\n` : '';
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/services';
     try {
       await apiFetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          formName: 'Service Quick Enquiry',
+          sourcePage: currentPath,
           studentName: eqName.trim(),
           studentEmail: eqEmail.trim(),
+          whatsappNumber: eqPhoneFull.trim() || undefined,
           studentPhone: eqPhoneFull.trim() || undefined,
           subject: `${config.quickEnquiry.inquirySubjectPrefix} — ${eqFormat}`,
           academicLevel: 'University',
@@ -463,13 +467,17 @@ export default function ServiceEditorialTemplate({
     const phonePrefix = bookingPhoneFull.trim()
       ? `[Phone/WhatsApp: ${bookingPhoneFull.trim()}]\n`
       : '';
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/services';
     try {
       await apiFetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          formName: 'Service Mentorship Booking',
+          sourcePage: currentPath,
           studentName: bookingName.trim(),
           studentEmail: bookingEmail.trim(),
+          whatsappNumber: bookingPhoneFull.trim() || undefined,
           studentPhone: bookingPhoneFull.trim() || undefined,
           subject: `${config.quickEnquiry.inquirySubjectPrefix} | ${bookingDiscipline} — ${bookingPackage}`,
           academicLevel: 'University',

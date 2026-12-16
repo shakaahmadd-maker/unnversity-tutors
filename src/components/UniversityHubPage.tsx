@@ -9,6 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { buildWhatsAppPrefillUrl, submitPublicFormInquiry } from '../utils/formLeadSubmission';
 import { getUniversityHubProfile } from '../data/universityHubProfiles';
 import { UNIVERSITIES_DATA, type CountryRegion } from '../data/universities54';
 import {
@@ -149,13 +150,42 @@ export default function UniversityHubPage({
   const handleQuoteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const phoneSuffix = phoneFull ? ` (${phoneFull})` : '';
+    void submitPublicFormInquiry({
+      formName: 'Get Assignment Instantly',
+      sourcePage: `/myuniversity/${uni.slug}`,
+      studentEmail: email,
+      whatsappNumber: phoneFull || phoneLocal,
+      subject,
+      deadline: deadline || undefined,
+      query: `${uni.name} Hub Form | Course: ${subject} | Deadline: ${deadline || 'Upcoming Deadline'}`,
+    });
     showNotification(
       `Quote request received for ${subject} (Deadline: ${deadline || 'Upcoming Deadline'}). We will reply to ${email}${phoneSuffix}.`
     );
   };
 
+  const whatsAppPrefillUrl = buildWhatsAppPrefillUrl({
+    subject,
+    deadline,
+    email,
+    phone: phoneFull || phoneLocal,
+    sourcePage: `/myuniversity/${uni.slug}`,
+    formName: 'Get Assignment Instantly',
+  });
+
   const handleOpenWhatsApp = () => {
-    showNotification(`WhatsApp Ready: "Hi University-Tutors, I need help with ${subject}."`);
+    showNotification(`Opening WhatsApp (+1 917-809-4906) pre-filled for ${subject}.`);
+    if (email.trim() || phoneFull.trim() || phoneLocal.trim()) {
+      void submitPublicFormInquiry({
+        formName: 'Get Assignment Instantly',
+        sourcePage: `/myuniversity/${uni.slug}`,
+        studentEmail: email,
+        whatsappNumber: phoneFull || phoneLocal,
+        subject,
+        deadline: deadline || undefined,
+        query: `Initiated Instant WhatsApp Pre-Filled Chat (+1 917-809-4906) on ${uni.name} page for ${subject}`,
+      });
+    }
   };
 
   const deptFilters = [
@@ -439,8 +469,10 @@ export default function UniversityHubPage({
                       <span>GET FREE PRICE QUOTE</span>
                       <span className="text-base leading-none">&rsaquo;</span>
                     </button>
-                    <button
-                      type="button"
+                    <a
+                      href={whatsAppPrefillUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={handleOpenWhatsApp}
                       className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs sm:text-sm py-2.5 sm:py-3 px-5 rounded-xl border border-emerald-300 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                     >
@@ -455,7 +487,7 @@ export default function UniversityHubPage({
                         <path d="M8 12h.01M12 12h.01M16 12h.01" />
                       </svg>
                       <span>Instant WhatsApp Pre-Filled Chat</span>
-                    </button>
+                    </a>
                   </div>
                 </form>
               </div>

@@ -49,6 +49,7 @@ import {
   WrapText,
   Loader2,
   ChevronDown,
+  User as UserIcon,
 } from 'lucide-react';
 import { Blog, BlogLanguage, BlogStatus } from '../types';
 import { apiFetch, getFriendlyErrorMessage, resolveMediaUrl } from '../lib/apiClient';
@@ -488,6 +489,9 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
 
   // Primary Article State
   const [title, setTitle] = useState<string>(initialBlog?.title || '');
+  const [author, setAuthor] = useState<string>(
+    initialBlog?.author || currentUserName || 'Editorial Team'
+  );
   const [slug, setSlug] = useState<string>(initialBlog?.slug || '');
   const [slugEdited, setSlugEdited] = useState<boolean>(Boolean(initialBlog?.slug));
   const [category, setCategory] = useState<string>(initialBlog?.category || 'University Survival');
@@ -623,7 +627,7 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
       return () => clearTimeout(done);
     }, 900);
     return () => clearTimeout(timer);
-  }, [title, content, category, tags, coverUrl, metaDescription, focusKeyword]);
+  }, [title, author, content, category, tags, coverUrl, metaDescription, focusKeyword]);
 
   const triggerToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
@@ -1204,7 +1208,7 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
         translationGroupId: translationGroupId.trim(),
         excerpt: fallbackExcerpt,
         content: content.trim(),
-        author: initialBlog?.author || currentUserName || 'Editorial Team',
+        author: author.trim() || currentUserName || 'Editorial Team',
         image: coverUrl.trim(),
         imageUrl: coverUrl.trim(),
         altText: altText.trim() || title.trim(),
@@ -1836,6 +1840,25 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                   {BLOG_LANGUAGE_META[language].dir === 'rtl' ? ' · RTL' : ''}
                 </span>
               </div>
+
+              {/* Writer / Author Name */}
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <label
+                  htmlFor="blog-studio-author-input"
+                  className="inline-flex items-center gap-1.5 font-semibold text-slate-600 shrink-0"
+                >
+                  <UserIcon className="w-3.5 h-3.5 text-orange-600" />
+                  <span>Writer Name:</span>
+                </label>
+                <input
+                  id="blog-studio-author-input"
+                  type="text"
+                  value={author}
+                  onChange={(e) => setAuthor(e.target.value)}
+                  placeholder="Enter writer / author name (e.g., Dr. Sarah Mitchell)"
+                  className="flex-1 min-w-[200px] max-w-sm px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-50/80 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                />
+              </div>
             </div>
 
             {/* MS Word-Style Font & Paragraph Ribbon Toolbar */}
@@ -2359,6 +2382,10 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                     <div className="flex flex-wrap items-center gap-2 mb-3 text-xs text-slate-500">
                       <span className="font-semibold text-orange-700">{category}</span>
                       <span aria-hidden="true">·</span>
+                      <span className="font-medium text-slate-700">
+                        By {author.trim() || 'Editorial Team'}
+                      </span>
+                      <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{readingTime} min read</span>
                     </div>
                     {title && (
@@ -2571,6 +2598,29 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
               <FolderOpen className="w-3.5 h-3.5 text-orange-600" />
               Organization & Taxonomy
             </h3>
+
+            <div>
+              <label
+                htmlFor="blog-studio-sidebar-author"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
+                Writer / Author Name
+              </label>
+              <div className="relative">
+                <UserIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="blog-studio-sidebar-author"
+                  type="text"
+                  value={author}
+                  onChange={(e) => setAuthor(e.target.value)}
+                  placeholder="e.g., Dr. Elena Rostova"
+                  className="w-full pl-8 pr-3.5 py-2.5 text-sm font-medium text-slate-800 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Displayed as the article byline on the public blog page.
+              </p>
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Blog Category Focus *</label>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MessageCircle, X, Send, User, Phone, MessageSquare, CheckCircle2, ShieldCheck, Clock, ExternalLink, Copy, Check, Sparkles } from 'lucide-react';
 import { User as UserType } from '../types';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface WhatsAppChatModalProps {
   isOpen: boolean;
@@ -58,6 +59,15 @@ export default function WhatsAppChatModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phoneLocal.trim() || !query.trim()) return;
+
+    void submitPublicFormInquiry({
+      formName: 'Instant WhatsApp Chat Modal',
+      studentName: name.trim(),
+      studentEmail: currentUser?.email || undefined,
+      whatsappNumber: phoneFull.trim() || phoneLocal.trim(),
+      subject: 'Instant WhatsApp Chat Inquiry',
+      query: query.trim(),
+    });
 
     handleDirectLaunch(query.trim());
 

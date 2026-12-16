@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { submitPublicFormInquiry } from '../utils/formLeadSubmission';
 
 interface PillarBookingModalProps {
   service: string;
@@ -52,6 +53,14 @@ export default function PillarBookingModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            void submitPublicFormInquiry({
+              formName: 'Pillar Mentor Booking',
+              studentName: pillarBookingName || 'Inquirer',
+              whatsappNumber: pillarBookingPhoneFull || pillarBookingPhone,
+              subject: service,
+              academicLevel: pillarBookingLevel || 'Unspecified',
+              query: pillarBookingNote || `Callback requested for ${service}`,
+            });
             onSubmitConsult(
               `Pillar Consultation: ${service} | Student: ${
                 pillarBookingName || 'Inquirer'
