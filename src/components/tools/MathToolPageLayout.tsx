@@ -23,6 +23,7 @@ import { MathCategoryIcon, MathToolGraphic } from './math/MathHubVisuals';
 import { MathShellContext } from './math/MathShellContext';
 import { MathFormula, MathText } from './math/MathTypeset';
 import MathRealLifeExamples from './math/MathRealLifeExamples';
+import ToolCompactFaqAndCta from './ToolSeoBlocks';
 
 interface MathToolPageLayoutProps {
   tool: MathToolItem;
@@ -179,7 +180,7 @@ export default function MathToolPageLayout({
     [tool, isFullScreen, toggleFullScreen, exportPdfWithSolution]
   );
 
-  // Inject Schema.org WebApplication + FAQPage JSON-LD
+  // Inject Schema.org FAQPage JSON-LD (WebApplication is injected centrally by App SEO manager)
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const scriptId = 'math-tool-jsonld';
@@ -191,35 +192,18 @@ export default function MathToolPageLayout({
       document.head.appendChild(scriptEl);
     }
 
-    scriptEl.textContent = JSON.stringify([
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebApplication',
-        name: `${tool.title} — University-Tutors.com`,
-        url: `https://university-tutors.com${tool.path}`,
-        applicationCategory: 'EducationalApplication',
-        educationalUse: `${tool.levelName} (${tool.tutorDomain})`,
-        operatingSystem: 'All',
-        description: tool.seoDescription,
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD',
+    scriptEl.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: tool.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.answer,
         },
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: tool.faqs.map((f) => ({
-          '@type': 'Question',
-          name: f.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: f.answer,
-          },
-        })),
-      },
-    ]);
+      })),
+    });
 
     return () => {
       const existing = document.getElementById(scriptId);
@@ -313,17 +297,19 @@ export default function MathToolPageLayout({
                     className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold text-[#111827] tracking-tight leading-tight"
                     style={{ textWrap: 'balance' }}
                   >
-                    {tool.title}
+                    {tool.heroH1 || tool.title}
                   </h1>
 
                   <p className="text-sm sm:text-base text-slate-700 leading-relaxed max-w-3xl">
-                    <MathText text={tool.shortDescription} />
+                    <MathText text={tool.valueProposition || tool.shortDescription} />
                   </p>
 
-                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed max-w-3xl">
-                    <strong className="text-slate-700">When University Students Use This Tool:</strong>{' '}
-                    <MathText text={tool.whenUsed} />
-                  </p>
+                  {!tool.valueProposition && (
+                    <p className="text-xs sm:text-sm text-slate-500 leading-relaxed max-w-3xl">
+                      <strong className="text-slate-700">When University Students Use This Tool:</strong>{' '}
+                      <MathText text={tool.whenUsed} />
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -383,22 +369,31 @@ export default function MathToolPageLayout({
             </div>
           </div>
 
-          {/* Quick Inline Conversion Strip */}
-          <div className="mt-6 bg-[#FFF7ED] border border-orange-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm font-medium text-[#111827] text-center sm:text-left">
-              Need help writing out formal proofs or exam derivations for {tool.tutorDomain}?{' '}
-              <span className="text-slate-600">
-                Work through your problem set 1-on-1 with a verified mathematics professor or PhD mentor.
-              </span>
-            </p>
-            <a
-              href="/tutors"
-              onClick={(e) => handleAnchor(e, tutorBranding.ctaView)}
-              className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#EA580C] hover:text-[#111827] transition-colors sm:whitespace-nowrap text-center sm:text-left cursor-pointer min-h-[44px] sm:min-h-0"
-            >
-              <span>{tutorBranding.ctaText} →</span>
-            </a>
-          </div>
+          {tool.compactFaqBelowTool && tool.serviceCta ? (
+            <ToolCompactFaqAndCta
+              toolLabel={tool.shortTitle}
+              faqs={tool.faqs}
+              serviceCta={tool.serviceCta}
+              onNavigate={onNavigate}
+            />
+          ) : (
+            /* Quick Inline Conversion Strip */
+            <div className="mt-6 bg-[#FFF7ED] border border-orange-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm font-medium text-[#111827] text-center sm:text-left">
+                Need help writing out formal proofs or exam derivations for {tool.tutorDomain}?{' '}
+                <span className="text-slate-600">
+                  Work through your problem set 1-on-1 with a verified mathematics professor or PhD mentor.
+                </span>
+              </p>
+              <a
+                href="/tutors"
+                onClick={(e) => handleAnchor(e, tutorBranding.ctaView)}
+                className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#EA580C] hover:text-[#111827] transition-colors sm:whitespace-nowrap text-center sm:text-left cursor-pointer min-h-[44px] sm:min-h-0"
+              >
+                <span>{tutorBranding.ctaText} →</span>
+              </a>
+            </div>
+          )}
         </section>
 
         {/* 4. Real-Life Mathematical Applications, Visual SVG Diagrams & Interactive Case Loaders */}
@@ -435,9 +430,9 @@ export default function MathToolPageLayout({
             </div>
           </div>
 
-          {/* 5B. Worked Step-by-Step University Exam Example + Common Mistakes & 3 FAQs */}
+          {/* 5B. Worked Step-by-Step University Exam Example + Common Mistakes & FAQs */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-6 space-y-6">
+            <div className={`${tool.compactFaqBelowTool ? 'lg:col-span-12' : 'lg:col-span-6'} space-y-6`}>
               <div className="space-y-3">
                 <div className="space-y-1">
                   <p className="text-xs font-bold text-[#EA580C]">Step-by-Step Derivation</p>
@@ -523,48 +518,50 @@ export default function MathToolPageLayout({
               </div>
             </div>
 
-            {/* Right: 3 Tool-Specific Collapsible FAQs */}
-            <div className="lg:col-span-6 space-y-4">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-[#EA580C]">Conceptual Mastery</p>
-                <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
-                  Frequently Asked Questions ({tool.shortTitle})
-                </h2>
-              </div>
+            {/* Right: Tool-Specific Collapsible FAQs (omitted when compact FAQ already renders below tool) */}
+            {!tool.compactFaqBelowTool && (
+              <div className="lg:col-span-6 space-y-4">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-[#EA580C]">Conceptual Mastery</p>
+                  <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
+                    Frequently Asked Questions ({tool.shortTitle})
+                  </h2>
+                </div>
 
-              <div className="space-y-3">
-                {tool.faqs.map((faq, idx) => {
-                  const isOpen = openFaqIdx === idx;
-                  return (
-                    <div
-                      key={idx}
-                      className="bg-[#FFFFFF] border border-slate-200 rounded-2xl overflow-hidden"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                        aria-expanded={isOpen}
-                        className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                <div className="space-y-3">
+                  {tool.faqs.map((faq, idx) => {
+                    const isOpen = openFaqIdx === idx;
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-[#FFFFFF] border border-slate-200 rounded-2xl overflow-hidden"
                       >
-                        <span className="text-sm font-bold text-[#111827]">
-                          <MathText text={faq.question} />
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
-                            isOpen ? 'rotate-180 text-[#F97316]' : ''
-                          }`}
-                        />
-                      </button>
-                      {isOpen && (
-                        <div className="px-5 pb-4 pt-2 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100">
-                          <MathText text={faq.answer} />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                          aria-expanded={isOpen}
+                          className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                        >
+                          <span className="text-sm font-bold text-[#111827]">
+                            <MathText text={faq.question} />
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                              isOpen ? 'rotate-180 text-[#F97316]' : ''
+                            }`}
+                          />
+                        </button>
+                        {isOpen && (
+                          <div className="px-5 pb-4 pt-2 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100">
+                            <MathText text={faq.answer} />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 

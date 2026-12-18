@@ -214,7 +214,7 @@ export default function LocalizedCoreServicePage({
         tutors={tutors}
         onNavigate={onNavigate}
         topBarSlot={
-          <div className="bg-orange-50 border-b border-orange-200 py-3 px-4 text-center text-xs font-semibold text-orange-800">
+          <div className="bg-orange-50 border-b border-orange-200 py-3 px-4 text-center text-xs font-semibold text-orange-800 leading-relaxed break-words">
             <a href={`/${langKey}/services`} onClick={(e) => { e.preventDefault(); onNavigate(`/${langKey}/services`); }} className="underline hover:text-orange-900 font-bold">
               ← {isAr ? 'العودة إلى جميع الخدمات الأكاديمية' : langKey === 'de' ? 'Zurück zur All-Services Übersicht' : langKey === 'fr' ? 'Retour à tous les services académiques' : langKey === 'es' ? 'Volver a todos los servicios académicos' : 'Torna a tutti i servizi accademici'}
             </a>

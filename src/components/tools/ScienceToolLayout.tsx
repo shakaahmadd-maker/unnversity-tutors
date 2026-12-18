@@ -12,12 +12,14 @@ import {
 import {
   ScienceToolItem,
   SCIENCE_TOOLS_BY_SLUG,
+  SCIENCE_TOOLS_REGISTRY,
   SCIENCE_TUTOR_BRANDING,
 } from '../../data/scienceToolsRegistry';
 import { isModifiedAnchorClick } from '../../data/dedicatedServiceRoutes';
 import { downloadAcademicReportPdf, getBrandLogoForPdf } from '../../utils/pdfReportGenerator';
 import MeetOurExpertTutors from './MeetOurExpertTutors';
 import SiteFooter from '../SiteFooter';
+import ToolCompactFaqAndCta from './ToolSeoBlocks';
 
 const PunnettRealLifeExamples = lazy(() => import('./biology/PunnettRealLifeExamples'));
 const BiologyRealLifeExamples = lazy(() => import('./biology/BiologyRealLifeExamples'));
@@ -116,7 +118,7 @@ export default function ScienceToolLayout({
     });
   };
 
-  // Inject Schema.org WebApplication + FAQPage JSON-LD
+  // Inject Schema.org FAQPage JSON-LD (WebApplication is injected centrally by App SEO manager)
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const scriptId = 'science-tool-jsonld';
@@ -128,35 +130,18 @@ export default function ScienceToolLayout({
       document.head.appendChild(scriptEl);
     }
 
-    scriptEl.textContent = JSON.stringify([
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebApplication',
-        name: `${tool.title} — University-Tutors.com`,
-        url: `https://university-tutors.com${tool.path}`,
-        applicationCategory: 'EducationalApplication',
-        educationalUse: `${tool.category} — ${tool.subCategory}`,
-        operatingSystem: 'All',
-        description: tool.seoDescription,
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD',
+    scriptEl.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: tool.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.answer,
         },
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: tool.faqs.map((f) => ({
-          '@type': 'Question',
-          name: f.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: f.answer,
-          },
-        })),
-      },
-    ]);
+      })),
+    });
 
     return () => {
       const existing = document.getElementById(scriptId);
@@ -234,18 +219,18 @@ export default function ScienceToolLayout({
                 <span aria-hidden="true">·</span>
                 <span>{tool.subCategory}</span>
                 <span aria-hidden="true">·</span>
-                <span>Tool #{tool.toolNumber} of 30</span>
+                <span>Tool #{tool.toolNumber} of {SCIENCE_TOOLS_REGISTRY.length}</span>
               </div>
 
               <h1
                 className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold text-[#111827] tracking-tight leading-tight"
                 style={{ textWrap: 'balance' }}
               >
-                {tool.title}
+                {tool.heroH1 || tool.title}
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl">
-                {tool.shortDescription}
+                {tool.valueProposition || tool.shortDescription}
               </p>
             </div>
 
@@ -274,22 +259,31 @@ export default function ScienceToolLayout({
       <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div ref={workspaceRef} id="tool-workspace-anchor">{children}</div>
 
-        {/* Quick Inline Conversion Strip */}
-        <div className="mt-6 bg-[#FFF7ED] border border-orange-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm font-medium text-[#111827] text-center sm:text-left">
-            Writing up a {tool.category.toLowerCase()} lab report or preparing for midterms?{' '}
-            <span className="text-slate-600">
-              Review your calculations 1-on-1 with a verified university specialist.
-            </span>
-          </p>
-          <a
-            href="/tutors"
-            onClick={(e) => handleAnchor(e, tutorBranding.ctaView)}
-            className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#EA580C] hover:text-[#111827] transition-colors sm:whitespace-nowrap text-center sm:text-left cursor-pointer min-h-[44px] sm:min-h-0"
-          >
-            <span>{tutorBranding.ctaText}</span>
-          </a>
-        </div>
+        {tool.compactFaqBelowTool && tool.serviceCta ? (
+          <ToolCompactFaqAndCta
+            toolLabel={tool.shortTitle}
+            faqs={tool.faqs}
+            serviceCta={tool.serviceCta}
+            onNavigate={onNavigate}
+          />
+        ) : (
+          /* Quick Inline Conversion Strip */
+          <div className="mt-6 bg-[#FFF7ED] border border-orange-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm font-medium text-[#111827] text-center sm:text-left">
+              Writing up a {tool.category.toLowerCase()} lab report or preparing for midterms?{' '}
+              <span className="text-slate-600">
+                Review your calculations 1-on-1 with a verified university specialist.
+              </span>
+            </p>
+            <a
+              href="/tutors"
+              onClick={(e) => handleAnchor(e, tutorBranding.ctaView)}
+              className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#EA580C] hover:text-[#111827] transition-colors sm:whitespace-nowrap text-center sm:text-left cursor-pointer min-h-[44px] sm:min-h-0"
+            >
+              <span>{tutorBranding.ctaText}</span>
+            </a>
+          </div>
+        )}
       </section>
 
       {/* 4. Real-Life Biology Visual Examples */}
@@ -313,7 +307,7 @@ export default function ScienceToolLayout({
       <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Left: Collapsible Step-by-Step Worked Example */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className={`${tool.compactFaqBelowTool ? 'lg:col-span-12' : 'lg:col-span-6'} space-y-4`}>
             <div className="space-y-1">
               <p className="text-xs font-bold text-[#EA580C]">Step-by-Step Derivation</p>
               <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
@@ -372,46 +366,48 @@ export default function ScienceToolLayout({
             </div>
           </div>
 
-          {/* Right: 3 Collapsible Academic FAQs */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-[#EA580C]">Conceptual Mastery</p>
-              <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
-                Student &amp; Exam FAQs
-              </h2>
-            </div>
+          {/* Right: Collapsible Academic FAQs (omitted if compact FAQ already sits directly below tool) */}
+          {!tool.compactFaqBelowTool && (
+            <div className="lg:col-span-6 space-y-4">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-[#EA580C]">Conceptual Mastery</p>
+                <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
+                  Student &amp; Exam FAQs
+                </h2>
+              </div>
 
-            <div className="space-y-3">
-              {tool.faqs.map((faq, idx) => {
-                const isOpen = openFaqIdx === idx;
-                return (
-                  <div
-                    key={idx}
-                    className="bg-[#FFFFFF] border border-slate-200 rounded-2xl overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                      aria-expanded={isOpen}
-                      className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors cursor-pointer"
+              <div className="space-y-3">
+                {tool.faqs.map((faq, idx) => {
+                  const isOpen = openFaqIdx === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className="bg-[#FFFFFF] border border-slate-200 rounded-2xl overflow-hidden"
                     >
-                      <span className="text-sm font-bold text-[#111827]">{faq.question}</span>
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
-                          isOpen ? 'rotate-180 text-[#F97316]' : ''
-                        }`}
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="px-5 pb-4 pt-2 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100">
-                        {faq.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                        aria-expanded={isOpen}
+                        className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                      >
+                        <span className="text-sm font-bold text-[#111827]">{faq.question}</span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                            isOpen ? 'rotate-180 text-[#F97316]' : ''
+                          }`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="px-5 pb-4 pt-2 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100">
+                          {faq.answer}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
 

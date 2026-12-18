@@ -191,22 +191,22 @@ export default function SpecializedServicePage({
                   e.preventDefault();
                   onNavigate(`online-tutoring-${data.parentCountryHub?.slug}`);
                 }}
-                className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+                className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between min-w-0"
               >
-                <div className="space-y-2">
+                <div className="space-y-2 min-w-0">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                     Regional Study Hub
                   </span>
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors break-words">
                     {data.flagEmoji} {data.parentCountryHub.name}
                   </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-sm text-slate-600 leading-relaxed break-words">
                     Return to the full {data.countryName} online tutoring hub for all university pathways, cities, and live subject mentors.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-                  <span>/online-tutoring-{data.parentCountryHub.slug}</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
+                  <span className="truncate min-w-0">/online-tutoring-{data.parentCountryHub.slug}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
                 </div>
               </a>
             )}
@@ -222,22 +222,22 @@ export default function SpecializedServicePage({
                     e.preventDefault();
                     onNavigate(targetSlug);
                   }}
-                  className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+                  className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between min-w-0"
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                       Companion Service
                     </span>
-                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors break-words">
                       {sibling.name}
                     </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">
+                    <p className="text-sm text-slate-600 leading-relaxed break-words">
                       {sibling.desc}
                     </p>
                   </div>
-                  <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-                    <span>{sibling.path}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
+                    <span className="truncate min-w-0">{sibling.path}</span>
+                    <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </a>
               );

@@ -175,22 +175,22 @@ export default function CountryOnlineTutoringPage({
               e.preventDefault();
               onNavigate(`assignment-guidance-${data.countryKey}`);
             }}
-            className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+            className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between min-w-0"
           >
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                 Rubric &amp; Concept Mentorship
               </span>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+              <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors break-words">
                 Assignment Guidance {data.countryName}
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm text-slate-600 leading-relaxed break-words">
                 Ethical 1-on-1 rubric analysis, prompt deconstruction, research planning, and step-by-step problem derivation aligned to {data.countryName} marking criteria.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-              <span>/assignment-guidance-{data.countryKey}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
+              <span className="truncate min-w-0">/assignment-guidance-{data.countryKey}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
             </div>
           </a>
 
@@ -202,22 +202,22 @@ export default function CountryOnlineTutoringPage({
               e.preventDefault();
               onNavigate(`coursework-tutoring-${data.countryKey}`);
             }}
-            className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+            className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between min-w-0"
           >
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                 Continuous Assessment Support
               </span>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+              <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors break-words">
                 Coursework Tutoring {data.countryName}
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm text-slate-600 leading-relaxed break-words">
                 Structured semester-long support for laboratory reports, quantitative problem sets, coding labs, and modular assessments across {data.countryName} campuses.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-              <span>/coursework-tutoring-{data.countryKey}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
+              <span className="truncate min-w-0">/coursework-tutoring-{data.countryKey}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
             </div>
           </a>
 
@@ -229,22 +229,22 @@ export default function CountryOnlineTutoringPage({
               e.preventDefault();
               onNavigate(`writing-tutoring-${data.countryKey}`);
             }}
-            className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+            className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 hover:border-orange-500 hover:shadow-md transition-all text-left group flex flex-col justify-between min-w-0"
           >
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                 Academic Prose &amp; Citations
               </span>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+              <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors break-words">
                 Writing Tutoring {data.countryName}
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm text-slate-600 leading-relaxed break-words">
                 Thesis development, critical argumentation, literature synthesis, and precise referencing workshops tailored to {data.countryName} university conventions.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-              <span>/writing-tutoring-{data.countryKey}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
+              <span className="truncate min-w-0">/writing-tutoring-{data.countryKey}</span>
+              <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
             </div>
           </a>
         </div>

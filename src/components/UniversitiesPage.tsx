@@ -240,8 +240,8 @@ export default function UniversitiesPage({
             </ol>
           </nav>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-6 min-w-0 space-y-6">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-orange-700">
                 <Globe className="w-4 h-4 text-orange-600 shrink-0" />
                 <span>Global Distance Learning</span>
@@ -251,7 +251,7 @@ export default function UniversitiesPage({
                 <span>USA, UK, Canada, Australia, NZ, UAE, KSA, Germany &amp; Ireland</span>
               </div>
 
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-slate-900 tracking-tight leading-[1.14] text-balance">
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-slate-900 tracking-tight leading-[1.14] text-balance break-words">
                 Online University Tutoring &amp;{' '}
                 <span className="text-orange-650">Exact Coursework Support</span>
               </h1>
@@ -265,27 +265,27 @@ export default function UniversitiesPage({
                 deadline planning tailored for working adults.
               </p>
 
-              <div className="grid grid-cols-3 gap-3 sm:gap-4 max-w-md pt-1">
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-                  <div className="font-display text-2xl font-extrabold text-orange-650 tabular-nums">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-md pt-1">
+                <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-xs min-w-0">
+                  <div className="font-display text-xl sm:text-2xl font-extrabold text-orange-650 tabular-nums">
                     {UNIVERSITIES_DATA.length}
                   </div>
-                  <p className="text-xs font-medium text-slate-600 mt-1">Universities Indexed</p>
+                  <p className="text-[11px] sm:text-xs font-medium text-slate-600 mt-1 leading-snug">Universities Indexed</p>
                 </div>
 
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-                  <div className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">98.2%</div>
-                  <p className="text-xs font-medium text-slate-600 mt-1">On-Time Sessions</p>
+                <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-xs min-w-0">
+                  <div className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">98.2%</div>
+                  <p className="text-[11px] sm:text-xs font-medium text-slate-600 mt-1 leading-snug">On-Time Sessions</p>
                 </div>
 
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+                <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-xs min-w-0">
                   <div className="flex items-baseline gap-1">
-                    <span className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">4.9</span>
-                    <span className="text-amber-500 text-base leading-none" aria-hidden="true">
+                    <span className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">4.9</span>
+                    <span className="text-amber-500 text-sm sm:text-base leading-none" aria-hidden="true">
                       ★
                     </span>
                   </div>
-                  <p className="text-xs font-medium text-slate-600 mt-1">Student Rating</p>
+                  <p className="text-[11px] sm:text-xs font-medium text-slate-600 mt-1 leading-snug">Student Rating</p>
                 </div>
               </div>
 
@@ -305,7 +305,7 @@ export default function UniversitiesPage({
             </div>
 
             {/* Right 6 Cols: Site-Standard Get Assignment Instantly Card */}
-            <div ref={formCardRef} id="instant-intake" className="lg:col-span-6">
+            <div ref={formCardRef} id="instant-intake" className="lg:col-span-6 min-w-0">
               <div className="relative mx-auto max-w-md bg-white rounded-3xl p-5 sm:p-7 shadow-2xl shadow-orange-950/10 border border-orange-100 text-left">
                 <div className="text-center mb-6">
                   <p className="text-xs font-bold uppercase tracking-widest text-orange-700 mb-1.5">
@@ -430,11 +430,11 @@ export default function UniversitiesPage({
       </section>
 
       {/* B. Interactive Country Filter & Live University/Course Search Bar */}
-      <section className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 space-y-3.5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <section className="relative lg:sticky lg:top-20 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap"
               role="tablist"
               aria-label="Filter universities by country"
             >
@@ -448,7 +448,7 @@ export default function UniversitiesPage({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setSelectedCountry(country)}
-                    className={`px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`compact-pill-btn shrink-0 px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       isActive
                         ? 'bg-slate-900 text-white shadow-xs'
                         : 'bg-slate-50 text-slate-700 hover:bg-orange-50 hover:text-orange-700 border border-slate-200'
@@ -467,22 +467,22 @@ export default function UniversitiesPage({
               })}
             </div>
 
-            <div className="relative w-full lg:w-96 shrink-0">
+            <div className="relative w-full lg:w-96 shrink-0 min-w-0">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${UNIVERSITIES_DATA.length} universities, LMS, or code (LDR/531, C949, CS 6515)...`}
+                placeholder={`Search ${UNIVERSITIES_DATA.length} universities, LMS, or course...`}
                 aria-label="Search universities or course codes"
-                className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm bg-slate-50 focus:bg-white text-slate-900 placeholder:text-slate-400 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 rounded-xl focus:outline-none transition"
+                className="w-full pl-10 pr-9 py-2.5 text-sm bg-slate-50 focus:bg-white text-slate-900 placeholder:text-slate-400 border border-slate-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 rounded-xl focus:outline-none transition"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900 cursor-pointer"
+                  className="compact-pill-btn absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -490,9 +490,9 @@ export default function UniversitiesPage({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 shrink-0">
                 Format:
               </span>
               {FORMAT_FILTERS.map((format) => {
@@ -502,7 +502,7 @@ export default function UniversitiesPage({
                     key={format}
                     type="button"
                     onClick={() => setSelectedFormat(format)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`compact-pill-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       active
                         ? 'bg-orange-650 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-orange-50 hover:text-orange-700'
@@ -514,7 +514,7 @@ export default function UniversitiesPage({
               })}
             </div>
 
-            <p className="text-xs font-semibold text-slate-500 tabular-nums">
+            <p className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
               Showing <span className="text-slate-900 font-bold">{filteredUniversities.length}</span> of{' '}
               <span className="text-slate-900 font-bold">{UNIVERSITIES_DATA.length}</span>{' '}
               {filteredUniversities.length === 1 ? 'university' : 'universities'}
@@ -677,7 +677,7 @@ export default function UniversitiesPage({
                     </div>
 
                     {/* Footer Action Row */}
-                    <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                       <a
                         href={hubHref}
                         onClick={(e) => {
@@ -687,13 +687,13 @@ export default function UniversitiesPage({
                         className="inline-flex items-center gap-1 text-xs font-bold text-orange-650 hover:text-orange-700 transition-colors"
                       >
                         <span>Open University Hub</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </a>
 
                       <button
                         type="button"
                         onClick={() => handlePrefillUniversity(uni.name, hubHref)}
-                        className="text-xs font-semibold text-slate-800 hover:text-orange-700 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                        className="compact-pill-btn text-xs font-semibold text-slate-800 hover:text-orange-700 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                       >
                         Pre-fill Quote
                       </button>

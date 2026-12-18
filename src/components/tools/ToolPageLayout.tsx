@@ -31,6 +31,7 @@ import {
 import { isModifiedAnchorClick } from '../../data/dedicatedServiceRoutes';
 import MeetOurExpertTutors from './MeetOurExpertTutors';
 import SiteFooter from './SiteFooter';
+import ToolCompactFaqAndCta from './ToolSeoBlocks';
 
 interface ToolPageLayoutProps {
   tool: StudentToolDefinition;
@@ -86,7 +87,7 @@ export default function ToolPageLayout({
   const tutorBranding = TUTOR_BRANDING_MAP[tool.tutorGroup];
   const relatedTools = tool.relatedSlugs.map((slug) => STUDENT_TOOLS_BY_SLUG[slug]);
 
-  // Inject Schema.org SoftwareApplication + FAQPage JSON-LD for Google Rich Results
+  // Inject Schema.org FAQPage JSON-LD for Google Rich Results (WebApplication is injected centrally by App SEO manager)
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const scriptId = 'student-tool-jsonld';
@@ -98,39 +99,18 @@ export default function ToolPageLayout({
       document.head.appendChild(scriptEl);
     }
 
-    const structuredData = [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebApplication',
-        name: `${tool.name} — University-Tutors.com`,
-        url: `https://university-tutors.com${tool.path}`,
-        applicationCategory: 'EducationalApplication',
-        operatingSystem: 'All',
-        description: tool.seoDescription,
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD',
+    const structuredData = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: tool.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
         },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: '4.9',
-          ratingCount: '15240',
-        },
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: tool.faqs.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
-      },
-    ];
+      })),
+    };
 
     scriptEl.textContent = JSON.stringify(structuredData);
     return () => {
@@ -228,28 +208,37 @@ export default function ToolPageLayout({
       >
         {children}
 
-        {/* Subtle Light-Orange Conversion Funnel Banner Right Below Workspace */}
-        <div className="mt-6 bg-[#FFF7ED] border border-orange-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden">
-          <p className="text-xs sm:text-sm font-medium text-[#111827] text-center sm:text-left">
-            Need 1-on-1 help reviewing your assignment, thesis, or CV?{' '}
-            <span className="text-slate-600">Get personalized feedback from verified university mentors.</span>
-          </p>
-          <a
-            href="/tutors"
-            onClick={(e) => handleAnchorNav(e, tutorBranding.ctaNavigateView)}
-            className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#EA580C] hover:text-[#111827] transition-colors sm:whitespace-nowrap text-center sm:text-left cursor-pointer min-h-[44px] sm:min-h-0"
-          >
-            <span>Connect with an expert tutor on University-Tutors.com</span>
-            <ArrowRight className="w-4 h-4 shrink-0" />
-          </a>
-        </div>
+        {tool.compactFaqBelowTool && tool.serviceCta ? (
+          <ToolCompactFaqAndCta
+            toolLabel={tool.shortName}
+            faqs={tool.faqs}
+            serviceCta={tool.serviceCta}
+            onNavigate={onNavigate}
+          />
+        ) : (
+          /* Subtle Light-Orange Conversion Funnel Banner Right Below Workspace */
+          <div className="mt-6 bg-[#FFF7ED] border border-orange-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden">
+            <p className="text-xs sm:text-sm font-medium text-[#111827] text-center sm:text-left">
+              Need 1-on-1 help reviewing your assignment, thesis, or CV?{' '}
+              <span className="text-slate-600">Get personalized feedback from verified university mentors.</span>
+            </p>
+            <a
+              href="/tutors"
+              onClick={(e) => handleAnchorNav(e, tutorBranding.ctaNavigateView)}
+              className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#EA580C] hover:text-[#111827] transition-colors sm:whitespace-nowrap text-center sm:text-left cursor-pointer min-h-[44px] sm:min-h-0"
+            >
+              <span>Connect with an expert tutor on University-Tutors.com</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </a>
+          </div>
+        )}
       </section>
 
       {/* 5. SEO "How It Works & Student FAQs" Section */}
       <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 print:hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Left: 3 Numbered Steps */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className={`${tool.compactFaqBelowTool ? 'lg:col-span-12' : 'lg:col-span-5'} space-y-5`}>
             <div className="space-y-1.5">
               <p className="text-xs font-bold text-[#EA580C]">Fast Browser Workflow</p>
               <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
@@ -260,7 +249,7 @@ export default function ToolPageLayout({
               </p>
             </div>
 
-            <div className="space-y-4">
+            <div className={tool.compactFaqBelowTool ? 'grid grid-cols-1 md:grid-cols-3 gap-4' : 'space-y-4'}>
               {tool.howItWorks.map((step) => (
                 <div
                   key={step.stepNumber}
@@ -278,49 +267,51 @@ export default function ToolPageLayout({
             </div>
           </div>
 
-          {/* Right: 3 Collapsible Student FAQs */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="space-y-1.5">
-              <p className="text-xs font-bold text-[#EA580C]">Student Questions &amp; Privacy</p>
-              <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
-                Frequently Asked Questions
-              </h2>
-              <p className="text-sm text-slate-600">
-                Everything students ask about formatting accuracy, university portal compliance, and local browser privacy.
-              </p>
-            </div>
+          {/* Right: Collapsible Student FAQs (omitted when compact FAQ already sits directly below tool) */}
+          {!tool.compactFaqBelowTool && (
+            <div className="lg:col-span-7 space-y-5">
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-[#EA580C]">Student Questions &amp; Privacy</p>
+                <h2 className="text-xl sm:text-2xl font-display font-bold text-[#111827] tracking-tight">
+                  Frequently Asked Questions
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Everything students ask about formatting accuracy, university portal compliance, and local browser privacy.
+                </p>
+              </div>
 
-            <div className="space-y-3">
-              {tool.faqs.map((faq, idx) => {
-                const isOpen = openFaqIndex === idx;
-                return (
-                  <div
-                    key={idx}
-                    className="bg-[#FFFFFF] border border-slate-200 rounded-2xl overflow-hidden transition-colors"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                      aria-expanded={isOpen}
-                      className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors cursor-pointer"
+              <div className="space-y-3">
+                {tool.faqs.map((faq, idx) => {
+                  const isOpen = openFaqIndex === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className="bg-[#FFFFFF] border border-slate-200 rounded-2xl overflow-hidden transition-colors"
                     >
-                      <span className="text-sm font-bold text-[#111827]">{faq.question}</span>
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#F97316]' : ''
-                        }`}
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="px-5 pb-4 pt-1 text-sm text-slate-600 leading-relaxed border-t border-slate-100">
-                        {faq.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        aria-expanded={isOpen}
+                        className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                      >
+                        <span className="text-sm font-bold text-[#111827]">{faq.question}</span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-[#F97316]' : ''
+                          }`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <div className="px-5 pb-4 pt-1 text-sm text-slate-600 leading-relaxed border-t border-slate-100">
+                          {faq.answer}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
 

@@ -543,7 +543,7 @@ export default function ServiceEditorialTemplate({
               <span className="text-[11px] text-slate-500 block truncate">{mentor.subtitle}</span>
             </div>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed text-justify mb-3 line-clamp-3">
+          <p className="text-xs text-slate-600 leading-relaxed text-left sm:text-justify break-words mb-3 line-clamp-3">
             {mentor.bio}
           </p>
         </div>
@@ -578,29 +578,29 @@ export default function ServiceEditorialTemplate({
   return (
     <div
       id={`editorial-service-${config.id}`}
-      className="bg-white text-slate-800 font-sans antialiased selection:bg-orange-200 selection:text-orange-950 text-left"
+      className="w-full max-w-full overflow-x-clip bg-white text-slate-800 font-sans antialiased selection:bg-orange-200 selection:text-orange-950 text-left"
     >
       {/* Optional Top Navigation / Regional Switcher Slot */}
       {topBarSlot}
 
       {/* Hero Section: White & Vibrant Orange Editorial Layout with Editorial Illustration */}
-      <section className="relative bg-white pt-8 pb-12 sm:pt-14 sm:pb-20 border-b border-orange-100">
+      <section className="relative bg-white pt-8 pb-12 sm:pt-14 sm:pb-20 border-b border-orange-100 overflow-x-clip">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             {/* Left Column: Full Editorial Introduction */}
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
-              <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold">
-                <span className="w-2 h-2 rounded-full bg-orange-600" aria-hidden="true" />
-                <span>{config.hero.badge}</span>
+            <div className="lg:col-span-7 min-w-0 w-full space-y-4 sm:space-y-5">
+              <div className="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold max-w-full">
+                <span className="w-2 h-2 rounded-full bg-orange-600 shrink-0" aria-hidden="true" />
+                <span className="break-words">{config.hero.badge}</span>
               </div>
-              <h1 className="font-editorial-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-tight text-balance">
+              <h1 className="font-editorial-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-tight text-balance break-words">
                 {config.hero.titleStart}
                 <span className="text-orange-600">{config.hero.titleAccent}</span>
               </h1>
               {config.hero.paragraphs.map((para, idx) => (
                 <p
                   key={idx}
-                  className="text-sm sm:text-base text-slate-700 leading-relaxed text-justify"
+                  className="text-sm sm:text-base text-slate-700 leading-relaxed text-left sm:text-justify break-words"
                 >
                   {para}
                 </p>
@@ -630,7 +630,7 @@ export default function ServiceEditorialTemplate({
             </div>
 
             {/* Right Column: Transparent PNG Illustration 1 (No Background) */}
-            <div className="lg:col-span-5 flex items-center justify-center bg-transparent">
+            <div className="lg:col-span-5 min-w-0 w-full flex items-center justify-center bg-transparent">
               <img
                 src={config.hero.illustrationSrc}
                 alt={config.hero.illustrationAlt}
@@ -651,33 +651,33 @@ export default function ServiceEditorialTemplate({
 
       {/* Main Content + Sticky Right-Hand Quick Enquiry Sidebar Wrapper */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
-        <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Left Column: Full Editorial Content (8 Columns on Desktop) */}
-          <div className="lg:col-span-8 space-y-12 sm:space-y-16">
+          <div className="lg:col-span-8 min-w-0 w-full space-y-12 sm:space-y-16">
             {/* Section 1: Challenges */}
             <section
               id="challenges"
-              className="scroll-mt-24 space-y-6 pb-12 border-b border-orange-100"
+              className="scroll-mt-24 space-y-6 pb-12 border-b border-orange-100 min-w-0"
             >
-              <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-justify">
+              <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words">
                 <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-bold uppercase tracking-wider">
                   {config.challenges.badge}
                 </span>
-                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left">
+                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                   {config.challenges.title}
                 </h2>
                 <p>{config.challenges.intro}</p>
 
-                <ul className="space-y-3.5 pl-4 border-l-4 border-orange-500">
+                <ul className="space-y-3.5 pl-3.5 sm:pl-4 border-l-4 border-orange-500">
                   {config.challenges.bullets.map((bullet) => (
-                    <li key={bullet.title}>
+                    <li key={bullet.title} className="min-w-0 break-words">
                       <strong className="text-slate-900 font-bold">{bullet.title}</strong>{' '}
                       {bullet.body}
                     </li>
                   ))}
                 </ul>
 
-                <p className="font-medium text-slate-900 bg-orange-50/70 p-4 sm:p-5 rounded-2xl border-l-4 border-orange-600 shadow-sm">
+                <p className="font-medium text-slate-900 bg-orange-50/70 p-4 sm:p-5 rounded-2xl border-l-4 border-orange-600 shadow-sm break-words">
                   {config.challenges.summaryHighlight}
                 </p>
               </div>
@@ -704,27 +704,27 @@ export default function ServiceEditorialTemplate({
             {/* Section 2: How It Works */}
             <section
               id="process"
-              className="scroll-mt-24 space-y-6 pb-12 border-b border-orange-100"
+              className="scroll-mt-24 space-y-6 pb-12 border-b border-orange-100 min-w-0"
             >
-              <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-justify">
+              <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words">
                 <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-bold uppercase tracking-wider">
                   {config.process.badge}
                 </span>
-                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left">
+                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                   {config.process.title}
                 </h2>
                 <p>{config.process.intro}</p>
 
                 <div className="space-y-5 pt-1">
                   {config.process.steps.map((step, index) => (
-                    <div key={step.title}>
-                      <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2.5 mb-1.5 text-left">
-                        <span className="w-7 h-7 rounded-full bg-orange-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0 tabular-nums">
+                    <div key={step.title} className="min-w-0">
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-start sm:items-center gap-2.5 mb-1.5 text-left">
+                        <span className="w-7 h-7 rounded-full bg-orange-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0 tabular-nums mt-0.5 sm:mt-0">
                           {index + 1}
                         </span>
-                        {step.title}
+                        <span className="min-w-0 break-words">{step.title}</span>
                       </h3>
-                      <p className="pl-9">{step.body}</p>
+                      <p className="pl-0 sm:pl-9 break-words">{step.body}</p>
                     </div>
                   ))}
                 </div>
@@ -752,36 +752,36 @@ export default function ServiceEditorialTemplate({
             {/* Section 3: Formats & Subject Disciplines */}
             <section
               id="formats"
-              className="scroll-mt-24 space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-justify pb-12 border-b border-orange-100"
+              className="scroll-mt-24 space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words pb-12 border-b border-orange-100 min-w-0"
             >
               <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-bold uppercase tracking-wider">
                 {config.formats.badge}
               </span>
-              <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left">
+              <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                 {config.formats.title}
               </h2>
               <p>{config.formats.intro}</p>
 
               <div className="divide-y divide-orange-200/80 border-t border-b border-orange-200/80 my-6">
                 {config.formats.items.map((item) => (
-                  <div key={item.title} className="py-4 sm:py-5">
-                    <h3 className="text-base sm:text-lg font-bold text-orange-700 mb-1.5 text-left">
+                  <div key={item.title} className="py-4 sm:py-5 min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-orange-700 mb-1.5 text-left break-words">
                       {item.title}
                     </h3>
-                    <p>{item.body}</p>
+                    <p className="break-words">{item.body}</p>
                   </div>
                 ))}
               </div>
 
               {/* Subject Disciplines We Support */}
               <div className="pt-2 space-y-4">
-                <h3 className="font-editorial-serif text-lg sm:text-2xl font-bold text-slate-900 text-left">
+                <h3 className="font-editorial-serif text-lg sm:text-2xl font-bold text-slate-900 text-left break-words">
                   {config.formats.disciplinesTitle}
                 </h3>
                 <p>{config.formats.disciplinesIntro}</p>
-                <ul className="space-y-3 pl-4 border-l-4 border-orange-600">
+                <ul className="space-y-3 pl-3.5 sm:pl-4 border-l-4 border-orange-600">
                   {config.formats.disciplines.map((disc) => (
-                    <li key={disc.title}>
+                    <li key={disc.title} className="min-w-0 break-words">
                       <strong className="text-slate-900">{disc.title}</strong> {disc.body}
                     </li>
                   ))}
@@ -792,26 +792,26 @@ export default function ServiceEditorialTemplate({
             {/* Section 4: Comparison Table & Academic Integrity */}
             <section
               id="integrity"
-              className="scroll-mt-24 space-y-10 pb-12 border-b border-orange-100"
+              className="scroll-mt-24 space-y-10 pb-12 border-b border-orange-100 min-w-0"
             >
-              <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-justify">
+              <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words min-w-0">
                 <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-bold uppercase tracking-wider">
                   {config.comparison.badge}
                 </span>
-                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left">
+                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                   {config.comparison.title}
                 </h2>
                 <p>{config.comparison.intro}</p>
 
-                <div className="overflow-x-auto rounded-2xl border border-orange-200 shadow-sm my-4 text-left">
-                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-orange-200 shadow-sm my-4 text-left">
+                  <table className="w-full min-w-[460px] text-left border-collapse text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-orange-600 text-white">
-                        <th className="py-3 px-4 font-bold">Comparison Dimension</th>
-                        <th className="py-3 px-4 font-semibold text-orange-100">
+                        <th className="py-2.5 px-3 sm:py-3 sm:px-4 font-bold">Comparison Dimension</th>
+                        <th className="py-2.5 px-3 sm:py-3 sm:px-4 font-semibold text-orange-100">
                           {config.comparison.leftColumnTitle}
                         </th>
-                        <th className="py-3 px-4 font-bold bg-orange-650">
+                        <th className="py-2.5 px-3 sm:py-3 sm:px-4 font-bold bg-orange-650">
                           {config.comparison.rightColumnTitle}
                         </th>
                       </tr>
@@ -819,9 +819,9 @@ export default function ServiceEditorialTemplate({
                     <tbody className="divide-y divide-orange-100 bg-white">
                       {config.comparison.rows.map((row) => (
                         <tr key={row.dimension}>
-                          <td className="py-3 px-4 font-bold text-slate-900">{row.dimension}</td>
-                          <td className="py-3 px-4 text-slate-600">{row.generic}</td>
-                          <td className="py-3 px-4 text-slate-900 font-medium bg-orange-50/40">
+                          <td className="py-2.5 px-3 sm:py-3 sm:px-4 font-bold text-slate-900">{row.dimension}</td>
+                          <td className="py-2.5 px-3 sm:py-3 sm:px-4 text-slate-600">{row.generic}</td>
+                          <td className="py-2.5 px-3 sm:py-3 sm:px-4 text-slate-900 font-medium bg-orange-50/40">
                             {row.ours}
                           </td>
                         </tr>
@@ -833,25 +833,25 @@ export default function ServiceEditorialTemplate({
 
               {/* Academic Integrity Block */}
               <div className="space-y-6">
-                <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-justify">
+                <div className="space-y-4 sm:space-y-5 text-slate-700 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words">
                   <span className="inline-block px-3 py-1 rounded-full bg-orange-600 text-white text-[11px] font-bold uppercase tracking-wider">
                     {config.integrity.badge}
                   </span>
-                  <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left">
+                  <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                     {config.integrity.title}
                   </h2>
                   <p>{config.integrity.intro}</p>
                   <p className="font-semibold text-slate-900">{config.integrity.listLead}</p>
 
-                  <ul className="space-y-3 pl-4 border-l-4 border-orange-500">
+                  <ul className="space-y-3 pl-3.5 sm:pl-4 border-l-4 border-orange-500">
                     {config.integrity.bullets.map((bullet) => (
-                      <li key={bullet.title}>
+                      <li key={bullet.title} className="min-w-0 break-words">
                         <strong className="text-slate-900">{bullet.title}</strong> {bullet.body}
                       </li>
                     ))}
                   </ul>
 
-                  <p className="text-slate-900 font-medium bg-orange-50 p-4 sm:p-5 rounded-2xl border border-orange-200">
+                  <p className="text-slate-900 font-medium bg-orange-50 p-4 sm:p-5 rounded-2xl border border-orange-200 break-words">
                     {config.integrity.closingBox}
                   </p>
                 </div>
@@ -879,20 +879,20 @@ export default function ServiceEditorialTemplate({
             {/* Section 5: Audience Profiles & Support Packages */}
             <section
               id="packages"
-              className="scroll-mt-24 space-y-10 pb-12 border-b border-orange-100 text-slate-700 text-sm sm:text-base leading-relaxed text-justify"
+              className="scroll-mt-24 space-y-10 pb-12 border-b border-orange-100 text-slate-700 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words min-w-0"
             >
               <div className="space-y-4 sm:space-y-5">
                 <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-bold uppercase tracking-wider">
                   {config.audience.badge}
                 </span>
-                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left">
+                <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                   {config.audience.title}
                 </h2>
                 <p>{config.audience.intro}</p>
 
-                <ul className="space-y-3 pl-4 border-l-4 border-orange-600">
+                <ul className="space-y-3 pl-3.5 sm:pl-4 border-l-4 border-orange-600">
                   {config.audience.profiles.map((profile) => (
-                    <li key={profile.title}>
+                    <li key={profile.title} className="min-w-0 break-words">
                       <strong className="text-slate-900">{profile.title}</strong> {profile.body}
                     </li>
                   ))}
@@ -997,7 +997,7 @@ export default function ServiceEditorialTemplate({
                         </svg>
                       </button>
                       {isOpen && (
-                        <div className="mt-2.5 text-slate-700 text-xs sm:text-sm leading-relaxed text-justify">
+                        <div className="mt-2.5 text-slate-700 text-xs sm:text-sm leading-relaxed text-left sm:text-justify break-words">
                           {item.answer}
                         </div>
                       )}
@@ -1009,11 +1009,11 @@ export default function ServiceEditorialTemplate({
           </div>
 
           {/* Right Column: Sticky Quick Enquiry Form Sidebar (Scrolls With Page) */}
-          <aside id="stickyEnquiryCard" className="lg:col-span-4 lg:sticky lg:top-24 scroll-mt-24">
+          <aside id="stickyEnquiryCard" className="lg:col-span-4 min-w-0 w-full lg:sticky lg:top-24 scroll-mt-24">
             <div className="bg-white rounded-3xl shadow-xl border-2 border-orange-200 overflow-hidden">
               {/* Orange Header Banner */}
               <div className="bg-orange-600 px-5 py-4 text-white">
-                <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-orange-100">
                     {config.quickEnquiry.eyebrow}
                   </span>
@@ -1021,10 +1021,10 @@ export default function ServiceEditorialTemplate({
                     {config.quickEnquiry.replyBadge}
                   </span>
                 </div>
-                <h3 className="font-editorial-serif text-lg sm:text-xl font-bold leading-snug">
+                <h3 className="font-editorial-serif text-lg sm:text-xl font-bold leading-snug break-words">
                   {config.quickEnquiry.title}
                 </h3>
-                <p className="text-orange-100 text-xs mt-1 text-justify">
+                <p className="text-orange-100 text-xs mt-1 text-left sm:text-justify break-words">
                   {config.quickEnquiry.subtitle}
                 </p>
               </div>
@@ -1171,7 +1171,7 @@ export default function ServiceEditorialTemplate({
                       &#10003;
                     </div>
                     <h4 className="text-base font-bold text-slate-900">Enquiry Received!</h4>
-                    <p className="text-xs text-slate-600 leading-relaxed text-justify">
+                    <p className="text-xs text-slate-600 leading-relaxed text-left sm:text-justify break-words">
                       Thank you! A subject-matter coordinator will reply within 2–4 hours with
                       available mentors matched to your timeline.
                     </p>
@@ -1247,20 +1247,20 @@ export default function ServiceEditorialTemplate({
       </section>
 
       {/* Final Call-to-Action Section: Vibrant Orange & Crisp White */}
-      <section id="finalActionSection" className="py-10 sm:py-16 lg:py-20 bg-orange-600 text-white">
+      <section id="finalActionSection" className="py-10 sm:py-16 lg:py-20 bg-orange-600 text-white overflow-x-clip">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-7 min-w-0 w-full space-y-4 sm:space-y-5">
               <span className="inline-block px-3 py-1 rounded-full bg-white/15 border border-white/25 text-orange-50 text-[11px] font-bold uppercase tracking-wider">
                 {config.finalCta.badge}
               </span>
-              <h2 className="font-editorial-serif text-xl sm:text-3xl lg:text-4xl font-bold leading-snug text-left">
+              <h2 className="font-editorial-serif text-xl sm:text-3xl lg:text-4xl font-bold leading-snug text-left break-words">
                 {config.finalCta.title}
               </h2>
-              <p className="text-orange-50 text-sm sm:text-base leading-relaxed text-justify">
+              <p className="text-orange-50 text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words">
                 {config.finalCta.paragraph1}
               </p>
-              <p className="text-white font-semibold text-sm sm:text-base leading-relaxed text-justify">
+              <p className="text-white font-semibold text-sm sm:text-base leading-relaxed text-left sm:text-justify break-words">
                 {config.finalCta.paragraph2}
               </p>
 
@@ -1269,15 +1269,15 @@ export default function ServiceEditorialTemplate({
                 {config.finalCta.steps.map((step) => (
                   <div
                     key={step.step}
-                    className="bg-white/15 backdrop-blur-sm border border-white/30 rounded-2xl p-3.5"
+                    className="bg-white/15 backdrop-blur-sm border border-white/30 rounded-2xl p-3.5 min-w-0"
                   >
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-orange-100">
                       {step.step}
                     </span>
-                    <span className="block font-bold text-white text-xs sm:text-sm mt-0.5">
+                    <span className="block font-bold text-white text-xs sm:text-sm mt-0.5 break-words">
                       {step.title}
                     </span>
-                    <span className="block text-[11px] text-orange-100 mt-0.5">
+                    <span className="block text-[11px] text-orange-100 mt-0.5 break-words">
                       {step.subtitle}
                     </span>
                   </div>
@@ -1310,7 +1310,7 @@ export default function ServiceEditorialTemplate({
             </div>
 
             {/* Right Column: Transparent PNG Illustration 6 (No Background) */}
-            <div className="lg:col-span-5 flex items-center justify-center pt-2 lg:pt-0 bg-transparent">
+            <div className="lg:col-span-5 min-w-0 w-full flex items-center justify-center pt-2 lg:pt-0 bg-transparent">
               <img
                 src={config.finalCta.illustrationSrc}
                 alt={config.finalCta.illustrationAlt}

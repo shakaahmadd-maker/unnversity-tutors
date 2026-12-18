@@ -19,18 +19,28 @@ interface SeoMetadataOptions {
   ogImage?: string;
   ogType?: 'website' | 'article' | 'profile';
   robots?: string;
-  structuredData?: Record<string, any> | null;
+  structuredData?: Record<string, any> | Record<string, any>[] | null;
   hreflangLinks?: HreflangLinkEntry[] | null;
   htmlLang?: string;
   htmlDir?: 'ltr' | 'rtl';
 }
 
 /**
- * Strips tracking parameters, query strings, hashes, and trailing slashes to return a clean canonical URL
+ * Strips hostnames (including www. / api.), tracking parameters, query strings, hashes,
+ * duplicate slashes, and trailing slashes on non-root paths to return a strict apex canonical URL:
+ * https://university-tutors.com{clean_path}
  */
 export function getCleanCanonicalUrl(pathname?: string): string {
   const raw = pathname || (typeof window !== 'undefined' ? window.location.pathname : '/');
-  const withoutQuery = String(raw)
+  let rawPath = String(raw || '/').trim();
+  if (/^https?:\/\//i.test(rawPath)) {
+    try {
+      rawPath = new URL(rawPath).pathname || '/';
+    } catch {
+      rawPath = rawPath.replace(/^https?:\/\/[^/]+/i, '') || '/';
+    }
+  }
+  const withoutQuery = rawPath
     .split('?')[0]
     .split('#')[0]
     .replace(/[\x00-\x1F\x7F\u2028\u2029\\]+/g, '')
@@ -49,7 +59,7 @@ export function getCleanCanonicalUrl(pathname?: string): string {
 export function updateCanonicalTag(customCanonicalUrl?: string): void {
   if (typeof document === 'undefined') return;
 
-  const targetUrl = customCanonicalUrl || getCleanCanonicalUrl();
+  const targetUrl = getCleanCanonicalUrl(customCanonicalUrl);
 
   let linkTag = document.querySelector<HTMLLinkElement>("link[rel='canonical']");
   if (!linkTag) {

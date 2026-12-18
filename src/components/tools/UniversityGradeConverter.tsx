@@ -1689,7 +1689,7 @@ export default function UniversityGradeConverter({ onNavigate }: UniversityGrade
           <div className="text-right text-xs text-slate-600 space-y-0.5">
             <div className="font-mono font-bold text-[#111827]">Ref ID: {reportMeta.reportId}</div>
             <div>Issued: {reportMeta.issuedDate}</div>
-            <div className="font-semibold text-[#EA580C]">www.university-tutors.com</div>
+            <div className="font-semibold text-[#EA580C]">university-tutors.com</div>
           </div>
         </div>
 
@@ -1832,7 +1832,7 @@ export default function UniversityGradeConverter({ onNavigate }: UniversityGrade
           <div className="text-right font-bold text-[#EA580C] whitespace-nowrap">
             SOP, CV &amp; IELTS Mentorship
             <br />
-            <span className="text-[#111827]">www.university-tutors.com</span>
+            <span className="text-[#111827]">university-tutors.com</span>
           </div>
         </div>
       </div>

@@ -623,18 +623,18 @@ export default function MarketingSubpages({
             /* ==================== SERVICES OVERVIEW HUB ==================== */
             <div className="space-y-16">
               {/* Specialized Services Dedicated Hero Section */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center bg-white border border-gray-150 p-6 sm:p-10 lg:p-12 rounded-[32px] shadow-xs">
-                <div className="lg:col-span-7 space-y-6">
-                  <div className="flex items-center gap-1.5 bg-orange-100/70 text-orange-700 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border border-orange-200 w-fit">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Double-Vetted Native Syllabus Support</span>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center bg-white border border-gray-150 p-5 sm:p-10 lg:p-12 rounded-[28px] sm:rounded-[32px] shadow-xs overflow-hidden">
+                <div className="lg:col-span-7 min-w-0 space-y-5 sm:space-y-6">
+                  <div className="inline-flex items-center gap-1.5 bg-orange-100/70 text-orange-700 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border border-orange-200 max-w-full">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span className="break-words">Double-Vetted Native Syllabus Support</span>
                   </div>
 
-                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black italic uppercase tracking-tight text-[#0B1528] leading-none font-heading">
+                  <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black italic uppercase tracking-tight text-[#0B1528] leading-[1.08] font-heading break-words">
                     Premium Services <span className="text-orange-650">Tailored to University</span> Standards
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-semibold">
+                  <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-semibold break-words">
                     Gain premium academic leverage with native tutors matched to your specific local university curricula. We specialize in high-impact structural feedback, active whiteboard sessions, reference maps, and customized formula derivations. Our services are fully aligned with strict university academic integrity guidelines.
                   </p>
 
@@ -644,7 +644,7 @@ export default function MarketingSubpages({
                       className="bg-orange-650 hover:bg-orange-700 text-white font-bold text-xs tracking-wider uppercase px-6 py-3.5 min-h-[44px] rounded-xl shadow-lg shadow-orange-650/15 transition-all text-center cursor-pointer flex items-center justify-center gap-2"
                     >
                       <span>Request Free Quote</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
                     <button
                       onClick={() => onNavigate('faqs')}
@@ -656,8 +656,8 @@ export default function MarketingSubpages({
                 </div>
 
                 {/* Right Hero Image Column: Transparent PNG (No Background) */}
-                <div className="lg:col-span-5 relative flex flex-col items-center justify-center bg-transparent">
-                  <div className="w-full flex items-center justify-between gap-2 mb-3">
+                <div className="lg:col-span-5 min-w-0 relative flex flex-col items-center justify-center bg-transparent">
+                  <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div className="bg-gray-950/90 px-3 py-1.5 rounded-xl text-[10px] sm:text-xs text-white font-bold tracking-wider uppercase flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
                       <span>352 Experts Online</span>
@@ -695,14 +695,14 @@ export default function MarketingSubpages({
               {/* Service Cards Grid - 4 core services */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* 1. 1-on-1 LIVE TUTORING */}
-                <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
+                <div className="bg-white border border-gray-150 rounded-3xl p-5 sm:p-6 md:p-8 flex flex-col justify-between min-w-0 hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
-                        <Video className="w-4 h-4 stroke-[2.5]" />
+                        <Video className="w-4 h-4 stroke-[2.5] shrink-0" />
                         <span>HD Video &amp; LaTeX Derivations</span>
                       </div>
-                      <span className="text-[10px] bg-emerald-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                      <span className="text-[10px] bg-emerald-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shrink-0">
                         Active Whiteboard 24/7
                       </span>
                     </div>
@@ -738,7 +738,7 @@ export default function MarketingSubpages({
                       ))}
                     </div>
                   </div>
-                  <div className="pt-6 mt-6 border-t border-gray-100 flex items-center justify-between gap-2 font-semibold">
+                  <div className="pt-6 mt-6 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 font-semibold">
                     <span className="text-xs font-bold text-orange-700">Case-by-case Escrow Quotes</span>
                     <a
                       href="/services/1-on-1-live-tutoring"
@@ -751,20 +751,20 @@ export default function MarketingSubpages({
                       className="bg-orange-650 hover:bg-orange-700 text-white font-bold text-xs px-5 py-2.5 min-h-[44px] rounded-xl cursor-pointer flex items-center gap-1.5 transition-all"
                     >
                       <span>Explore Dedicated Page</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
                 </div>
 
                 {/* 2. ASSIGNMENT TUTORING */}
-                <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
+                <div className="bg-white border border-gray-150 rounded-3xl p-5 sm:p-6 md:p-8 flex flex-col justify-between min-w-0 hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
-                        <FileText className="w-4 h-4 stroke-[2.5]" />
+                        <FileText className="w-4 h-4 stroke-[2.5] shrink-0" />
                         <span>Formula Derivations &amp; Logic Maps</span>
                       </div>
-                      <span className="text-[10px] bg-red-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                      <span className="text-[10px] bg-red-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shrink-0">
                         Turnitin-Safe Rubrics
                       </span>
                     </div>
@@ -800,7 +800,7 @@ export default function MarketingSubpages({
                       ))}
                     </div>
                   </div>
-                  <div className="pt-6 mt-6 border-t border-gray-100 flex items-center justify-between gap-2 font-semibold">
+                  <div className="pt-6 mt-6 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 font-semibold">
                     <span className="text-xs font-bold text-orange-700">Emergency Vetting Available</span>
                     <a
                       href="/services/assignment-guidance"
@@ -813,20 +813,20 @@ export default function MarketingSubpages({
                       className="bg-orange-650 hover:bg-orange-700 text-white font-bold text-xs px-5 py-2.5 min-h-[44px] rounded-xl cursor-pointer flex items-center gap-1.5 transition-all"
                     >
                       <span>Explore Dedicated Page</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
                 </div>
 
                 {/* 3. COURSEWORK TUTORING */}
-                <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
+                <div className="bg-white border border-gray-150 rounded-3xl p-5 sm:p-6 md:p-8 flex flex-col justify-between min-w-0 hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
-                        <Calendar className="w-4 h-4 stroke-[2.5]" />
+                        <Calendar className="w-4 h-4 stroke-[2.5] shrink-0" />
                         <span>Syllabus-Mapped Milestones</span>
                       </div>
-                      <span className="text-[10px] bg-indigo-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                      <span className="text-[10px] bg-indigo-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shrink-0">
                         14-Week Term Support
                       </span>
                     </div>
@@ -862,7 +862,7 @@ export default function MarketingSubpages({
                       ))}
                     </div>
                   </div>
-                  <div className="pt-6 mt-6 border-t border-gray-100 flex items-center justify-between gap-2 font-semibold">
+                  <div className="pt-6 mt-6 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 font-semibold">
                     <span className="text-xs font-bold text-orange-700">Syllabus-Mapped Planner</span>
                     <a
                       href="/services/coursework-track"
@@ -875,20 +875,20 @@ export default function MarketingSubpages({
                       className="bg-orange-650 hover:bg-orange-700 text-white font-bold text-xs px-5 py-2.5 min-h-[44px] rounded-xl cursor-pointer flex items-center gap-1.5 transition-all"
                     >
                       <span>Explore Dedicated Page</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
                 </div>
 
                 {/* 4. ESSAY WRITING TUTORING */}
-                <div className="bg-white border border-gray-150 rounded-3xl p-6 md:p-8 flex flex-col justify-between hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
+                <div className="bg-white border border-gray-150 rounded-3xl p-5 sm:p-6 md:p-8 flex flex-col justify-between min-w-0 hover:shadow-lg transition-all hover:border-orange-250 animate-fade-in group">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 text-orange-650 text-[11px] font-bold">
-                        <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                        <BookOpen className="w-4 h-4 stroke-[2.5] shrink-0" />
                         <span>APA, MLA, Harvard &amp; Chicago</span>
                       </div>
-                      <span className="text-[10px] bg-amber-700 text-white font-mono font-bold px-2.5 py-1 rounded-full">
+                      <span className="text-[10px] bg-amber-700 text-white font-mono font-bold px-2.5 py-1 rounded-full shrink-0">
                         Editorial Prose Review
                       </span>
                     </div>
@@ -924,7 +924,7 @@ export default function MarketingSubpages({
                       ))}
                     </div>
                   </div>
-                  <div className="pt-6 mt-6 border-t border-gray-100 flex items-center justify-between gap-2 font-semibold">
+                  <div className="pt-6 mt-6 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 font-semibold">
                     <span className="text-xs font-bold text-orange-700">APA, MLA, Harvard, Chicago</span>
                     <a
                       href="/services/essay-reference-checks"
@@ -937,15 +937,15 @@ export default function MarketingSubpages({
                       className="bg-orange-650 hover:bg-orange-700 text-white font-bold text-xs px-5 py-2.5 min-h-[44px] rounded-xl cursor-pointer flex items-center gap-1.5 transition-all"
                     >
                       <span>Explore Dedicated Page</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
                 </div>
               </div>
 
               {/* Integrity Statement / System Guidelines with Unique Transparent PNG */}
-              <div className="p-6 sm:p-8 bg-amber-50/40 border border-amber-200/50 rounded-2xl grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                <div className="md:col-span-8 text-left space-y-2">
+              <div className="p-5 sm:p-8 bg-amber-50/40 border border-amber-200/50 rounded-2xl grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                <div className="md:col-span-8 min-w-0 text-left space-y-2">
                   <span className="text-xs font-bold text-amber-900 block uppercase tracking-wide">
                     🔒 Strict Academic Integrity Escrow Lock
                   </span>

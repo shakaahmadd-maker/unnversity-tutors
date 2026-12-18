@@ -40,6 +40,13 @@ const NAV_LINKS = [
   { name: 'Blog', view: 'blog' },
 ];
 
+const LIVE_HEADER_TICKER_ITEMS = [
+  '24/7 Academic Mentorship across UK, US, CA, AU, NZ, IE & GCC',
+  '19 PhD & Master’s tutors currently active in live study rooms',
+  'Avg. advisor reply time: under 2 minutes worldwide',
+  'Live assignment review & instant quotation available 24/7',
+];
+
 export default function Header({
   currentUser,
   activeView,
@@ -55,6 +62,10 @@ export default function Header({
   const [referFriendPhone, setReferFriendPhone] = useState('');
   const [referFriendPhoneFull, setReferFriendPhoneFull] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [liveStudentsOnline, setLiveStudentsOnline] = useState<number>(() =>
+    Number.isFinite(studentsOnline) && studentsOnline > 0 ? studentsOnline : 84
+  );
+  const [tickerIndex, setTickerIndex] = useState<number>(0);
   const [isLgUp, setIsLgUp] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(min-width: 1024px)').matches
@@ -72,6 +83,34 @@ export default function Header({
     lgMql.addEventListener('change', onLg);
     return () => {
       lgMql.removeEventListener('change', onLg);
+    };
+  }, []);
+
+  useEffect(() => {
+    const stepLiveCounter = () => {
+      setLiveStudentsOnline((prev) => {
+        const deltas =
+          prev <= 70
+            ? [1, 2, 3, 4]
+            : prev >= 140
+            ? [-4, -3, -2, -1]
+            : [-3, -2, -1, 1, 2, 3, 4];
+        const delta = deltas[Math.floor(Math.random() * deltas.length)];
+        return Math.max(64, Math.min(148, prev + delta));
+      });
+    };
+
+    // Trigger an early update so visitors immediately see the live counter rotating
+    const firstTick = window.setTimeout(stepLiveCounter, 2200);
+    const countInterval = window.setInterval(stepLiveCounter, 3500);
+    const tickerInterval = window.setInterval(() => {
+      setTickerIndex((prev) => (prev + 1) % LIVE_HEADER_TICKER_ITEMS.length);
+    }, 5500);
+
+    return () => {
+      window.clearTimeout(firstTick);
+      window.clearInterval(countInterval);
+      window.clearInterval(tickerInterval);
     };
   }, []);
 
@@ -191,12 +230,26 @@ export default function Header({
       <div className="bg-slate-950 text-slate-300 text-[11px] sm:text-xs border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-8 sm:h-9 flex items-center justify-between">
           {/* Live Status */}
-          <div className="flex items-center gap-1.5 sm:gap-2 truncate">
-            <span className="inline-flex rounded-full h-2 w-2 bg-emerald-500 shrink-0"></span>
-            <span className="font-medium text-white truncate">{studentsOnline} students online</span>
-            <span className="hidden lg:inline text-slate-600">|</span>
-            <span className="hidden lg:inline text-slate-400 truncate">
-              24/7 Academic Mentorship across UK, US, CA, AU, NZ, IE &amp; GCC
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-hidden">
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span className="font-medium text-white whitespace-nowrap inline-flex items-center gap-1">
+              <span
+                key={liveStudentsOnline}
+                className="inline-block tabular-nums font-bold text-emerald-300 min-w-[2.4ch] text-right animate-fade-in"
+              >
+                {liveStudentsOnline}
+              </span>
+              <span>students online</span>
+            </span>
+            <span className="hidden lg:inline text-slate-600 shrink-0">|</span>
+            <span
+              key={tickerIndex}
+              className="hidden lg:inline text-slate-400 truncate animate-fade-in"
+            >
+              {LIVE_HEADER_TICKER_ITEMS[tickerIndex]}
             </span>
           </div>
 

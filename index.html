@@ -52,6 +52,10 @@
             lower.indexOf('/v/') === 0 ||
             lower === '/checkout';
 
+          var isApiHost =
+            window.location &&
+            window.location.hostname &&
+            window.location.hostname.toLowerCase() === 'api.university-tutors.com';
           var aliasMap = {
             '/home': '/',
             '/how-it-works': '/',
@@ -65,6 +69,14 @@
             '/tutor': '/tutors',
             '/tutors-directory': '/tutors',
             '/find-a-tutor': '/tutors',
+            '/earn-2000': '/earn$2000',
+            '/earn%242000': '/earn$2000',
+            '/affiliate': '/earn$2000',
+            '/universities': '/myuniversity',
+            '/tutoring': '/services/1-on-1-live-tutoring',
+            '/assignment-help': '/services/assignment-guidance',
+            '/coursework-management': '/services/coursework-track',
+            '/essay-referencing-checks': '/services/essay-reference-checks',
             '/privacy-policy': '/privacy',
             '/terms-of-service': '/terms',
             '/google-oauth-disclosure': '/google-disclosure',
@@ -75,6 +87,12 @@
             cleanPath = aliasMap[lower];
           } else if (lower.indexOf('/our-blog/') === 0) {
             cleanPath = '/blog/' + cleanPath.slice('/our-blog/'.length);
+          } else if (lower.indexOf('/tutor-profile/') === 0) {
+            cleanPath = '/tutor/' + cleanPath.slice('/tutor-profile/'.length);
+          } else if (lower.indexOf('/tutors/') === 0) {
+            cleanPath = '/tutor/' + cleanPath.slice('/tutors/'.length);
+          } else if (lower.indexOf('/universities/') === 0) {
+            cleanPath = '/myuniversity/' + cleanPath.slice('/universities/'.length);
           }
 
           var canonicalHref = isUtilityWhatsapp
@@ -100,14 +118,17 @@
           }
           ogUrl.setAttribute('content', canonicalHref);
 
-          if (isUtilityWhatsapp || isPrivateNoindex) {
+          if (isApiHost || isUtilityWhatsapp || isPrivateNoindex) {
             var robotsMeta = document.querySelector('meta[name="robots"]');
             if (!robotsMeta) {
               robotsMeta = document.createElement('meta');
               robotsMeta.setAttribute('name', 'robots');
               document.head.appendChild(robotsMeta);
             }
-            robotsMeta.setAttribute('content', isUtilityWhatsapp ? 'noindex, follow' : 'noindex, nofollow');
+            robotsMeta.setAttribute(
+              'content',
+              isApiHost || isPrivateNoindex ? 'noindex, nofollow' : 'noindex, follow'
+            );
           }
           if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
             navigator.serviceWorker.getRegistrations().then(function (regs) {

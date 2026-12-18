@@ -278,7 +278,7 @@ export default function LocalizedAllServicesPage({
         tutors={tutors}
         onNavigate={onNavigate}
         topBarSlot={
-          <div className="bg-orange-50 border-b border-orange-200 py-3 px-4 text-center text-xs font-semibold text-orange-800">
+          <div className="bg-orange-50 border-b border-orange-200 py-3 px-4 text-center text-xs font-semibold text-orange-800 leading-relaxed break-words">
             {isAr ? 'استكشف الخدمات الأكاديمية الأربع الشاملة في University Tutors' :
              langKey === 'de' ? 'Entdecken Sie alle 4 akademischen Kerndienste von University Tutors' :
              langKey === 'fr' ? 'Découvrez nos 4 services académiques clés chez University Tutors' :

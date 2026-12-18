@@ -19,6 +19,7 @@ import {
   getUopTier2Course,
   LDR_531_SUBPAGES,
 } from '../data/uopCoursesCatalog';
+import { UniversityHelpCtaBox } from './UniversityHelpCtaBox';
 
 interface ParentCourseMeta {
   slug: string;
@@ -172,7 +173,7 @@ export default function UopDeliverableDetailPage({
       {/* 1. Sticky 5-Level Breadcrumb Navigation */}
       <nav
         aria-label="Breadcrumb"
-        className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30"
+        className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 relative lg:sticky lg:top-20 z-30"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2">
           <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-500">
@@ -200,7 +201,7 @@ export default function UopDeliverableDetailPage({
                 }}
                 className="hover:text-orange-650 font-medium transition-colors"
               >
-                My University
+                Universities
               </a>
             </li>
             <li className="text-slate-300" aria-hidden="true">
@@ -448,7 +449,17 @@ export default function UopDeliverableDetailPage({
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left 8 Cols */}
-          <article className="lg:col-span-8 space-y-12 text-slate-600 text-sm sm:text-base leading-relaxed">
+          <article className="lg:col-span-8 min-w-0 w-full space-y-12 text-slate-600 text-sm sm:text-base leading-relaxed break-words">
+            <UniversityHelpCtaBox
+              contextLabel={`University of Phoenix ${parent.code}`}
+              universityName="University of Phoenix"
+              sourcePath={`/myuniversity/university-of-phoenix/${subpage.courseSlug}/${subpage.slug}`}
+              courseCode={parent.code}
+              courseTitle={parent.title}
+              department={parent.department}
+              onNavigate={onNavigate}
+            />
+
             {/* Jump-Link Navigation */}
             <nav
               aria-label="Deliverable Guide Contents"
@@ -852,7 +863,7 @@ export default function UopDeliverableDetailPage({
           </article>
 
           {/* Right 4 Cols: Sticky Sidebar */}
-          <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-16">
+          <aside className="lg:col-span-4 min-w-0 w-full space-y-6 lg:sticky lg:top-24">
             {/* Deliverable Spec Sheet */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-700">

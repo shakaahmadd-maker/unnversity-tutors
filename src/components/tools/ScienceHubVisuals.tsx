@@ -285,6 +285,24 @@ export const SCIENCE_TOOL_VISUAL_META: Record<ScienceToolSlug, ScienceToolVisual
     sampleInput: '³²P (t₁/₂ = 14.29 d) · N₀ = 120 µCi @ t = 35 d',
     sampleOutput: 'N(t) = 21.96 µCi (18.30% · 2.45 half-lives)',
   },
+  'equivalent-concentration-calculator': {
+    useCase: 'Equivalent weight (EW), equivalents & Normality (N = M × n)',
+    popular: true,
+    sampleInput: '49.04 g H₂SO₄ (MM 98.08, n = 2) in 1.0 L',
+    sampleOutput: 'EW = 49.04 g/eq · Normality = 1.000 N (0.500 M)',
+  },
+  'molarity-to-ppm-calculator': {
+    useCase: 'Bidirectional M ↔ ppm ↔ mg/L converter with solute presets',
+    popular: true,
+    sampleInput: '0.010 M NaCl (MM = 58.44, ρ = 1.000 g/mL)',
+    sampleOutput: '584.4 mg/L · 584.4 ppm (584,400 ppb)',
+  },
+  'tris-buffer-calculator': {
+    useCase: 'Temperature-corrected Tris-HCl buffer mass & HCl lab recipe',
+    popular: true,
+    sampleInput: '50 mM Tris pH 8.00 · 1,000 mL @ 25 °C',
+    sampleOutput: '6.057 g Tris Base + ~26.7 mL 1 M HCl',
+  },
 };
 
 // ============================================================================
@@ -751,6 +769,37 @@ export function ScienceToolGraphic({
           <circle cx="25" cy="32" r="3" fill="#0F172A" />
           <circle cx="36" cy="40" r="2.6" fill="#CA8A04" />
           <text x="27" y="24" fill="#854D0E" fontSize="7.5" fontWeight="800" fontFamily="monospace">t½</text>
+        </svg>
+      );
+
+    case 'equivalent-concentration-calculator':
+      return (
+        <svg className={className} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#FFF7ED" stroke="#FDBA74" strokeWidth="1.5" />
+          <path d="M27 13h10v9l9 17a5 5 0 0 1-4.4 7.5H22.4A5 5 0 0 1 18 39l9-17v-9Z" fill="#FFFFFF" stroke="#EA580C" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M21 36h22l2 3.8A4.2 4.2 0 0 1 41.3 46H22.7A4.2 4.2 0 0 1 19 39.8L21 36Z" fill="#FB923C" fillOpacity="0.45" />
+          <text x="16" y="56" fill="#9A3412" fontSize="7.2" fontWeight="800" fontFamily="monospace">N=M·n</text>
+        </svg>
+      );
+
+    case 'molarity-to-ppm-calculator':
+      return (
+        <svg className={className} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#FFF7ED" stroke="#FDBA74" strokeWidth="1.5" />
+          <path d="M16 24h28M38 18l6 6-6 6" stroke="#EA580C" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M48 39H20M26 33l-6 6 6 6" stroke="#0F172A" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="15" y="55" fill="#9A3412" fontSize="7.2" fontWeight="800" fontFamily="monospace">M↔ppm</text>
+        </svg>
+      );
+
+    case 'tris-buffer-calculator':
+      return (
+        <svg className={className} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#FFF7ED" stroke="#FDBA74" strokeWidth="1.5" />
+          <rect x="18" y="14" width="28" height="30" rx="5" fill="#FFFFFF" stroke="#EA580C" strokeWidth="2" />
+          <rect x="20" y="28" width="24" height="14" rx="3" fill="#FB923C" fillOpacity="0.38" />
+          <text x="21" y="25" fill="#0F172A" fontSize="8" fontWeight="800" fontFamily="monospace">pH 8</text>
+          <text x="16" y="55" fill="#9A3412" fontSize="7.2" fontWeight="800" fontFamily="monospace">TRIS</text>
         </svg>
       );
   }

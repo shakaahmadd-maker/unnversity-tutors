@@ -96,6 +96,14 @@ export interface StudentToolDefinition {
   keywords: string[];
   howItWorks: [ToolHowItWorksStep, ToolHowItWorksStep, ToolHowItWorksStep];
   faqs: ToolFaqItem[];
+  serviceCta?: {
+    heading: string;
+    subtext: string;
+    buttonLabel: string;
+    href: string;
+    view: string;
+  };
+  compactFaqBelowTool?: boolean;
   relatedSlugs: [ToolSlug, ToolSlug, ToolSlug];
 }
 
@@ -1082,25 +1090,23 @@ export const STUDENT_TOOLS: StudentToolDefinition[] = [
     shortName: 'University Grade & Credit Converter',
     category: 'Study & GPA',
     tutorGroup: 'admissions',
-    seoTitle:
-      'Free Universal University Grade, CGPA & ECTS Credit Converter (UK, USA, Canada, AU) | University Tutors',
+    seoTitle: 'Free University Grade, GPA & ECTS Credit Converter (Global)',
     seoDescription:
-      'Convert grades and credit hours from all 6 world university grading systems (GPA, Percentage, Honours, Descriptive, 10/20/30-Point, Inverted German) into UK 1st/2:1, US/Canada 4.0 GPA, Australia 7.0, Ireland, NZ, Singapore & ECTS with branded A4 PDF export.',
-    heroH1: 'Universal 6-System University Grade & Credit Converter',
+      'Convert international university grades, CGPA, percentages, and German marks to US 4.0 GPA, UK 1st/2:1 honours, Australia 7.0, and ECTS credits free.',
+    heroH1: 'International University Grade, GPA & ECTS Credit Converter',
     heroSubtitle:
-      'Select your home university’s grading system or country preset, adjust for Absolute vs. Relative (Bell-Curve) rigor, convert into UK, USA, Canada, Australia, Ireland, New Zealand, Singapore & ECTS, and download a branded A4 PDF report.',
+      'Convert your home CGPA, percentage, 10/20/30-point, or German grade into US 4.0 GPA, UK Honours, Australian 7.0, and ECTS credits with A4 PDF export.',
     cardSummary:
       'Convert CGPA, percentages, 10/20/30-point & German grades into UK 1st/2:1, US/Canada 4.0, Australia 7.0 & ECTS credits.',
     iconName: 'Globe',
     keywords: [
-      'grade converter',
-      'gpa converter',
+      'university grade converter',
+      'international gpa converter',
       'cgpa to uk honours',
       'ects credit converter',
-      'bavarian formula',
+      'german grade to gpa converter',
       'wes gpa calculator',
-      'international grade equivalence',
-      'study abroad grades',
+      'study abroad grade equivalence',
     ],
     howItWorks: [
       {
@@ -1124,26 +1130,35 @@ export const STUDENT_TOOLS: StudentToolDefinition[] = [
     ],
     faqs: [
       {
-        question: 'How are grades converted fairly across systems with different passing marks (e.g., 40%, 50%, or 60%)?',
+        question: 'How does this university grade converter handle different passing marks (40%, 50%, 60%)?',
         answer:
-          'Instead of naive raw division, our converter normalizes your passing performance ratio between your home institution’s minimum passing mark (Nmin) and maximum achievable grade (Nmax) using internationally recognized linear passing-ratio and Modified Bavarian equivalence formulas.',
+          'Instead of simple raw scaling, the converter normalizes your score between your home institution’s minimum passing mark (Nmin) and maximum grade (Nmax) using passing-ratio and Modified Bavarian equivalence formulas.',
       },
       {
-        question: 'What is the difference between Absolute Grading and Relative (Bell-Curve) Grading?',
+        question: 'How do UK Honours classifications (1st, 2:1, 2:2) convert to a US 4.0 GPA?',
         answer:
-          'Under Absolute Grading, marks map to fixed numeric cut-offs regardless of class averages. Under Relative (norm-referenced) Bell-Curve grading, only a fixed top percentile of the cohort can earn an A or Distinction—so admissions evaluators often recognize cohort competitiveness.',
+          'In typical graduate admissions benchmarks, a UK First-Class Honours (70%+) maps near a 3.7–4.0 US GPA, an Upper Second (2:1, 60–69%) maps near 3.3–3.6, and a Lower Second (2:2, 50–59%) maps near 2.7–3.2.',
       },
       {
-        question: 'How does the tool convert home university credit hours into UK CATS, US Credits, and ECTS?',
+        question: 'How are home university credit hours converted into ECTS and UK CATS credits?',
         answer:
-          'Each country preset encodes its standard academic workload per credit (e.g., 1 US/HEC semester credit ≈ 45 workload hours ≈ 1.76–2.0 ECTS; 1 ECTS ≈ 25–30 hours; 2 UK CATS credits = 1 ECTS) to estimate equivalent degree credits and weekly study hours.',
+          'Each country preset maps standard workload hours per credit—for example, 1 US semester credit ≈ 1.76–2.0 ECTS, 1 ECTS ≈ 25–30 study hours, and 2 UK CATS credits equal 1 ECTS.',
       },
       {
-        question: 'Can I include the PDF Equivalence Report in my scholarship or graduate preparation folder?',
+        question: 'What is the difference between Absolute and Relative (Bell-Curve) grading?',
         answer:
-          'Yes—click "Download PDF" for an instant 1-click A4 PDF report, or click "Customize & Download PDF" to add your name, home degree, and target program before downloading. Official university admissions offices perform their own binding transcript evaluation.',
+          'Absolute grading uses fixed numeric score cutoffs regardless of class performance, while Relative (Bell-Curve) grading ranks students against cohort percentiles so admissions teams weigh top-percentile ranks more heavily.',
       },
     ],
+    serviceCta: {
+      heading: 'Preparing for graduate applications or aiming to boost your GPA?',
+      subtext:
+        'Stay on track for a First-Class or 4.0 term with weekly syllabus-mapped mentoring from verified faculty.',
+      buttonLabel: 'Explore Semester Coursework Mentoring',
+      href: '/services/coursework-track',
+      view: 'service-coursework',
+    },
+    compactFaqBelowTool: true,
     relatedSlugs: ['cgpa-word-pomodoro', 'cv-maker', 'study-translator'],
   },
 ];

@@ -10,6 +10,7 @@ import {
 import CountryCodePhoneInput from './CountryCodePhoneInput';
 import { buildWhatsAppPrefillUrl, submitPublicFormInquiry } from '../utils/formLeadSubmission';
 import { getUopSubpagesForCourse } from '../data/uopCoursesCatalog';
+import { UniversityHelpCtaBox } from './UniversityHelpCtaBox';
 
 interface UopCourse {
   code: string;
@@ -552,7 +553,7 @@ export default function UniversityOfPhoenixHubPage({
       {/* 1. Clean Top Breadcrumb Bar */}
       <nav
         aria-label="Breadcrumb"
-        className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30"
+        className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 relative lg:sticky lg:top-20 z-30"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2">
           <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-500">
@@ -580,7 +581,7 @@ export default function UniversityOfPhoenixHubPage({
                 }}
                 className="hover:text-orange-650 font-medium transition-colors"
               >
-                My University
+                Universities
               </a>
             </li>
             <li className="text-slate-300" aria-hidden="true">
@@ -861,6 +862,13 @@ export default function UniversityOfPhoenixHubPage({
 
       {/* 3. Main Editorial Body */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-16">
+        <UniversityHelpCtaBox
+          contextLabel="University of Phoenix"
+          universityName="University of Phoenix"
+          sourcePath="/myuniversity/university-of-phoenix"
+          onNavigate={onNavigate}
+        />
+
         {/* University of Phoenix Quick Navigation Card */}
         <nav
           aria-label="University of Phoenix Quick Navigation"
@@ -1458,11 +1466,11 @@ export default function UniversityOfPhoenixHubPage({
               </ol>
             </div>
 
-            <div className="md:col-span-6">
+            <div className="md:col-span-6 min-w-0">
               <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 mb-3">
                 Graduate Grading Scale Reference
               </h3>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="w-full overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
                   <thead className="bg-slate-900 text-white">
                     <tr>

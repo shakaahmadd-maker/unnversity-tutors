@@ -14,6 +14,17 @@ import {
   isSpecializedServiceSlug,
 } from './data/toolRouteMatchers';
 import { updatePageSeo } from './utils/seo';
+import {
+  buildUniversityBreadcrumbSchema,
+  buildUniversityCourseSeoMeta,
+  buildUniversityDeliverableSeoMeta,
+  buildUniversityHubSeoMeta,
+  hasUniversityDuplicateQueryParams,
+} from './utils/universitySeo';
+import {
+  MASSEY_DISTANCE_FAQS,
+  MASSEY_DISTANCE_SEO,
+} from './data/masseyDistanceLearningData';
 import { getUniversityHubProfile, isKnownUniversitySlug } from './data/universityHubProfiles';
 import {
   getUopDeliverableSubpage,
@@ -73,6 +84,7 @@ const TutorProfilePage = lazy(() => import('./components/TutorProfilePage'));
 const TutorsDirectoryPage = lazy(() => import('./components/TutorsDirectoryPage'));
 const UniversitiesPage = lazy(() => import('./components/UniversitiesPage'));
 const UniversityHubPage = lazy(() => import('./components/UniversityHubPage'));
+const MasseyDistanceLearningPage = lazy(() => import('./components/MasseyDistanceLearningPage'));
 const UniversityOfPhoenixHubPage = lazy(() => import('./components/UniversityOfPhoenixHubPage'));
 const UniversityOfPhoenixLdr531Page = lazy(() => import('./components/UniversityOfPhoenixLdr531Page'));
 const UopCourseDetailPage = lazy(() => import('./components/UopCourseDetailPage'));
@@ -170,6 +182,15 @@ function resolveInitialViewFromWindow(): string {
     hash === '#universities'
   ) {
     return 'universities';
+  }
+  if (
+    decodedPath === '/myuniversity/massey-university-distance-learning' ||
+    decodedPath === '/myuniversity/massey-university-distance-learning/' ||
+    decodedPath === '/universities/massey-university-distance-learning' ||
+    decodedPath === '/universities/massey-university-distance-learning/' ||
+    hash === '#myuniversity/massey-university-distance-learning'
+  ) {
+    return 'massey-distance-learning';
   }
   if (
     decodedPath === '/myuniversity/university-of-phoenix' ||
@@ -598,7 +619,7 @@ export default function App() {
         activeView === 'home' ? buildRegionalHreflangLinks('online-tutoring') : undefined;
       let htmlLang = 'en';
       let htmlDir: 'ltr' | 'rtl' = 'ltr';
-      let structuredData: Record<string, any> | null = {
+      let structuredData: Record<string, any> | Record<string, any>[] | null = {
         '@context': 'https://schema.org',
         '@type': 'EducationalOrganization',
         name: 'University Tutors',
@@ -945,35 +966,198 @@ export default function App() {
           robots = 'noindex, follow';
         }
       } else if (activeView === 'universities') {
-        title = 'Online Universities & Coursework Support Directory | University Tutors';
+        title = 'Online Universities: Coursework Help, Tutoring & Assignment Support';
         description =
-          'Browse accredited online universities and syllabus-aligned tutoring, Blackboard & Canvas coursework guidance, and exam preparation for working adults.';
+          'Browse 54+ accredited online universities for 1-on-1 coursework help, tutoring & assignment support across Canvas, Blackboard Ultra, and Brightspace.';
         canonicalPath = '/myuniversity';
+        structuredData = [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: title,
+            description,
+            url: 'https://university-tutors.com/myuniversity',
+          },
+          buildUniversityBreadcrumbSchema({}),
+        ];
+        if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+          robots = 'noindex, follow';
+        }
+      } else if (activeView === 'massey-distance-learning') {
+        title = MASSEY_DISTANCE_SEO.title;
+        description = MASSEY_DISTANCE_SEO.description;
+        canonicalPath = MASSEY_DISTANCE_SEO.path;
+        structuredData = [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: MASSEY_DISTANCE_SEO.h1,
+            description,
+            url: `https://university-tutors.com${canonicalPath}`,
+            about: {
+              '@type': 'CollegeOrUniversity',
+              name: 'Massey University',
+            },
+          },
+          buildUniversityBreadcrumbSchema({
+            universityName: 'Massey University Distance Learning',
+            universitySlug: 'massey-university-distance-learning',
+          }),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: MASSEY_DISTANCE_FAQS.map((f) => ({
+              '@type': 'Question',
+              name: f.question,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: f.answer,
+              },
+            })),
+          },
+        ];
+        if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+          robots = 'noindex, follow';
+        }
       } else if (activeView === 'uop-hub') {
-        title = 'University of Phoenix Online Tutoring & Coursework Help | University Tutors';
-        description =
-          'Syllabus-aligned 1-on-1 tutoring, Blackboard Ultra rubric guidance, and Learning Team support across 80+ University of Phoenix online courses including LDR/531, QRB/501, FIN/571, and ACC/561.';
+        const uopMeta = buildUniversityHubSeoMeta({
+          universityName: 'University of Phoenix',
+          shortName: 'UoP',
+          lmsPlatform: 'Blackboard Ultra',
+          totalSupportedCourses: 80,
+          popularCourseCodes: ['LDR/531', 'QRB/501', 'FIN/571'],
+        });
+        title = uopMeta.title;
+        description = uopMeta.description;
         canonicalPath = '/myuniversity/university-of-phoenix';
+        structuredData = [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: title,
+            description,
+            url: `https://university-tutors.com${canonicalPath}`,
+          },
+          buildUniversityBreadcrumbSchema({
+            universityName: 'University of Phoenix',
+            universitySlug: 'university-of-phoenix',
+          }),
+        ];
+        if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+          robots = 'noindex, follow';
+        }
       } else if (activeView === 'uop-ldr-531') {
-        title = 'University of Phoenix LDR/531 Organizational Leadership Tutoring | University Tutors';
-        description =
-          'Complete 6-week LDR/531 Organizational Leadership syllabus walkthrough, APA 7th paper guidance, Kotter change project support, and final exam preparation.';
+        const ldrMeta = buildUniversityCourseSeoMeta({
+          universityName: 'University of Phoenix',
+          courseCode: 'LDR/531',
+          courseTitle: 'Organizational Leadership',
+          lmsPlatform: 'Blackboard Ultra',
+        });
+        title = ldrMeta.title;
+        description = ldrMeta.description;
         canonicalPath = '/myuniversity/university-of-phoenix/ldr-531';
+        structuredData = [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Course',
+            name: 'University of Phoenix LDR/531 Organizational Leadership',
+            courseCode: 'LDR/531',
+            description,
+            url: `https://university-tutors.com${canonicalPath}`,
+            provider: {
+              '@type': 'EducationalOrganization',
+              name: 'University Tutors',
+              url: 'https://university-tutors.com',
+            },
+          },
+          buildUniversityBreadcrumbSchema({
+            universityName: 'University of Phoenix',
+            universitySlug: 'university-of-phoenix',
+            courseLabel: 'LDR/531 Organizational Leadership',
+            courseSlug: 'ldr-531',
+          }),
+        ];
+        if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+          robots = 'noindex, follow';
+        }
       } else if (activeView.startsWith('uop-course:')) {
         const courseSlug = activeView.slice('uop-course:'.length);
         const courseInfo = getUopTier2Course(courseSlug);
         if (courseInfo) {
-          title = `University of Phoenix ${courseInfo.code} ${courseInfo.title} Tutoring | University Tutors`;
-          description = courseInfo.heroSubcopy;
+          const courseMeta = buildUniversityCourseSeoMeta({
+            universityName: 'University of Phoenix',
+            courseCode: courseInfo.code,
+            courseTitle: courseInfo.title,
+            lmsPlatform: 'Blackboard Ultra',
+          });
+          title = courseMeta.title;
+          description = courseMeta.description;
           canonicalPath = `/myuniversity/university-of-phoenix/${courseInfo.slug}`;
+          structuredData = [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'Course',
+              name: `University of Phoenix ${courseInfo.code} ${courseInfo.title}`,
+              courseCode: courseInfo.code,
+              description,
+              url: `https://university-tutors.com${canonicalPath}`,
+              provider: {
+                '@type': 'EducationalOrganization',
+                name: 'University Tutors',
+                url: 'https://university-tutors.com',
+              },
+            },
+            buildUniversityBreadcrumbSchema({
+              universityName: 'University of Phoenix',
+              universitySlug: 'university-of-phoenix',
+              courseLabel: `${courseInfo.code} ${courseInfo.title}`,
+              courseSlug: courseInfo.slug,
+            }),
+          ];
+          if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+            robots = 'noindex, follow';
+          }
         }
       } else if (activeView.startsWith('uop-deliverable:')) {
         const parts = activeView.slice('uop-deliverable:'.length).split('/');
         const subInfo = parts.length === 2 ? getUopDeliverableSubpage(parts[0], parts[1]) : null;
         if (subInfo) {
-          title = `${subInfo.title} | University of Phoenix | University Tutors`;
-          description = subInfo.heroSummary;
+          const parentCourse =
+            subInfo.courseSlug === 'ldr-531'
+              ? { code: 'LDR/531', title: 'Organizational Leadership', slug: 'ldr-531' }
+              : getUopTier2Course(subInfo.courseSlug);
+          const delivMeta = buildUniversityDeliverableSeoMeta({
+            universityName: 'University of Phoenix',
+            courseCode: parentCourse?.code || subInfo.courseSlug.toUpperCase(),
+            courseTitle: parentCourse?.title || subInfo.title,
+            deliverableShortTitle: subInfo.shortTitle,
+            lmsPlatform: 'Blackboard Ultra',
+          });
+          title = delivMeta.title;
+          description = delivMeta.description;
           canonicalPath = `/myuniversity/university-of-phoenix/${subInfo.courseSlug}/${subInfo.slug}`;
+          structuredData = [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: title,
+              description,
+              url: `https://university-tutors.com${canonicalPath}`,
+            },
+            buildUniversityBreadcrumbSchema({
+              universityName: 'University of Phoenix',
+              universitySlug: 'university-of-phoenix',
+              courseLabel: parentCourse
+                ? `${parentCourse.code} ${parentCourse.title}`
+                : subInfo.courseSlug.toUpperCase(),
+              courseSlug: subInfo.courseSlug,
+              deliverableLabel: subInfo.shortTitle,
+              deliverableSlug: subInfo.slug,
+            }),
+          ];
+          if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+            robots = 'noindex, follow';
+          }
         }
       } else if (activeView.startsWith('uni-course:')) {
         const parts = activeView.slice('uni-course:'.length).split('/');
@@ -982,26 +1166,91 @@ export default function App() {
           title = gCourse.seoTitle;
           description = gCourse.metaDescription;
           canonicalPath = `/myuniversity/${gCourse.uniSlug}/${gCourse.slug}`;
+          structuredData = [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'Course',
+              name: `${gCourse.university.name} ${gCourse.code} ${gCourse.title}`,
+              courseCode: gCourse.code,
+              description,
+              url: `https://university-tutors.com${canonicalPath}`,
+              provider: {
+                '@type': 'EducationalOrganization',
+                name: 'University Tutors',
+                url: 'https://university-tutors.com',
+              },
+            },
+            buildUniversityBreadcrumbSchema({
+              universityName: gCourse.university.name,
+              universitySlug: gCourse.uniSlug,
+              courseLabel: `${gCourse.code} ${gCourse.title}`,
+              courseSlug: gCourse.slug,
+            }),
+          ];
+          if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+            robots = 'noindex, follow';
+          }
         }
       } else if (activeView.startsWith('uni-deliverable:')) {
         const parts = activeView.slice('uni-deliverable:'.length).split('/');
         const gSub = parts.length === 3 ? getGlobalUniDeliverable(parts[0], parts[1], parts[2]) : null;
+        const gParent = parts.length === 3 ? getGlobalUniCourse(parts[0], parts[1]) : null;
         if (gSub) {
           title = gSub.seoTitle;
           description = gSub.metaDescription;
           canonicalPath = `/myuniversity/${gSub.uniSlug}/${gSub.courseSlug}/${gSub.slug}`;
+          structuredData = [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: title,
+              description,
+              url: `https://university-tutors.com${canonicalPath}`,
+            },
+            buildUniversityBreadcrumbSchema({
+              universityName: gParent?.university.name || gSub.uniSlug,
+              universitySlug: gSub.uniSlug,
+              courseLabel: gParent ? `${gParent.code} ${gParent.title}` : gSub.courseSlug.toUpperCase(),
+              courseSlug: gSub.courseSlug,
+              deliverableLabel: gSub.shortTitle,
+              deliverableSlug: gSub.slug,
+            }),
+          ];
+          if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+            robots = 'noindex, follow';
+          }
         }
       } else if (activeView.startsWith('myuniversity-hub:')) {
         const hubSlug = activeView.slice('myuniversity-hub:'.length);
         const hubProfile = getUniversityHubProfile(hubSlug);
         if (hubProfile) {
           const u = hubProfile.university;
-          title = `${u.name} Online Tutoring & Coursework Help | University Tutors`;
-          description = `Syllabus-aligned 1-on-1 tutoring, ${u.lmsPlatform} rubric guidance, and assignment support across ${u.totalSupportedCourses}+ ${u.shortName} courses including ${u.popularCourses
-            .slice(0, 3)
-            .map((c) => c.code)
-            .join(', ')}.`;
+          const hubMeta = buildUniversityHubSeoMeta({
+            universityName: u.name,
+            shortName: u.shortName,
+            lmsPlatform: u.lmsPlatform,
+            totalSupportedCourses: u.totalSupportedCourses,
+            popularCourseCodes: u.popularCourses.slice(0, 3).map((c) => c.code),
+          });
+          title = hubMeta.title;
+          description = hubMeta.description;
           canonicalPath = `/myuniversity/${u.slug}`;
+          structuredData = [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: title,
+              description,
+              url: `https://university-tutors.com${canonicalPath}`,
+            },
+            buildUniversityBreadcrumbSchema({
+              universityName: u.name,
+              universitySlug: u.slug,
+            }),
+          ];
+          if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+            robots = 'noindex, follow';
+          }
         }
       } else if (activeView === 'earn2000') {
         title = 'Affiliate & Referral Program — Earn Up to $2,000/Month | University Tutors';
@@ -1044,12 +1293,14 @@ export default function App() {
             title = mRoute.tool.seoTitle;
             description = mRoute.tool.seoDescription;
             canonicalPath = mRoute.tool.path;
+            keywords = mRoute.tool.seoKeywords;
           }
           structuredData = {
             '@context': 'https://schema.org',
             '@type': 'WebApplication',
-            name: title,
+            name: mRoute.kind === 'tool' ? mRoute.tool.heroH1 || mRoute.tool.title : title,
             description,
+            ...(keywords.length ? { keywords: keywords.join(', ') } : {}),
             url: `https://university-tutors.com${canonicalPath}`,
             applicationCategory: 'EducationalApplication',
             operatingSystem: 'Any',
@@ -1076,12 +1327,14 @@ export default function App() {
             title = sciRoute.tool.seoTitle;
             description = sciRoute.tool.seoDescription;
             canonicalPath = sciRoute.tool.path;
+            keywords = sciRoute.tool.seoKeywords;
           }
           structuredData = {
             '@context': 'https://schema.org',
             '@type': 'WebApplication',
-            name: title,
+            name: sciRoute.kind === 'tool' ? sciRoute.tool.heroH1 || sciRoute.tool.title : title,
             description,
+            ...(keywords.length ? { keywords: keywords.join(', ') } : {}),
             url: `https://university-tutors.com${canonicalPath}`,
             applicationCategory: 'EducationalApplication',
             operatingSystem: 'Any',
@@ -1124,11 +1377,13 @@ export default function App() {
           title = toolDef.seoTitle;
           description = toolDef.seoDescription;
           canonicalPath = toolDef.path;
+          keywords = toolDef.keywords;
           structuredData = {
             '@context': 'https://schema.org',
             '@type': 'WebApplication',
-            name: title,
+            name: toolDef.heroH1 || toolDef.name,
             description,
+            ...(keywords.length ? { keywords: keywords.join(', ') } : {}),
             url: `https://university-tutors.com${canonicalPath}`,
             applicationCategory: 'EducationalApplication',
             operatingSystem: 'Any',
@@ -1642,6 +1897,15 @@ export default function App() {
       view = 'universities';
       path = '/myuniversity';
     } else if (
+      view === 'massey-distance-learning' ||
+      view === '/myuniversity/massey-university-distance-learning' ||
+      view === '/myuniversity/massey-university-distance-learning/' ||
+      view === '/universities/massey-university-distance-learning' ||
+      view === '/universities/massey-university-distance-learning/'
+    ) {
+      view = 'massey-distance-learning';
+      path = '/myuniversity/massey-university-distance-learning';
+    } else if (
       view === 'uop-hub' ||
       view === '/myuniversity/university-of-phoenix' ||
       view === '/myuniversity/university-of-phoenix/' ||
@@ -2137,6 +2401,15 @@ export default function App() {
         setSelectedTutorProfile(null);
         setActiveView('uop-hub');
       } else if (
+        decodedPath === '/myuniversity/massey-university-distance-learning' ||
+        decodedPath === '/myuniversity/massey-university-distance-learning/' ||
+        decodedPath === '/universities/massey-university-distance-learning' ||
+        decodedPath === '/universities/massey-university-distance-learning/' ||
+        hash === '#myuniversity/massey-university-distance-learning'
+      ) {
+        setSelectedTutorProfile(null);
+        setActiveView('massey-distance-learning');
+      } else if (
         decodedPath === '/myuniversity/university-of-phoenix/ldr-531' ||
         decodedPath === '/myuniversity/university-of-phoenix/ldr-531/' ||
         decodedPath === '/universities/university-of-phoenix/ldr-531' ||
@@ -2579,6 +2852,15 @@ export default function App() {
         ) {
           e.preventDefault();
           handleNavigate('uop-hub');
+        } else if (
+          href === '/myuniversity/massey-university-distance-learning' ||
+          href === '/myuniversity/massey-university-distance-learning/' ||
+          href === '/universities/massey-university-distance-learning' ||
+          href === '/universities/massey-university-distance-learning/' ||
+          href.endsWith('/massey-university-distance-learning')
+        ) {
+          e.preventDefault();
+          handleNavigate('massey-distance-learning');
         } else if (
           href === '/myuniversity' ||
           href === '/myuniversity/' ||
@@ -3242,6 +3524,8 @@ export default function App() {
               />
             ) : activeView === 'universities' ? (
               <UniversitiesPage onNavigate={handleNavigate} />
+            ) : activeView === 'massey-distance-learning' ? (
+              <MasseyDistanceLearningPage onNavigate={handleNavigate} />
             ) : activeView === 'uop-hub' ? (
               <UniversityOfPhoenixHubPage onNavigate={handleNavigate} />
             ) : activeView === 'uop-ldr-531' ? (

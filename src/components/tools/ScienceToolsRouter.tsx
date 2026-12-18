@@ -71,6 +71,21 @@ const EmpiricalMolecularFormulaFinder = lazy(() =>
 const SolutionConcentrationConverter = lazy(() =>
   import('./chemistry/GeneralPhysicalChemTools').then((m) => ({ default: m.SolutionConcentrationConverter }))
 );
+const EquivalentConcentrationCalculatorPage = lazy(() =>
+  import('./chemistry/EquivalentConcentrationCalculatorPage').then((m) => ({
+    default: m.EquivalentConcentrationCalculatorPage,
+  }))
+);
+const MolarityToPpmCalculatorPage = lazy(() =>
+  import('./chemistry/MolarityToPpmCalculatorPage').then((m) => ({
+    default: m.MolarityToPpmCalculatorPage,
+  }))
+);
+const TrisBufferCalculatorPage = lazy(() =>
+  import('./chemistry/TrisBufferCalculatorPage').then((m) => ({
+    default: m.TrisBufferCalculatorPage,
+  }))
+);
 const PhBufferCalculator = lazy(() =>
   import('./chemistry/GeneralPhysicalChemTools').then((m) => ({ default: m.PhBufferCalculator }))
 );
@@ -120,7 +135,10 @@ interface ScienceToolsRouterProps {
   onOpenBecomeTutor?: () => void;
 }
 
-function renderScienceToolComponent(slug: ScienceToolSlug): React.ReactNode {
+function renderScienceToolComponent(
+  slug: ScienceToolSlug,
+  onNavigate: (view: string) => void
+): React.ReactNode {
   switch (slug) {
     case 'punnett-square-calculator':
       return <PunnettSquareCalculator />;
@@ -162,6 +180,12 @@ function renderScienceToolComponent(slug: ScienceToolSlug): React.ReactNode {
       return <EmpiricalMolecularFormulaFinder />;
     case 'solution-concentration-converter':
       return <SolutionConcentrationConverter />;
+    case 'equivalent-concentration-calculator':
+      return <EquivalentConcentrationCalculatorPage onNavigate={onNavigate} />;
+    case 'molarity-to-ppm-calculator':
+      return <MolarityToPpmCalculatorPage onNavigate={onNavigate} />;
+    case 'tris-buffer-calculator':
+      return <TrisBufferCalculatorPage onNavigate={onNavigate} />;
     case 'ph-buffer-calculator':
       return <PhBufferCalculator />;
     case 'acid-base-titration-plotter':
@@ -213,7 +237,7 @@ export default function ScienceToolsRouter({
       onOpenBecomeTutor={onOpenBecomeTutor}
     >
       <Suspense fallback={<ScienceToolFallback />}>
-        {renderScienceToolComponent(route.tool.slug)}
+        {renderScienceToolComponent(route.tool.slug, onNavigate)}
       </Suspense>
     </ScienceToolLayout>
   );

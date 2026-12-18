@@ -1,5 +1,9 @@
 import { UNIVERSITIES_DATA, type CountryRegion, type UniversityItem } from './universities54';
 import { GLOBAL_COURSE_SPECS, type GlobalCourseSpec } from './globalUniversityCourseRegistry';
+import {
+  buildUniversityCourseSeoMeta,
+  buildUniversityDeliverableSeoMeta,
+} from '../utils/universitySeo';
 
 export interface GlobalFrameworkPillar {
   badge: string;
@@ -1064,6 +1068,14 @@ function buildDeliverableSubpage(
 
   const fullTitle = `${uni.shortName} ${spec.code}: ${shortTitle} Guide`;
 
+  const deliverableSeo = buildUniversityDeliverableSeoMeta({
+    universityName: uni.name,
+    courseCode: spec.code,
+    courseTitle: spec.title,
+    deliverableShortTitle: shortTitle,
+    lmsPlatform: uni.lmsPlatform,
+  });
+
   return {
     uniSlug: uni.slug,
     courseSlug: spec.courseSlug,
@@ -1071,8 +1083,8 @@ function buildDeliverableSubpage(
     weekLabel,
     shortTitle,
     title: fullTitle,
-    seoTitle: `${uni.shortName} ${spec.code} ${shortTitle} Help & Rubric Guide | University-Tutors`,
-    metaDescription: `Step-by-step ${uni.name} ${spec.code} (${spec.title}) guide for ${shortTitle}. Includes ${uni.lmsPlatform} rubric weights, walkthrough steps, pitfalls checklist, and 1-on-1 specialist tutoring.`,
+    seoTitle: deliverableSeo.title,
+    metaDescription: deliverableSeo.description,
     heroSummary: `Complete ${uni.lmsPlatform} rubric breakdown, execution roadmap, and 1-on-1 tutoring support for ${uni.name}’s ${spec.code} ${shortTitle} deliverable—engineered to hit ${regional.topMarkLabel} standards.`,
     deliverableType: meta.type,
     wordCountOrFormat: meta.format,
@@ -1209,14 +1221,21 @@ function buildCoursePageData(spec: GlobalCourseSpec, uni: UniversityItem): Globa
   const firstSub = subpages[0];
   const primaryDeliverableNames = subpages.map((s) => s.shortTitle).join(', ');
 
+  const courseSeo = buildUniversityCourseSeoMeta({
+    universityName: uni.name,
+    courseCode: spec.code,
+    courseTitle: spec.title,
+    lmsPlatform: uni.lmsPlatform,
+  });
+
   return {
     uniSlug: uni.slug,
     university: uni,
     slug: spec.courseSlug,
     code: spec.code,
     title: spec.title,
-    seoTitle: `${uni.shortName} ${spec.code} ${spec.title} Tutoring & Coursework Help | University-Tutors`,
-    metaDescription: `Get 1-on-1 ${uni.name} ${spec.code} (${spec.title}) coursework coaching, ${uni.lmsPlatform} rubric guidance, and step-by-step help for ${primaryDeliverableNames || 'every graded milestone'}.`,
+    seoTitle: courseSeo.title,
+    metaDescription: courseSeo.description,
     college: uni.schoolDivision,
     department: profile.department,
     creditsAndDuration: `${regional.creditUnit} · ${uni.termFormatBadge}`,

@@ -43,6 +43,9 @@ export type ChemistryToolSlug =
   | 'limiting-reagent-yield-calculator'
   | 'empirical-molecular-formula-finder'
   | 'solution-concentration-converter'
+  | 'equivalent-concentration-calculator'
+  | 'molarity-to-ppm-calculator'
+  | 'tris-buffer-calculator'
   | 'ph-buffer-calculator'
   | 'acid-base-titration-plotter'
   | 'ideal-gas-law-solver'
@@ -67,10 +70,20 @@ export interface ScienceFaq {
   answer: string;
 }
 
+export interface ScienceServiceCta {
+  heading: string;
+  subtext: string;
+  buttonLabel: string;
+  href: string;
+  view: string;
+}
+
 export interface ScienceToolItem {
   toolNumber: number;
   slug: ScienceToolSlug;
   title: string;
+  heroH1?: string;
+  valueProposition?: string;
   shortTitle: string;
   shortDescription: string;
   category: ScienceCategory;
@@ -82,7 +95,9 @@ export interface ScienceToolItem {
   path: string;
   viewKey: string;
   workedExample: ScienceWorkedExample;
-  faqs: [ScienceFaq, ScienceFaq, ScienceFaq];
+  faqs: ScienceFaq[];
+  serviceCta?: ScienceServiceCta;
+  compactFaqBelowTool?: boolean;
   relatedSlugs: [ScienceToolSlug, ScienceToolSlug, ScienceToolSlug];
 }
 
@@ -1152,16 +1167,26 @@ export const SCIENCE_TOOLS_REGISTRY: ScienceToolItem[] = [
     toolNumber: 20,
     slug: 'solution-concentration-converter',
     title: 'Solution Concentration Converter (Molarity, Molality, Normality, ppm)',
+    heroH1: 'Solution Concentration, Molarity to ppm & Normality Converter',
+    valueProposition:
+      'Convert molarity, molality, equivalent concentration (normality), % w/w, and ppm instantly—including Tris buffer and lab stock solutions.',
     shortTitle: 'Concentration Unit Converter',
     shortDescription:
-      'Interconvert Molarity (M), Molality (m), Normality (N), Mass Percent (% w/w), Mole Fraction (χ), and ppm using solution density and molar mass.',
+      'Convert molarity, molality, equivalent concentration (normality), % w/w, and ppm instantly—including Tris buffer and lab stock solutions.',
     category: 'Chemistry',
     subCategory: 'Solutions, Acids & Thermodynamics',
     formulaBadge: 'M ↔ m ↔ N ↔ %w/w ↔ ppm',
-    seoKeywords: ['molarity to molality converter', 'normality molarity calculator', 'mass percent to molarity density', 'ppm to molarity'],
-    seoTitle: 'Free Solution Concentration Converter (M, m, N, %w/w, ppm) | University Tutors',
+    seoKeywords: [
+      'molarity to ppm calculator',
+      'equivalent concentration',
+      'tris buffer calculator',
+      'solution concentration converter',
+      'normality to molarity calculator',
+      'molarity to molality converter',
+    ],
+    seoTitle: 'Free Molarity to ppm & Equivalent Concentration Calculator',
     seoDescription:
-      'Convert between Molarity (M), Molality (m), Normality (N), % w/w, Mole Fraction, and ppm using solute molar mass and solution density.',
+      'Free molarity to ppm calculator, equivalent concentration & Tris buffer calculator. Convert M, m, normality (N), % w/w, and mole fraction in seconds.',
     path: '/tools/chemistry/solution-concentration-converter',
     viewKey: 'tools/chemistry/solution-concentration-converter',
     workedExample: {
@@ -1175,21 +1200,35 @@ export const SCIENCE_TOOLS_REGISTRY: ScienceToolItem[] = [
     },
     faqs: [
       {
-        question: 'Why is molality (mol/kg solvent) preferred over molarity (mol/L) for colligative properties?',
+        question: 'How do I convert molarity (M) to ppm using this molarity to ppm calculator?',
         answer:
-          'Liquid volume expands and contracts with temperature, altering Molarity, whereas mass in kilograms is temperature-invariant—essential for boiling-point elevation and freezing-point depression.',
+          'Multiply molarity (mol/L) by the solute’s molar mass (g/mol) to get g/L, then multiply by 1,000 to get mg/L. For dilute aqueous solutions (density ≈ 1.00 g/mL), 1 mg/L equals 1 ppm; for denser solutions, divide mg/L by density (g/mL).',
       },
       {
-        question: 'How is equivalence factor z determined for Normality (N = M × z)?',
+        question: 'What is equivalent concentration (normality) and how does it relate to molarity?',
         answer:
-          'For acids, z equals ionizable protons (HCl = 1, H2SO4 = 2, H3PO4 = 3); for bases, z equals OH⁻ equivalents; for redox agents, z equals moles of electrons transferred.',
+          'Equivalent concentration (Normality, N) measures reactive equivalents per liter: N = M × z, where z is the equivalence factor (e.g., z = 1 for HCl, z = 2 for H₂SO₄, z = 3 for H₃PO₄, or electrons transferred in redox reactions).',
       },
       {
-        question: 'When does 1 mg/L approximately equal 1 ppm?',
+        question: 'Can I use this converter as a Tris buffer calculator for lab stocks?',
         answer:
-          'In dilute aqueous solutions where solution density ≈ 1.00 g/mL (1.00 kg/L), 1 mg of solute per liter of solution equals 1 mg/kg = 1 part per million.',
+          'Yes. Enter Tris base molar mass (121.14 g/mol) and your target molarity (such as 1 M or 50 mM) to get exact g/L, % w/v, and ppm equivalents before adjusting pH with HCl for your working Tris buffer.',
+      },
+      {
+        question: 'Why does molality (mol/kg solvent) differ from molarity (mol/L solution)?',
+        answer:
+          'Molarity depends on total solution volume, which changes with temperature and solute volume, whereas molality uses solvent mass in kilograms and stays constant across temperatures for colligative property calculations.',
       },
     ],
+    serviceCta: {
+      heading: 'Stuck on a chemistry lab, buffer prep, or homework problem?',
+      subtext:
+        'Work through stoichiometry and solution calculations 1-on-1 with a verified university chemistry tutor.',
+      buttonLabel: 'Book a 1-on-1 Chemistry Tutor',
+      href: '/services/1-on-1-live-tutoring',
+      view: 'service-1on1',
+    },
+    compactFaqBelowTool: true,
     relatedSlugs: ['ph-buffer-calculator', 'molar-mass-calculator', 'beer-lambert-calibration-plotter'],
   },
   {
@@ -1416,16 +1455,25 @@ export const SCIENCE_TOOLS_REGISTRY: ScienceToolItem[] = [
     toolNumber: 26,
     slug: 'vsepr-molecular-geometry-visualizer',
     title: '3D VSEPR Molecular Geometry & Hybridization Visualizer',
+    heroH1: '3D VSEPR Model Generator & Molecular Geometry Visualizer',
+    valueProposition:
+      'Generate interactive 3D VSEPR models from AX₂ to AX₆E₂ to inspect electron geometry, molecular shape, hybridization, and exact bond angles.',
     shortTitle: 'VSEPR Geometry & Hybridization',
     shortDescription:
-      'Enter bonding domains and lone pairs (AX₂ to AX₆) to inspect 3D VSEPR SVG geometry, sp/sp²/sp³/sp³d/sp³d² hybridization, and ideal bond angles.',
+      'Generate interactive 3D VSEPR models from AX₂ to AX₆E₂ to inspect electron geometry, molecular shape, hybridization, and exact bond angles.',
     category: 'Chemistry',
     subCategory: 'Organic & Analytical Chemistry',
     formulaBadge: 'Steric # → sp³ / Bond Angle',
-    seoKeywords: ['vsepr molecular geometry calculator', 'steric number hybridization', 'bond angle axe notation', 'electron vs molecular geometry'],
-    seoTitle: 'Free VSEPR Molecular Geometry, Bond Angle & Hybridization Tool | University Tutors',
+    seoKeywords: [
+      'vsepr model generator',
+      'vsepr molecular geometry visualizer',
+      'molecular shape calculator',
+      'bond angle axe notation',
+      'steric number hybridization calculator',
+    ],
+    seoTitle: 'Free 3D VSEPR Model Generator & Molecular Geometry Viewer',
     seoDescription:
-      'Determine electron domain geometry, molecular shape, orbital hybridization, and bond angles for AX₂ through AX₆E₂ molecules with interactive diagrams.',
+      'Interactive VSEPR model generator for chemistry students. Predict 3D molecular geometry, AXE notation, bond angles, and sp–sp³d² hybridization fast.',
     path: '/tools/chemistry/vsepr-molecular-geometry-visualizer',
     viewKey: 'tools/chemistry/vsepr-molecular-geometry-visualizer',
     workedExample: {
@@ -1439,21 +1487,35 @@ export const SCIENCE_TOOLS_REGISTRY: ScienceToolItem[] = [
     },
     faqs: [
       {
-        question: 'Do double and triple bonds count as multiple steric domains in VSEPR theory?',
+        question: 'How do I use this VSEPR model generator to predict molecular geometry?',
         answer:
-          'No—a double bond or triple bond occupies a single directional region of electron density and counts as just 1 bonding domain toward the steric number.',
+          'Count the central atom’s bonded atoms (X) and non-bonding lone pairs (E) from its Lewis structure, select the AXE domain counts above, and the visualizer renders the 3D VSEPR shape, steric number, hybridization, and bond angles.',
       },
       {
-        question: 'Why do lone pairs compress adjacent bond angles (LP–LP > LP–BP > BP–BP)?',
+        question: 'Do double and triple bonds count as more than one electron domain in VSEPR?',
         answer:
-          'Lone pairs are held by only one nucleus rather than shared between two, spreading closer to the central atom and exerting stronger electrostatic repulsion.',
+          'No. A single, double, or triple bond between two atoms occupies one shared region of electron density, so each counts as exactly 1 bonding domain toward the steric number.',
       },
       {
-        question: 'Where do lone pairs sit in Trigonal Bipyramidal (Steric Number 5) molecules like SF4 and XeF2?',
+        question: 'Why do lone pairs reduce bond angles below ideal VSEPR values?',
         answer:
-          'Lone pairs always occupy equatorial positions first to minimize harsh 90° axial-equatorial interactions, yielding Seesaw (AX4E), T-shaped (AX3E2), and Linear (AX2E3) geometries.',
+          'Lone pairs are localized on a single nucleus and occupy more angular space than bonding pairs, creating stronger repulsion (LP–LP > LP–BP > BP–BP) that compresses angles—for example, from 109.5° in CH₄ to 107° in NH₃ and 104.5° in H₂O.',
+      },
+      {
+        question: 'Where do lone pairs go in trigonal bipyramidal (AX₅) VSEPR models?',
+        answer:
+          'In steric number 5 structures, lone pairs always occupy equatorial sites first to avoid severe 90° axial interactions, producing Seesaw (AX₄E), T-shaped (AX₃E₂), and Linear (AX₂E₃) molecular geometries.',
       },
     ],
+    serviceCta: {
+      heading: 'Stuck on a chemistry lab, Lewis structures, or VSEPR homework?',
+      subtext:
+        'Master molecular geometry, polarity, and orbital hybridization 1-on-1 with a verified chemistry tutor.',
+      buttonLabel: 'Book a 1-on-1 Chemistry Tutor',
+      href: '/services/1-on-1-live-tutoring',
+      view: 'service-1on1',
+    },
+    compactFaqBelowTool: true,
     relatedSlugs: ['degree-of-unsaturation-ihd-calculator', 'interactive-periodic-table', 'ir-nmr-spectroscopy-lookup'],
   },
   {
@@ -1631,6 +1693,223 @@ export const SCIENCE_TOOLS_REGISTRY: ScienceToolItem[] = [
       },
     ],
     relatedSlugs: ['interactive-periodic-table', 'thermochemistry-gibbs-calculator', 'molar-mass-calculator'],
+  },
+  {
+    toolNumber: 31,
+    slug: 'equivalent-concentration-calculator',
+    title: 'Equivalent Concentration (Normality) Calculator',
+    heroH1: 'Equivalent Concentration (Normality) Calculator',
+    valueProposition:
+      'Calculate equivalent weight (EW), equivalents, normality (N), and molarity instantly from solute mass, solution volume, molar mass, and valency (n-factor).',
+    shortTitle: 'Equivalent Concentration',
+    shortDescription:
+      'Solve equivalent concentration (normality, eq/L), equivalent weight, and molarity from mass, volume, molar mass, and acid-base or redox n-factor.',
+    category: 'Chemistry',
+    subCategory: 'Solutions, Acids & Thermodynamics',
+    formulaBadge: 'N = m / (EW × V) = M × n',
+    seoKeywords: [
+      'equivalent concentration',
+      'equivalent concentration calculator',
+      'normality calculator',
+      'equivalent weight formula',
+      'n factor chemistry calculator',
+      'eq/L to molarity',
+    ],
+    seoTitle: 'Equivalent Concentration (Normality) Calculator — Free Tool',
+    seoDescription:
+      'Calculate equivalent concentration (normality, N), equivalent weight (EW), and molarity from mass, volume, molar mass & valency with worked examples.',
+    path: '/tools/chemistry/equivalent-concentration-calculator',
+    viewKey: 'tools/chemistry/equivalent-concentration-calculator',
+    workedExample: {
+      problem:
+        'Find the equivalent concentration (normality) of a solution made by dissolving 49.04 g of sulfuric acid (H₂SO₄, MM = 98.079 g/mol, n = 2) in water to a total volume of 1.00 L.',
+      steps: [
+        'Calculate equivalent weight: EW = Molar Mass / n = 98.079 / 2 = 49.04 g/eq.',
+        'Find total equivalents of H₂SO₄: eq = mass / EW = 49.04 g / 49.04 g/eq = 1.000 eq.',
+        'Divide equivalents by total volume in liters: N = 1.000 eq / 1.00 L = 1.000 N (which corresponds to 0.500 M H₂SO₄).',
+      ],
+      answer: 'Equivalent Weight = 49.04 g/eq · Equivalent Concentration = 1.000 N (0.500 M)',
+    },
+    faqs: [
+      {
+        question: 'What is equivalent concentration in chemistry?',
+        answer:
+          'Equivalent concentration—also known as Normality (N)—is the number of gram equivalents of reactive solute per liter of solution (eq/L). It is calculated as N = equivalents / Volume (L) = Molarity × n-factor.',
+      },
+      {
+        question: 'How do I find the valency or n-factor for acids, bases, and redox reactions?',
+        answer:
+          'For acids, n equals the number of replaceable H⁺ ions (HCl: n=1, H₂SO₄: n=2, H₃PO₄: n=3). For bases, n equals replaceable OH⁻ ions (Ca(OH)₂: n=2). For redox reagents, n equals electrons gained or lost per formula unit (acidic KMnO₄: n=5).',
+      },
+      {
+        question: 'How do I convert equivalent concentration (N) to molarity (M)?',
+        answer:
+          'Divide normality by the equivalence factor (n): M = N / n. For example, a 2.0 N H₂SO₄ solution (n = 2) has a molarity of 1.0 M.',
+      },
+      {
+        question: 'When should I use normality instead of molarity in titrations?',
+        answer:
+          'Normality simplifies acid-base and redox titration stoichiometry because 1 equivalent of acid always reacts completely with 1 equivalent of base (N₁V₁ = N₂V₂), eliminating separate mole-ratio steps.',
+      },
+    ],
+    serviceCta: {
+      heading: 'Stuck on a chemistry lab, titration, or normality problem?',
+      subtext:
+        'Work through equivalent weight, redox stoichiometry, and lab reports 1-on-1 with a verified university chemistry tutor.',
+      buttonLabel: 'Book a 1-on-1 Chemistry Tutor',
+      href: '/services/1-on-1-live-tutoring',
+      view: 'service-1on1',
+    },
+    compactFaqBelowTool: true,
+    relatedSlugs: [
+      'solution-concentration-converter',
+      'molarity-to-ppm-calculator',
+      'acid-base-titration-plotter',
+    ],
+  },
+  {
+    toolNumber: 32,
+    slug: 'molarity-to-ppm-calculator',
+    title: 'Molarity to ppm & mg/L Calculator',
+    heroH1: 'Molarity to ppm & mg/L Bidirectional Calculator',
+    valueProposition:
+      'Convert Molarity (M, mM, µM) to parts per million (ppm) and mg/L in either direction with instant solute molar mass presets and density correction.',
+    shortTitle: 'Molarity to ppm Calculator',
+    shortDescription:
+      'Instant M ↔ ppm ↔ mg/L converter with common chemical molar mass presets, solution density adjustment, and step-by-step formula breakdown.',
+    category: 'Chemistry',
+    subCategory: 'Solutions, Acids & Thermodynamics',
+    formulaBadge: 'ppm = M × MM × 1,000 / ρ',
+    seoKeywords: [
+      'molarity to ppm calculator',
+      'ppm to molarity calculator',
+      'molarity to mg/L converter',
+      'convert M to ppm',
+      'mM to ppm calculator',
+    ],
+    seoTitle: 'Molarity to ppm Calculator (Instant M ↔ ppm ↔ mg/L)',
+    seoDescription:
+      'Free bidirectional molarity to ppm and mg/L calculator with common molar mass presets (NaCl, Glucose, Tris, HCl), density correction & formula steps.',
+    path: '/tools/chemistry/molarity-to-ppm-calculator',
+    viewKey: 'tools/chemistry/molarity-to-ppm-calculator',
+    workedExample: {
+      problem:
+        'Convert a 0.010 M aqueous sodium chloride (NaCl, MM = 58.44 g/mol, ρ = 1.000 g/mL) solution into mg/L and parts per million (ppm).',
+      steps: [
+        'Multiply molarity by molar mass to find grams per liter: 0.010 mol/L × 58.44 g/mol = 0.5844 g/L.',
+        'Multiply by 1,000 to convert g/L to mg/L: 0.5844 g/L × 1,000 = 584.4 mg/L.',
+        'Divide mg/L by solution density (ρ = 1.000 g/mL): 584.4 / 1.000 = 584.4 ppm.',
+      ],
+      answer: '0.010 M NaCl = 584.4 mg/L = 584.4 ppm (584,400 ppb)',
+    },
+    faqs: [
+      {
+        question: 'What is the formula to convert molarity (M) to ppm?',
+        answer:
+          'For dilute aqueous solutions (ρ ≈ 1.00 g/mL), multiply molarity (mol/L) by molar mass (g/mol) and by 1,000: ppm = M × Molar Mass × 1,000. For denser solutions, divide by solution density ρ (g/mL).',
+      },
+      {
+        question: 'Is 1 mg/L always equal to 1 ppm?',
+        answer:
+          '1 mg/L equals 1 ppm (1 mg/kg) in dilute water solutions where density is 1.000 g/mL. In concentrated brines, acids, or non-aqueous solvents where density differs from 1 g/mL, ppm = (mg/L) / ρ.',
+      },
+      {
+        question: 'How do I convert ppm back to molarity (M)?',
+        answer:
+          'Multiply ppm by density ρ (g/mL) to get mg/L, then divide by (Molar Mass × 1,000): M = (ppm × ρ) / (MM × 1,000).',
+      },
+      {
+        question: 'How do I convert millimolar (mM) to ppm?',
+        answer:
+          'Since 1 mM = 10⁻³ M, the factors of 1,000 cancel out in water: ppm ≈ mM × Molar Mass (g/mol). For example, 1 mM NaCl (58.44 g/mol) is 58.44 ppm.',
+      },
+    ],
+    serviceCta: {
+      heading: 'Need help with analytical chemistry or environmental lab calculations?',
+      subtext:
+        'Review dilutions, calibration curves, and concentration conversions 1-on-1 with a verified chemistry tutor.',
+      buttonLabel: 'Book a 1-on-1 Chemistry Tutor',
+      href: '/services/1-on-1-live-tutoring',
+      view: 'service-1on1',
+    },
+    compactFaqBelowTool: true,
+    relatedSlugs: [
+      'solution-concentration-converter',
+      'equivalent-concentration-calculator',
+      'tris-buffer-calculator',
+    ],
+  },
+  {
+    toolNumber: 33,
+    slug: 'tris-buffer-calculator',
+    title: 'Tris Buffer Calculator (pH, Molarity & Lab Recipe)',
+    heroH1: 'Tris Buffer Calculator & Wet-Lab Recipe Generator',
+    valueProposition:
+      'Enter target pH, buffer concentration, final volume, and temperature to compute exact Tris base / Tris-HCl masses, HCl titration volume, and Henderson-Hasselbalch steps.',
+    shortTitle: 'Tris Buffer Calculator',
+    shortDescription:
+      'Calculate temperature-corrected Tris-HCl buffer recipes from target pH, molarity, and volume with step-by-step Henderson-Hasselbalch math.',
+    category: 'Chemistry',
+    subCategory: 'Solutions, Acids & Thermodynamics',
+    formulaBadge: 'pH = pKa(T) + log([Tris]/[Tris-H⁺])',
+    seoKeywords: [
+      'tris buffer calculator',
+      'tris hcl buffer calculator',
+      'tris base recipe calculator',
+      'henderson hasselbalch tris buffer',
+      '50 mM tris pH 8.0 recipe',
+    ],
+    seoTitle: 'Tris Buffer Calculator — pH, Molarity & Lab Prep Recipe',
+    seoDescription:
+      'Free Tris buffer calculator for biochemistry & molecular biology labs. Enter pH, concentration & volume for temperature-corrected Tris base/HCl recipes.',
+    path: '/tools/chemistry/tris-buffer-calculator',
+    viewKey: 'tools/chemistry/tris-buffer-calculator',
+    workedExample: {
+      problem:
+        'Prepare 1,000 mL (1.0 L) of 50 mM Tris-HCl buffer at pH 8.00 and 25 °C (pKa = 8.06) using Tris base (MW = 121.14 g/mol) and 1 M HCl.',
+      steps: [
+        'Calculate total moles of Tris required: n = 0.050 mol/L × 1.00 L = 0.050 mol (50 mmol).',
+        'Weigh Tris base mass: 0.050 mol × 121.14 g/mol = 6.057 g Tris base and dissolve in ~800 mL ddH₂O.',
+        'Apply Henderson-Hasselbalch: [Base]/[Acid] = 10^(8.00 − 8.06) = 0.871 → 53.4% acid fraction (26.7 mmol HCl ≈ 26.7 mL of 1 M HCl), then adjust pH to 8.00 and bring volume to 1,000 mL.',
+      ],
+      answer: '6.057 g Tris Base + ~26.7 mL of 1 M HCl → q.s. to 1,000 mL ddH₂O (pH 8.00 at 25 °C)',
+    },
+    faqs: [
+      {
+        question: 'What is the effective pH buffering range of Tris buffer?',
+        answer:
+          'Tris has a pKa of 8.06 at 25 °C, making its optimal buffering window pH 7.0 to 9.0—ideal for DNA/RNA work (TE, TAE, TBE), SDS-PAGE gels, and protein purification.',
+      },
+      {
+        question: 'Why does temperature matter when preparing Tris-HCl buffer?',
+        answer:
+          'Tris has a strong temperature coefficient (ΔpKa ≈ −0.028 per °C). A Tris buffer calibrated to pH 8.0 at 25 °C rises to roughly pH 8.59 at 4 °C and drops to ~pH 7.66 at 37 °C—always calibrate at your working temperature.',
+      },
+      {
+        question: 'Should I use Tris Base + HCl or a Tris Base + Tris-HCl solid mix?',
+        answer:
+          'Both produce chemically identical buffers at the same ionic strength. Weighing Tris base and titrating with HCl is standard when you have a calibrated pH meter, while mixing Tris base + Tris-HCl solids gives a quick close starting point before final verification.',
+      },
+      {
+        question: 'Why should you avoid DEPC treatment or silver-chloride single-junction electrodes with Tris?',
+        answer:
+          'Tris contains a primary amine that reacts with DEPC (inactivating it) and can precipitate silver salts inside single-junction Ag/AgCl pH electrodes—use a double-junction or calomel pH probe.',
+      },
+    ],
+    serviceCta: {
+      heading: 'Stuck on biochemistry buffer design or pH equilibrium homework?',
+      subtext:
+        'Work through Henderson-Hasselbalch derivations, ionic strength, and lab prep 1-on-1 with a PhD chemistry tutor.',
+      buttonLabel: 'Book a 1-on-1 Chemistry Tutor',
+      href: '/services/1-on-1-live-tutoring',
+      view: 'service-1on1',
+    },
+    compactFaqBelowTool: true,
+    relatedSlugs: [
+      'ph-buffer-calculator',
+      'solution-concentration-converter',
+      'molarity-to-ppm-calculator',
+    ],
   },
 ];
 

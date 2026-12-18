@@ -16,6 +16,7 @@ import {
   getGlobalDeliverablesForCourse,
   isKnownGlobalUniCourse,
 } from '../data/globalUniversityCoursesCatalog';
+import { UniversityHelpCtaBox } from './UniversityHelpCtaBox';
 
 function getDefaultPhoneIso(country: CountryRegion): string {
   switch (country) {
@@ -205,7 +206,7 @@ export default function UniversityHubPage({
       {/* 1. Sticky Top Breadcrumb Bar */}
       <nav
         aria-label="Breadcrumb"
-        className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30"
+        className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 relative lg:sticky lg:top-20 z-30"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2">
           <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-slate-500">
@@ -233,7 +234,7 @@ export default function UniversityHubPage({
                 }}
                 className="hover:text-orange-650 font-medium transition-colors"
               >
-                My University
+                Universities
               </a>
             </li>
             <li className="text-slate-300" aria-hidden="true">
@@ -257,7 +258,7 @@ export default function UniversityHubPage({
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left 6 Cols */}
-            <div className="lg:col-span-6 space-y-6 text-left">
+            <div className="lg:col-span-6 min-w-0 space-y-6 text-left">
               <div className="flex flex-wrap items-center gap-3">
                 <div
                   className={`w-11 h-11 rounded-xl ${uni.logoAccent} text-white flex flex-col items-center justify-center shadow-xs select-none shrink-0`}
@@ -498,6 +499,13 @@ export default function UniversityHubPage({
 
       {/* 3. Main Editorial Body */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-16">
+        <UniversityHelpCtaBox
+          contextLabel={uni.name}
+          universityName={uni.name}
+          sourcePath={`/myuniversity/${uni.slug}`}
+          onNavigate={onNavigate}
+        />
+
         {/* Quick Navigation Card */}
         <nav
           aria-label={`${uni.name} Quick Navigation`}
@@ -993,7 +1001,7 @@ export default function UniversityHubPage({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-            <div className="md:col-span-6 space-y-3">
+            <div className="md:col-span-6 min-w-0 space-y-3">
               <h3 className="font-display text-base sm:text-lg font-bold text-slate-900">
                 5-Step {uni.shortName} Online Enrollment
               </h3>
@@ -1004,11 +1012,11 @@ export default function UniversityHubPage({
               </ol>
             </div>
 
-            <div className="md:col-span-6">
+            <div className="md:col-span-6 min-w-0">
               <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 mb-3">
                 {profile.gradingScaleHeading}
               </h3>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="w-full overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
                   <thead className="bg-slate-900 text-white">
                     <tr>

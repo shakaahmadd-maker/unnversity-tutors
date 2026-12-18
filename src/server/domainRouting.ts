@@ -20,7 +20,7 @@ const UNIVERSITY_HUB_SLUG_SET = new Set<string>(UNIVERSITIES_DATA.map((u) => u.s
 
 export const CANONICAL_MAIN_SITE_ORIGIN = 'https://university-tutors.com';
 export const API_SUBDOMAIN_HOST = 'api.university-tutors.com';
-export const API_ROBOTS_TAG_HEADER = 'noindex, nofollow, noarchive';
+export const API_ROBOTS_TAG_HEADER = 'noindex, nofollow';
 
 const COUNTRY_TUTORING_PATH_SET = new Set<string>(
   Object.values(COUNTRY_ONLINE_TUTORING_PAGES).map((entry) => entry.path.toLowerCase())
@@ -53,9 +53,11 @@ const STATIC_MAIN_WEBSITE_PATHS = new Set<string>([
   '/myuniversity',
   '/myuniversity/university-of-phoenix',
   '/myuniversity/university-of-phoenix/ldr-531',
+  '/myuniversity/massey-university-distance-learning',
   '/universities',
   '/universities/university-of-phoenix',
   '/universities/university-of-phoenix/ldr-531',
+  '/universities/massey-university-distance-learning',
   '/de/online-nachhilfe',
   '/fr/soutien-universitaire',
   '/ar/online-tutoring',
@@ -197,7 +199,10 @@ export function isApiOrUploadPath(reqPath: string): boolean {
     clean.startsWith('/api/') ||
     clean === '/uploads' ||
     clean.startsWith('/uploads/') ||
-    clean === '/health'
+    clean === '/health' ||
+    clean === '/healthz' ||
+    clean === '/webhook' ||
+    clean.startsWith('/webhooks/')
   );
 }
 
@@ -399,10 +404,13 @@ export function buildCanonicalMainSiteRedirectUrl(reqPath: string, _originalUrl 
 }
 
 /**
- * Evaluates a main-site GET/HEAD request and returns a canonical 301 redirect target URL
- * when host (www.), duplicate slashes, trailing slashes, uppercase letters, legacy/alias routes,
- * or malformed query parameters (newlines, raw spaces, slashes, %26, redundant ?page=1,
- * or unused ?subject= on /get-a-quote) need consolidation.
+ * Evaluates a main-site request and returns a canonical 301 redirect target URL when:
+ *  1. Host is www.university-tutors.com -> strictly 301 to https://university-tutors.com/*
+ *     preserving full path and query string in a single hop (resolving trailing slash / alias
+ *     on public HTML routes in the same hop so no 2-hop redirect chains occur).
+ *  2. Scheme is insecure http:// on university-tutors.com behind Traefik/proxy -> https://.
+ *  3. Apex path has duplicate slashes, trailing slashes, uppercase letters, legacy aliases,
+ *     or malformed query bloat.
  * Returns null when the request is already canonical or should bypass redirects.
  */
 export function resolveCanonicalMainSiteRedirect(req: express.Request): string | null {
@@ -413,21 +421,15 @@ export function resolveCanonicalMainSiteRedirect(req: express.Request): string |
 
   const host = getNormalizedRequestHost(req);
   const isWwwHost = host === 'www.university-tutors.com';
+  const forwardedProto = readFirstHeaderValue(req.headers['x-forwarded-proto']).toLowerCase();
+  const isApexInsecureHttp = host === 'university-tutors.com' && forwardedProto === 'http';
 
-  // Never redirect API, uploads, static assets, dev bundler internals, well-known, or case-sensitive /v/:code verification links
   const lowerRaw = rawPath.toLowerCase();
-  const isCrawlerMetadataFile =
-    lowerRaw === '/robots.txt' ||
-    lowerRaw === '/sitemap.xml' ||
-    lowerRaw === '/llms.txt' ||
-    /^\/sitemap-\d+\.xml$/i.test(lowerRaw);
+  const rawOriginal = String(req.originalUrl || '');
+  const qIdx = rawOriginal.indexOf('?');
+  const rawQuerySuffix = qIdx >= 0 ? rawOriginal.slice(qIdx).split('#')[0].replace(/[\r\n\0]/g, '') : '';
 
-  if (isCrawlerMetadataFile) {
-    // Consolidate www.university-tutors.com/sitemap.xml (and robots/llms) to apex host
-    return isWwwHost ? `${CANONICAL_MAIN_SITE_ORIGIN}${lowerRaw}` : null;
-  }
-
-  if (
+  const isBypassStaticOrSystemPath =
     isApiOrUploadPath(lowerRaw) ||
     lowerRaw.startsWith('/assets/') ||
     lowerRaw.startsWith('/.well-known/') ||
@@ -435,17 +437,38 @@ export function resolveCanonicalMainSiteRedirect(req: express.Request): string |
     lowerRaw.startsWith('/src/') ||
     lowerRaw.startsWith('/node_modules/') ||
     lowerRaw.startsWith('/v/') ||
-    /\.[a-z0-9]{1,8}$/i.test(lowerRaw)
-  ) {
+    /\.[a-z0-9]{1,8}$/i.test(lowerRaw);
+
+  // 1. Strict www.university-tutors.com/* -> https://university-tutors.com/* (301 permanent, preserving full path + query)
+  if (isWwwHost) {
+    if (isApiOrUploadPath(lowerRaw)) {
+      return null;
+    }
+    const targetPath = isBypassStaticOrSystemPath ? rawPath.replace(/\/{2,}/g, '/') || '/' : canonicalizePublicPath(rawPath);
+    return `${CANONICAL_MAIN_SITE_ORIGIN}${targetPath}${rawQuerySuffix}`;
+  }
+
+  // 2. Apex crawler metadata files bypass path-rewriting unless insecure HTTP
+  const isCrawlerMetadataFile =
+    lowerRaw === '/robots.txt' ||
+    lowerRaw === '/sitemap.xml' ||
+    lowerRaw === '/llms.txt' ||
+    /^\/sitemap-\d+\.xml$/i.test(lowerRaw);
+
+  if (isCrawlerMetadataFile) {
+    return isApexInsecureHttp ? `${CANONICAL_MAIN_SITE_ORIGIN}${lowerRaw}` : null;
+  }
+
+  // 3. Never rewrite API, uploads, static assets, dev bundler internals, well-known, or /v/:code verification links
+  if (isBypassStaticOrSystemPath) {
+    if (isApexInsecureHttp && !isApiOrUploadPath(lowerRaw)) {
+      return `${CANONICAL_MAIN_SITE_ORIGIN}${rawPath}${rawQuerySuffix}`;
+    }
     return null;
   }
 
   const normalizedPath = canonicalizePublicPath(rawPath);
   const pathChanged = normalizedPath !== rawPath;
-
-  const rawOriginal = String(req.originalUrl || '');
-  const qIdx = rawOriginal.indexOf('?');
-  const rawQuerySuffix = qIdx >= 0 ? rawOriginal.slice(qIdx).split('#')[0] : '';
 
   let cleanQuerySuffix = '';
   let queryChanged = false;
@@ -471,11 +494,11 @@ export function resolveCanonicalMainSiteRedirect(req: express.Request): string |
     }
   }
 
-  if (!isWwwHost && !pathChanged && !queryChanged) {
+  if (!isApexInsecureHttp && !pathChanged && !queryChanged) {
     return null;
   }
 
-  if (isWwwHost) {
+  if (isApexInsecureHttp) {
     return `${CANONICAL_MAIN_SITE_ORIGIN}${normalizedPath}${cleanQuerySuffix}`;
   }
   return `${normalizedPath}${cleanQuerySuffix}`;

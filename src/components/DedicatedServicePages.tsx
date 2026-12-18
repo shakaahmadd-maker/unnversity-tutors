@@ -81,7 +81,7 @@ export default function DedicatedServicePages({
         </nav>
 
         {/* Quick-Jump Dedicated Services Switcher */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full sm:flex-wrap">
           {DEDICATED_SERVICE_ROUTES.map((route) => {
             const isActive = route.id === serviceId;
             return (
@@ -93,7 +93,7 @@ export default function DedicatedServicePages({
                   e.preventDefault();
                   onNavigate(route.view);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   isActive
                     ? 'bg-orange-600 text-white shadow-xs'
                     : 'bg-slate-100 text-slate-700 hover:bg-orange-50 hover:text-orange-700'
@@ -142,22 +142,22 @@ export default function DedicatedServicePages({
                   e.preventDefault();
                   onNavigate(route.view);
                 }}
-                className="bg-white rounded-2xl border border-slate-200 hover:border-orange-400 hover:shadow-md p-6 transition-all flex flex-col justify-between group"
+                className="bg-white rounded-2xl border border-slate-200 hover:border-orange-400 hover:shadow-md p-5 sm:p-6 transition-all flex flex-col justify-between group min-w-0"
               >
-                <div>
+                <div className="min-w-0">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                     Dedicated Service
                   </span>
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors mt-1">
+                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-orange-600 transition-colors mt-1 break-words">
                     {route.label}
                   </h3>
-                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                  <p className="text-sm text-slate-600 mt-2 leading-relaxed break-words">
                     {route.seoDescription}
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-800 group-hover:text-orange-600">
-                  <span>{route.path}</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-slate-800 group-hover:text-orange-600">
+                  <span className="truncate min-w-0">{route.path}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
                 </div>
               </a>
             ))}

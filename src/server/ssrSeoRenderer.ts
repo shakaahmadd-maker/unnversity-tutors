@@ -27,6 +27,20 @@ import {
   getGlobalUniCourse,
   getGlobalUniDeliverable,
 } from '../data/globalUniversityCoursesCatalog';
+import {
+  MASSEY_DISTANCE_FAQS,
+  MASSEY_DISTANCE_PAPERS,
+  MASSEY_DISTANCE_SEO,
+} from '../data/masseyDistanceLearningData';
+import {
+  buildSaraWhatsAppUrl,
+  buildUniversityBreadcrumbSchema,
+  buildUniversityCourseSeoMeta,
+  buildUniversityDeliverableSeoMeta,
+  buildUniversityHubSeoMeta,
+  getRelevantToolsForUniversityContext,
+  hasUniversityDuplicateQueryParams,
+} from '../utils/universitySeo';
 import type { RegionalSeoKeywordClusters } from '../components/RegionalSeoKeywordsSection';
 
 export const CANONICAL_BASE_URL = 'https://university-tutors.com';
@@ -253,6 +267,37 @@ function renderFaqSectionHtml(heading: string, faqs: Array<{ q: string; a: strin
           </div>`
           )
           .join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderUniversityHelpCtaHtml(params: {
+  contextLabel: string;
+  universityName: string;
+  sourcePath: string;
+  courseCode?: string;
+  courseTitle?: string;
+  department?: string;
+}): string {
+  const saraUrl = buildSaraWhatsAppUrl(params.contextLabel, params.sourcePath);
+  const tools = getRelevantToolsForUniversityContext({
+    universityName: params.universityName,
+    courseCode: params.courseCode,
+    courseTitle: params.courseTitle,
+    department: params.department,
+  });
+  return `
+    <section class="preboot-section">
+      <h2>Need help with ${escapeHtml(params.contextLabel)}?</h2>
+      <p>Chat with Sara on WhatsApp for instant rubric guidance, book a 1-on-1 specialist tutor, or use our free student calculators.</p>
+      <div class="preboot-cta-row">
+        <a href="${escapeHtml(saraUrl)}" class="preboot-btn-primary" rel="noopener noreferrer">Chat with Sara on WhatsApp</a>
+        <a href="/services/1-on-1-live-tutoring" class="preboot-btn-secondary">Book 1-on-1 Tutoring</a>
+        <a href="/services/assignment-guidance" class="preboot-btn-secondary">Assignment Support</a>
+      </div>
+      <div class="preboot-links-wrap">
+        ${tools.map((t) => `<a href="${escapeHtml(t.href)}">${escapeHtml(t.label)}</a>`).join('')}
       </div>
     </section>
   `;
@@ -2089,6 +2134,27 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           { name: toolMeta.title, url: canonicalUrl },
         ]);
 
+        const toolH1 = toolMeta.h1 || toolMeta.title;
+        const toolLead = toolMeta.valueProp || toolMeta.seoDescription;
+        const mappedFaqs = toolMeta.faqs?.length
+          ? toolMeta.faqs.map((f) => ({ q: f.question, a: f.answer }))
+          : [];
+        const toolStructuredData: Record<string, any>[] = [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebApplication',
+            name: toolH1,
+            url: canonicalUrl,
+            applicationCategory: 'EducationalApplication',
+            operatingSystem: 'All',
+            description: toolMeta.seoDescription,
+            ...(toolMeta.keywords?.length ? { keywords: toolMeta.keywords.join(', ') } : {}),
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          },
+          breadcrumbSchema,
+          ...(mappedFaqs.length ? [buildFaqSchema(mappedFaqs)] : []),
+        ];
+
         seo = {
           statusCode: 200,
           title: toolMeta.seoTitle,
@@ -2098,26 +2164,22 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           robots: INDEX_FOLLOW_DIRECTIVE,
           ogType: 'website',
           ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
-          structuredData: [
-            {
-              '@context': 'https://schema.org',
-              '@type': 'WebApplication',
-              name: toolMeta.title,
-              url: canonicalUrl,
-              applicationCategory: 'EducationalApplication',
-              operatingSystem: 'All',
-              description: toolMeta.seoDescription,
-              ...(toolMeta.keywords?.length ? { keywords: toolMeta.keywords.join(', ') } : {}),
-              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-            },
-            breadcrumbSchema,
-          ],
+          structuredData: toolStructuredData,
           mainHtml: `
             <article class="preboot-article">
               <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/tools">Free Tools</a>${categoryHub.path !== '/tools' ? ` / <a href="${escapeHtml(categoryHub.path)}">${escapeHtml(toolMeta.category)}</a>` : ''} / <span>${escapeHtml(toolMeta.title)}</span></nav>
-              <h1>${escapeHtml(toolMeta.title)}</h1>
-              <p class="preboot-lead">${escapeHtml(toolMeta.seoDescription)}</p>
-              <p>${escapeHtml(toolMeta.summary)}</p>
+              <h1>${escapeHtml(toolH1)}</h1>
+              <p class="preboot-lead">${escapeHtml(toolLead)}</p>
+              ${
+                mappedFaqs.length
+                  ? renderFaqSectionHtml('Frequently Asked Questions', mappedFaqs)
+                  : `<p>${escapeHtml(toolMeta.summary)}</p>`
+              }
+              ${
+                toolMeta.serviceCta
+                  ? `<section class="preboot-section"><h2>${escapeHtml(toolMeta.serviceCta.heading)}</h2><p>${escapeHtml(toolMeta.serviceCta.subtext)}</p><p><a href="${escapeHtml(toolMeta.serviceCta.href)}">${escapeHtml(toolMeta.serviceCta.buttonLabel)}</a></p></section>`
+                  : ''
+              }
               ${
                 toolMeta.keywords?.length
                   ? `<section class="preboot-section"><h2>Relevant Search Topics</h2><p>${toolMeta.keywords.map((k) => escapeHtml(k)).join(' · ')}</p></section>`
@@ -2129,6 +2191,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
                   <a href="/tools">All Student Tools</a>
                   <a href="${escapeHtml(categoryHub.path)}">${escapeHtml(categoryHub.label)}</a>
                   <a href="/services/1-on-1-live-tutoring">1-on-1 Live Tutoring</a>
+                  <a href="/services/assignment-guidance">Assignment Guidance</a>
                   <a href="/tutors">Find a ${escapeHtml(toolMeta.category)} Tutor</a>
                   ${related.map((r) => `<a href="${escapeHtml(r.path)}">${escapeHtml(r.title)}</a>`).join('')}
                 </div>
@@ -2194,27 +2257,11 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       },
       '/myuniversity': {
         canonicalPath: '/myuniversity',
-        title: 'Online Universities & Coursework Support Directory | University Tutors',
+        title: 'Universities Directory: Coursework Help, Tutoring & Assignment Support',
         description:
-          'Explore syllabus-aligned tutoring, Blackboard & Canvas coursework mentoring, and accelerated exam preparation for leading online universities.',
-        h1: 'Online Universities & Accelerated Coursework Support Hub',
-        body: 'Dedicated 1-on-1 tutoring and milestone guidance tailored to working adults enrolled in accelerated 5-, 6-, and 8-week online university degree programs.',
-      },
-      '/myuniversity/university-of-phoenix': {
-        canonicalPath: '/myuniversity/university-of-phoenix',
-        title: 'University of Phoenix Online Tutoring & Coursework Help | University Tutors',
-        description:
-          'Syllabus-aligned 1-on-1 tutoring, Blackboard Ultra rubric guidance, and Learning Team support across 80+ University of Phoenix online courses including LDR/531, QRB/501, FIN/571, and ACC/561.',
-        h1: 'University of Phoenix Online Tutoring & Coursework Guide',
-        body: 'Structured 1-on-1 academic mentorship for University of Phoenix undergraduate and MBA students covering Blackboard Ultra rubrics, APA 7th papers, Learning Teams, and signature assessments.',
-      },
-      '/myuniversity/university-of-phoenix/ldr-531': {
-        canonicalPath: '/myuniversity/university-of-phoenix/ldr-531',
-        title: 'University of Phoenix LDR/531 Organizational Leadership Tutoring | University Tutors',
-        description:
-          'Complete 6-week LDR/531 Organizational Leadership syllabus walkthrough, APA 7th paper guidance, Kotter change project support, and final exam preparation.',
-        h1: 'University of Phoenix LDR/531 — Organizational Leadership Course Guide & Tutoring',
-        body: 'Master all 6 weeks of LDR/531 (Organizational Leadership) with vetted MBA mentors covering DISC assessments, leadership comparisons, Kotter’s 8-step change model, and final exam review.',
+          'Find your university for 1-on-1 coursework help, tutoring & assignment support across 54+ online universities, Canvas, Blackboard & Moodle courses.',
+        h1: 'Online Universities: Coursework Help, Tutoring & Assignment Support',
+        body: 'Dedicated 1-on-1 tutoring and milestone guidance tailored to students enrolled in accelerated 5-, 6-, and 8-week online university degree programs.',
       },
       '/privacy': {
         canonicalPath: '/privacy',
@@ -2253,17 +2300,23 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     const staticMatch = staticRoutes[lowerPath];
     if (staticMatch) {
       const canonicalUrl = `${CANONICAL_BASE_URL}${staticMatch.canonicalPath}`;
-      const breadcrumbSchema = buildBreadcrumbSchema([
-        { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-        { name: staticMatch.h1, url: canonicalUrl },
-      ]);
+      const isUniVariantQuery =
+        lowerPath === '/myuniversity' && hasUniversityDuplicateQueryParams(queryParams);
+      const isNoindexQuery = isFilteredQuery || isUniVariantQuery;
+      const breadcrumbSchema =
+        lowerPath === '/myuniversity'
+          ? buildUniversityBreadcrumbSchema({})
+          : buildBreadcrumbSchema([
+              { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
+              { name: staticMatch.h1, url: canonicalUrl },
+            ]);
       seo = {
         statusCode: 200,
         title: staticMatch.title,
         description: staticMatch.description,
         canonicalUrl,
-        robots: isFilteredQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
-        xRobotsTag: isFilteredQuery ? 'noindex, follow' : undefined,
+        robots: isNoindexQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+        xRobotsTag: isNoindexQuery ? 'noindex, follow' : undefined,
         ogType: 'website',
         ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
         structuredData: [
@@ -2278,7 +2331,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         ],
         mainHtml: `
           <article class="preboot-article">
-            <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <span>${escapeHtml(staticMatch.h1)}</span></nav>
+            <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <span>${escapeHtml(lowerPath === '/myuniversity' ? 'Universities' : staticMatch.h1)}</span></nav>
             <h1>${escapeHtml(staticMatch.h1)}</h1>
             <p class="preboot-lead">${escapeHtml(staticMatch.description)}</p>
             <p>${escapeHtml(staticMatch.body)}</p>
@@ -2293,7 +2346,94 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       };
     }
 
-    // 8b. Dynamic 54-University Hub Pages (/myuniversity/{slug})
+    const isUniDuplicateQuery =
+      isFilteredQuery || hasUniversityDuplicateQueryParams(queryParams);
+
+    // 8a-ii. Dedicated Massey University Distance Learning landing page
+    if (!seo && lowerPath === MASSEY_DISTANCE_SEO.path) {
+      const canonicalPath = MASSEY_DISTANCE_SEO.path;
+      const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
+      const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+        universityName: 'Massey University Distance Learning',
+        universitySlug: 'massey-university-distance-learning',
+      });
+      const faqSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: MASSEY_DISTANCE_FAQS.map((f) => ({
+          '@type': 'Question',
+          name: f.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: f.answer,
+          },
+        })),
+      };
+      seo = {
+        statusCode: 200,
+        title: MASSEY_DISTANCE_SEO.title,
+        description: MASSEY_DISTANCE_SEO.description,
+        canonicalUrl,
+        robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+        xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
+        ogType: 'website',
+        ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
+        structuredData: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: MASSEY_DISTANCE_SEO.h1,
+            url: canonicalUrl,
+            description: MASSEY_DISTANCE_SEO.description,
+            about: {
+              '@type': 'CollegeOrUniversity',
+              name: 'Massey University',
+            },
+          },
+          breadcrumbSchema,
+          faqSchema,
+        ],
+        mainHtml: `
+          <article class="preboot-article">
+            <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <span>Massey University Distance Learning</span></nav>
+            <h1>${escapeHtml(MASSEY_DISTANCE_SEO.h1)}</h1>
+            <p class="preboot-lead">${escapeHtml(MASSEY_DISTANCE_SEO.lead)}</p>
+            ${renderUniversityHelpCtaHtml({
+              contextLabel: 'Massey University Distance Learning',
+              universityName: 'Massey University',
+              sourcePath: canonicalPath,
+            })}
+            <h2>Common Massey Distance Learning Papers</h2>
+            <ul>
+              ${MASSEY_DISTANCE_PAPERS.map(
+                (p) =>
+                  `<li><a href="${escapeHtml(p.href || '/myuniversity/massey-university')}">${escapeHtml(p.code)} — ${escapeHtml(p.title)}</a> (${escapeHtml(p.college)}): ${escapeHtml(p.deliverables)}</li>`
+              ).join('')}
+            </ul>
+            <h2>Free Study Tools for Massey Distance Students</h2>
+            <ul>
+              <li><a href="/tools/university-grade-converter">University Grade &amp; GPA Converter</a></li>
+              <li><a href="/tools/citation-generator">APA 7th Citation Generator</a></li>
+              <li><a href="/tools/math/hypothesis-testing-suite">Hypothesis Testing Suite</a></li>
+              <li><a href="/tools/chemistry/equivalent-concentration-calculator">Equivalent Concentration Calculator</a></li>
+              <li><a href="/tools/chemistry/molarity-to-ppm-calculator">Molarity to ppm Calculator</a></li>
+              <li><a href="/tools/chemistry/tris-buffer-calculator">Tris Buffer Calculator</a></li>
+            </ul>
+            <h2>Frequently Asked Questions</h2>
+            ${MASSEY_DISTANCE_FAQS.map(
+              (f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`
+            ).join('')}
+            <div class="preboot-cta-row">
+              <a href="/services/1-on-1-live-tutoring" class="preboot-btn-primary">Book a 1-on-1 Massey Tutor</a>
+              <a href="/myuniversity/massey-university" class="preboot-btn-secondary">Full Massey Course Hub</a>
+              <a href="/get-a-quote" class="preboot-btn-secondary">Request a Coursework Quote</a>
+            </div>
+          </article>
+        `,
+      };
+    }
+
+    // 8b. Dynamic 54-University Hub Pages (/myuniversity/{slug}, including university-of-phoenix)
     if (!seo && /^\/myuniversity\/([a-z0-9-]+)$/.test(lowerPath)) {
       const uniSlug = lowerPath.slice('/myuniversity/'.length);
       const hubProfile = getUniversityHubProfile(uniSlug);
@@ -2301,22 +2441,25 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         const u = hubProfile.university;
         const canonicalPath = `/myuniversity/${u.slug}`;
         const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
-        const courseCodesStr = u.popularCourses.slice(0, 4).map((c) => c.code).join(', ');
-        const pageTitle = `${u.name} Online Tutoring & Coursework Help | University Tutors`;
-        const pageDesc = `Syllabus-aligned 1-on-1 tutoring, ${u.lmsPlatform} rubric guidance, and assignment support across ${u.totalSupportedCourses}+ ${u.shortName} courses including ${courseCodesStr}.`;
-        const h1 = `${u.name} Online Tutoring & Coursework Help`;
-        const breadcrumbSchema = buildBreadcrumbSchema([
-          { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-          { name: 'My University', url: `${CANONICAL_BASE_URL}/myuniversity` },
-          { name: u.name, url: canonicalUrl },
-        ]);
+        const hubSeo = buildUniversityHubSeoMeta({
+          universityName: u.name,
+          shortName: u.shortName,
+          lmsPlatform: u.lmsPlatform,
+          totalSupportedCourses: u.totalSupportedCourses,
+          popularCourseCodes: u.popularCourses.map((c) => c.code),
+        });
+        const h1 = `${u.name} Coursework Help, Tutoring & Assignment Support`;
+        const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+          universityName: u.name,
+          universitySlug: u.slug,
+        });
         seo = {
           statusCode: 200,
-          title: pageTitle,
-          description: pageDesc,
+          title: hubSeo.title,
+          description: hubSeo.description,
           canonicalUrl,
-          robots: isFilteredQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
-          xRobotsTag: isFilteredQuery ? 'noindex, follow' : undefined,
+          robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+          xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
           ogType: 'website',
           ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
           structuredData: [
@@ -2325,7 +2468,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
               '@type': 'WebPage',
               name: h1,
               url: canonicalUrl,
-              description: pageDesc,
+              description: hubSeo.description,
               about: {
                 '@type': 'CollegeOrUniversity',
                 name: u.name,
@@ -2335,9 +2478,14 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           ],
           mainHtml: `
             <article class="preboot-article">
-              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">My University</a> / <span>${escapeHtml(u.name)}</span></nav>
+              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <span>${escapeHtml(u.name)}</span></nav>
               <h1>${escapeHtml(h1)}</h1>
-              <p class="preboot-lead">${escapeHtml(pageDesc)}</p>
+              <p class="preboot-lead">${escapeHtml(hubSeo.description)}</p>
+              ${renderUniversityHelpCtaHtml({
+                contextLabel: u.name,
+                universityName: u.name,
+                sourcePath: canonicalPath,
+              })}
               <p>${escapeHtml(hubProfile.overviewParagraphs[0])}</p>
               <div class="preboot-cta-row">
                 <a href="/myuniversity" class="preboot-btn-primary">Browse All ${UNIVERSITIES_DATA.length} Universities</a>
@@ -2350,39 +2498,41 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       }
     }
 
-    // 8c. Tier-2 University of Phoenix Course Pages (/myuniversity/university-of-phoenix/{courseSlug})
+    // 8c. Tier-2 University of Phoenix Course Pages (/myuniversity/university-of-phoenix/{courseSlug}, incl. ldr-531)
     if (!seo && /^\/myuniversity\/university-of-phoenix\/([a-z0-9-]+)$/.test(lowerPath)) {
       const courseSlug = lowerPath.slice('/myuniversity/university-of-phoenix/'.length);
-      const uopCourse = getUopTier2Course(courseSlug);
-      if (uopCourse) {
-        const canonicalPath = `/myuniversity/university-of-phoenix/${uopCourse.slug}`;
+      if (courseSlug === 'ldr-531') {
+        const canonicalPath = '/myuniversity/university-of-phoenix/ldr-531';
         const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
-        const pageTitle = `University of Phoenix ${uopCourse.code} ${uopCourse.title} Tutoring | University Tutors`;
-        const pageDesc = clipMetaDescription(uopCourse.heroSubcopy);
-        const h1 = `University of Phoenix ${uopCourse.code} ${uopCourse.title} Coursework & Tutoring Help`;
-        const breadcrumbSchema = buildBreadcrumbSchema([
-          { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-          { name: 'My University', url: `${CANONICAL_BASE_URL}/myuniversity` },
-          { name: 'University of Phoenix', url: `${CANONICAL_BASE_URL}/myuniversity/university-of-phoenix` },
-          { name: `${uopCourse.code} ${uopCourse.title}`, url: canonicalUrl },
-        ]);
-        const faqSchema = buildFaqSchema(uopCourse.faqs);
+        const courseSeo = buildUniversityCourseSeoMeta({
+          universityName: 'University of Phoenix',
+          courseCode: 'LDR/531',
+          courseTitle: 'Organizational Leadership',
+          lmsPlatform: 'Blackboard Ultra',
+        });
+        const h1 = 'University of Phoenix LDR/531 Organizational Leadership Coursework Help & Tutoring';
+        const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+          universityName: 'University of Phoenix',
+          universitySlug: 'university-of-phoenix',
+          courseLabel: 'LDR/531 Organizational Leadership',
+          courseSlug: 'ldr-531',
+        });
         seo = {
           statusCode: 200,
-          title: pageTitle,
-          description: pageDesc,
+          title: courseSeo.title,
+          description: courseSeo.description,
           canonicalUrl,
-          robots: isFilteredQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
-          xRobotsTag: isFilteredQuery ? 'noindex, follow' : undefined,
+          robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+          xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
           ogType: 'website',
           ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
           structuredData: [
             {
               '@context': 'https://schema.org',
               '@type': 'Course',
-              name: `${uopCourse.code}: ${uopCourse.title}`,
-              courseCode: uopCourse.code,
-              description: pageDesc,
+              name: 'LDR/531: Organizational Leadership',
+              courseCode: 'LDR/531',
+              description: courseSeo.description,
               url: canonicalUrl,
               provider: {
                 '@type': 'CollegeOrUniversity',
@@ -2390,29 +2540,96 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
               },
             },
             breadcrumbSchema,
-            faqSchema,
           ],
           mainHtml: `
             <article class="preboot-article">
-              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">My University</a> / <a href="/myuniversity/university-of-phoenix">University of Phoenix</a> / <span>${escapeHtml(uopCourse.code)} ${escapeHtml(uopCourse.title)}</span></nav>
+              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/university-of-phoenix">University of Phoenix</a> / <span>LDR/531 Organizational Leadership</span></nav>
               <h1>${escapeHtml(h1)}</h1>
-              <p class="preboot-lead">${escapeHtml(uopCourse.heroSubcopy)}</p>
-              <p>${escapeHtml(uopCourse.overviewParagraph1)}</p>
-              <section class="preboot-section">
-                <h2>${escapeHtml(uopCourse.code)} Assignment, Lab &amp; Exam Guides</h2>
-                <div class="preboot-links-wrap">
-                  ${uopCourse.subpages
-                    .map(
-                      (sub) =>
-                        `<a href="/myuniversity/university-of-phoenix/${escapeHtml(uopCourse.slug)}/${escapeHtml(sub.slug)}">${escapeHtml(sub.title)}</a>`
-                    )
-                    .join('')}
-                </div>
-              </section>
-              ${renderFaqSectionHtml(`FAQs for University of Phoenix ${uopCourse.code} Students`, uopCourse.faqs)}
+              <p class="preboot-lead">${escapeHtml(courseSeo.description)}</p>
+              ${renderUniversityHelpCtaHtml({
+                contextLabel: 'University of Phoenix LDR/531',
+                universityName: 'University of Phoenix',
+                sourcePath: canonicalPath,
+                courseCode: 'LDR/531',
+                courseTitle: 'Organizational Leadership',
+              })}
+              <p>Master all 6 weeks of LDR/531 (Organizational Leadership) with vetted MBA mentors covering DISC assessments, leadership comparisons, Kotter’s 8-step change model, and final exam review.</p>
             </article>
           `,
         };
+      } else {
+        const uopCourse = getUopTier2Course(courseSlug);
+        if (uopCourse) {
+          const canonicalPath = `/myuniversity/university-of-phoenix/${uopCourse.slug}`;
+          const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
+          const courseSeo = buildUniversityCourseSeoMeta({
+            universityName: 'University of Phoenix',
+            courseCode: uopCourse.code,
+            courseTitle: uopCourse.title,
+            lmsPlatform: 'Blackboard Ultra',
+          });
+          const h1 = `University of Phoenix ${uopCourse.code} ${uopCourse.title} Coursework Help & Tutoring`;
+          const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+            universityName: 'University of Phoenix',
+            universitySlug: 'university-of-phoenix',
+            courseLabel: `${uopCourse.code} ${uopCourse.title}`,
+            courseSlug: uopCourse.slug,
+          });
+          const faqSchema = buildFaqSchema(uopCourse.faqs);
+          seo = {
+            statusCode: 200,
+            title: courseSeo.title,
+            description: courseSeo.description,
+            canonicalUrl,
+            robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+            xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
+            ogType: 'website',
+            ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
+            structuredData: [
+              {
+                '@context': 'https://schema.org',
+                '@type': 'Course',
+                name: `${uopCourse.code}: ${uopCourse.title}`,
+                courseCode: uopCourse.code,
+                description: courseSeo.description,
+                url: canonicalUrl,
+                provider: {
+                  '@type': 'CollegeOrUniversity',
+                  name: 'University of Phoenix',
+                },
+              },
+              breadcrumbSchema,
+              faqSchema,
+            ],
+            mainHtml: `
+              <article class="preboot-article">
+                <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/university-of-phoenix">University of Phoenix</a> / <span>${escapeHtml(uopCourse.code)} ${escapeHtml(uopCourse.title)}</span></nav>
+                <h1>${escapeHtml(h1)}</h1>
+                <p class="preboot-lead">${escapeHtml(uopCourse.heroSubcopy)}</p>
+                ${renderUniversityHelpCtaHtml({
+                  contextLabel: `University of Phoenix ${uopCourse.code}`,
+                  universityName: 'University of Phoenix',
+                  sourcePath: canonicalPath,
+                  courseCode: uopCourse.code,
+                  courseTitle: uopCourse.title,
+                })}
+                <p>${escapeHtml(uopCourse.overviewParagraph1)}</p>
+                <section class="preboot-section">
+                  <h2>${escapeHtml(uopCourse.code)} Assignment, Lab &amp; Exam Guides</h2>
+                  <div class="preboot-links-wrap">
+                    ${uopCourse.subpages
+                      .map(
+                        (sub) =>
+                          `<a href="/myuniversity/university-of-phoenix/${escapeHtml(uopCourse.slug)}/${escapeHtml(sub.slug)}">${escapeHtml(sub.title)}</a>`
+                      )
+                      .join('')}
+                  </div>
+                </section>
+                ${renderFaqSectionHtml(`FAQs for University of Phoenix ${uopCourse.code} Students`, uopCourse.faqs)}
+              </article>
+            `,
+          };
+        }
       }
     }
 
@@ -2425,25 +2642,32 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       if (subpage) {
         const parentCourse = getUopTier2Course(cSlug);
         const parentCode = cSlug === 'ldr-531' ? 'LDR/531' : parentCourse?.code || cSlug.toUpperCase();
+        const parentTitle = cSlug === 'ldr-531' ? 'Organizational Leadership' : parentCourse?.title || parentCode;
         const canonicalPath = `/myuniversity/university-of-phoenix/${cSlug}/${dSlug}`;
         const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
-        const pageTitle = `${subpage.title} | University of Phoenix | University Tutors`;
-        const pageDesc = clipMetaDescription(subpage.heroSummary);
-        const breadcrumbSchema = buildBreadcrumbSchema([
-          { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-          { name: 'My University', url: `${CANONICAL_BASE_URL}/myuniversity` },
-          { name: 'University of Phoenix', url: `${CANONICAL_BASE_URL}/myuniversity/university-of-phoenix` },
-          { name: parentCode, url: `${CANONICAL_BASE_URL}/myuniversity/university-of-phoenix/${cSlug}` },
-          { name: subpage.shortTitle, url: canonicalUrl },
-        ]);
+        const delSeo = buildUniversityDeliverableSeoMeta({
+          universityName: 'University of Phoenix',
+          courseCode: parentCode,
+          courseTitle: parentTitle,
+          deliverableShortTitle: subpage.shortTitle,
+          lmsPlatform: 'Blackboard Ultra',
+        });
+        const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+          universityName: 'University of Phoenix',
+          universitySlug: 'university-of-phoenix',
+          courseLabel: parentCode,
+          courseSlug: cSlug,
+          deliverableLabel: subpage.shortTitle,
+          deliverableSlug: dSlug,
+        });
         const faqSchema = buildFaqSchema(subpage.faqs);
         seo = {
           statusCode: 200,
-          title: pageTitle,
-          description: pageDesc,
+          title: delSeo.title,
+          description: delSeo.description,
           canonicalUrl,
-          robots: isFilteredQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
-          xRobotsTag: isFilteredQuery ? 'noindex, follow' : undefined,
+          robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+          xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
           ogType: 'article',
           ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
           structuredData: [
@@ -2451,7 +2675,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
               '@context': 'https://schema.org',
               '@type': 'LearningResource',
               name: subpage.title,
-              description: pageDesc,
+              description: delSeo.description,
               url: canonicalUrl,
               educationalLevel: 'Graduate',
               learningResourceType: subpage.deliverableType,
@@ -2461,9 +2685,16 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           ],
           mainHtml: `
             <article class="preboot-article">
-              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">My University</a> / <a href="/myuniversity/university-of-phoenix">University of Phoenix</a> / <a href="/myuniversity/university-of-phoenix/${escapeHtml(cSlug)}">${escapeHtml(parentCode)}</a> / <span>${escapeHtml(subpage.shortTitle)}</span></nav>
+              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/university-of-phoenix">University of Phoenix</a> / <a href="/myuniversity/university-of-phoenix/${escapeHtml(cSlug)}">${escapeHtml(parentCode)}</a> / <span>${escapeHtml(subpage.shortTitle)}</span></nav>
               <h1>${escapeHtml(subpage.title)}</h1>
               <p class="preboot-lead">${escapeHtml(subpage.heroSummary)}</p>
+              ${renderUniversityHelpCtaHtml({
+                contextLabel: `University of Phoenix ${parentCode} ${subpage.shortTitle}`,
+                universityName: 'University of Phoenix',
+                sourcePath: canonicalPath,
+                courseCode: parentCode,
+                courseTitle: parentTitle,
+              })}
               <section class="preboot-section">
                 <h2>Step-by-Step Completion Walkthrough</h2>
                 <div class="preboot-grid">
@@ -2496,21 +2727,21 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         const canonicalPath = `/myuniversity/${u.slug}/${gCourse.slug}`;
         const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
         const pageDesc = clipMetaDescription(gCourse.metaDescription);
-        const h1 = `${u.shortName} ${gCourse.code} ${gCourse.title} Coursework & Tutoring Help`;
-        const breadcrumbSchema = buildBreadcrumbSchema([
-          { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-          { name: 'My University', url: `${CANONICAL_BASE_URL}/myuniversity` },
-          { name: u.name, url: `${CANONICAL_BASE_URL}/myuniversity/${u.slug}` },
-          { name: `${gCourse.code} ${gCourse.title}`, url: canonicalUrl },
-        ]);
+        const h1 = `${u.name} ${gCourse.code} ${gCourse.title} Coursework Help & Tutoring`;
+        const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+          universityName: u.name,
+          universitySlug: u.slug,
+          courseLabel: `${gCourse.code} ${gCourse.title}`,
+          courseSlug: gCourse.slug,
+        });
         const faqSchema = buildFaqSchema(gCourse.faqs);
         seo = {
           statusCode: 200,
           title: gCourse.seoTitle,
           description: pageDesc,
           canonicalUrl,
-          robots: isFilteredQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
-          xRobotsTag: isFilteredQuery ? 'noindex, follow' : undefined,
+          robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+          xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
           ogType: 'website',
           ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
           structuredData: [
@@ -2531,9 +2762,17 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           ],
           mainHtml: `
             <article class="preboot-article">
-              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">My University</a> / <a href="/myuniversity/${escapeHtml(u.slug)}">${escapeHtml(u.name)}</a> / <span>${escapeHtml(gCourse.code)} ${escapeHtml(gCourse.title)}</span></nav>
+              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/${escapeHtml(u.slug)}">${escapeHtml(u.name)}</a> / <span>${escapeHtml(gCourse.code)} ${escapeHtml(gCourse.title)}</span></nav>
               <h1>${escapeHtml(h1)}</h1>
               <p class="preboot-lead">${escapeHtml(gCourse.heroSubcopy)}</p>
+              ${renderUniversityHelpCtaHtml({
+                contextLabel: `${u.name} ${gCourse.code}`,
+                universityName: u.name,
+                sourcePath: canonicalPath,
+                courseCode: gCourse.code,
+                courseTitle: gCourse.title,
+                department: gCourse.department,
+              })}
               <p>${escapeHtml(gCourse.overviewParagraph1)}</p>
               <section class="preboot-section">
                 <h2>${escapeHtml(gCourse.code)} Assignment, Lab &amp; Exam Guides</h2>
@@ -2566,21 +2805,22 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         const canonicalPath = `/myuniversity/${u.slug}/${gCourse.slug}/${gSub.slug}`;
         const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
         const pageDesc = clipMetaDescription(gSub.metaDescription);
-        const breadcrumbSchema = buildBreadcrumbSchema([
-          { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-          { name: 'My University', url: `${CANONICAL_BASE_URL}/myuniversity` },
-          { name: u.name, url: `${CANONICAL_BASE_URL}/myuniversity/${u.slug}` },
-          { name: gCourse.code, url: `${CANONICAL_BASE_URL}/myuniversity/${u.slug}/${gCourse.slug}` },
-          { name: gSub.shortTitle, url: canonicalUrl },
-        ]);
+        const breadcrumbSchema = buildUniversityBreadcrumbSchema({
+          universityName: u.name,
+          universitySlug: u.slug,
+          courseLabel: gCourse.code,
+          courseSlug: gCourse.slug,
+          deliverableLabel: gSub.shortTitle,
+          deliverableSlug: gSub.slug,
+        });
         const faqSchema = buildFaqSchema(gSub.faqs);
         seo = {
           statusCode: 200,
           title: gSub.seoTitle,
           description: pageDesc,
           canonicalUrl,
-          robots: isFilteredQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
-          xRobotsTag: isFilteredQuery ? 'noindex, follow' : undefined,
+          robots: isUniDuplicateQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
+          xRobotsTag: isUniDuplicateQuery ? 'noindex, follow' : undefined,
           ogType: 'article',
           ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
           structuredData: [
@@ -2598,9 +2838,17 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           ],
           mainHtml: `
             <article class="preboot-article">
-              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">My University</a> / <a href="/myuniversity/${escapeHtml(u.slug)}">${escapeHtml(u.shortName)}</a> / <a href="/myuniversity/${escapeHtml(u.slug)}/${escapeHtml(gCourse.slug)}">${escapeHtml(gCourse.code)}</a> / <span>${escapeHtml(gSub.shortTitle)}</span></nav>
+              <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/${escapeHtml(u.slug)}">${escapeHtml(u.name)}</a> / <a href="/myuniversity/${escapeHtml(u.slug)}/${escapeHtml(gCourse.slug)}">${escapeHtml(gCourse.code)}</a> / <span>${escapeHtml(gSub.shortTitle)}</span></nav>
               <h1>${escapeHtml(gSub.title)}</h1>
               <p class="preboot-lead">${escapeHtml(gSub.heroSummary)}</p>
+              ${renderUniversityHelpCtaHtml({
+                contextLabel: `${u.name} ${gCourse.code} ${gSub.shortTitle}`,
+                universityName: u.name,
+                sourcePath: canonicalPath,
+                courseCode: gCourse.code,
+                courseTitle: gCourse.title,
+                department: gCourse.department,
+              })}
               <section class="preboot-section">
                 <h2>Step-by-Step Completion Walkthrough</h2>
                 <div class="preboot-grid">
@@ -2683,6 +2931,25 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     `<html lang="${escapeHtml(resolvedHtmlLang)}"${resolvedHtmlDir === 'rtl' ? ' dir="rtl"' : ''}>`
   );
 
+  // Enforce strict absolute apex canonical URL: https://university-tutors.com{clean_path}
+  // Never emits www., api., http://, query strings, hashes, or trailing slash mismatches on non-root paths.
+  const strictCanonicalUrl = (() => {
+    const rawCandidate = String(seo.canonicalUrl || '').trim();
+    let pathnameOnly = '/';
+    try {
+      const parsed = new URL(rawCandidate, CANONICAL_BASE_URL);
+      pathnameOnly = parsed.pathname || '/';
+    } catch {
+      pathnameOnly = rawCandidate.split('?')[0].split('#')[0] || '/';
+    }
+    let cleanPath = pathnameOnly.replace(/\/{2,}/g, '/');
+    if (!cleanPath.startsWith('/')) cleanPath = `/${cleanPath}`;
+    if (cleanPath.length > 1 && cleanPath.endsWith('/')) {
+      cleanPath = cleanPath.slice(0, -1);
+    }
+    return cleanPath === '/' ? `${CANONICAL_BASE_URL}/` : `${CANONICAL_BASE_URL}${cleanPath}`;
+  })();
+
   const headInjections = [
     `<title>${escapeHtml(seo.title)}</title>`,
     `<meta name="description" content="${escapeHtml(seo.description)}" />`,
@@ -2690,11 +2957,11 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       ? `<meta name="keywords" content="${escapeHtml(seo.keywords.join(', '))}" />`
       : '',
     `<meta name="robots" content="${escapeHtml(seo.robots)}" />`,
-    `<link rel="canonical" href="${escapeHtml(seo.canonicalUrl)}" id="canonical-url" data-ssr-seo="1" />`,
+    `<link rel="canonical" href="${escapeHtml(strictCanonicalUrl)}" id="canonical-url" data-ssr-seo="1" />`,
     renderHreflangTagsHtml(seo.hreflangLinks),
     `<meta property="og:type" content="${escapeHtml(seo.ogType)}" />`,
     `<meta property="og:site_name" content="University Tutors" />`,
-    `<meta property="og:url" content="${escapeHtml(seo.canonicalUrl)}" />`,
+    `<meta property="og:url" content="${escapeHtml(strictCanonicalUrl)}" />`,
     `<meta property="og:title" content="${escapeHtml(seo.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
     `<meta property="og:image" content="${escapeHtml(seo.ogImage)}" />`,

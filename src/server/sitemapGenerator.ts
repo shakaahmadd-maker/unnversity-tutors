@@ -154,6 +154,10 @@ export const ROBOTS_TXT_CONTENT = [
 
 export const API_ROBOTS_TXT_CONTENT = [
   'User-agent: *',
+  'Allow: /health',
+  'Allow: /api/health',
+  'Allow: /api/webhooks/',
+  'Allow: /api/stripe/webhook',
   'Disallow: /',
   '',
 ].join('\n');
@@ -340,6 +344,7 @@ export function buildAllSitemapEntries(params: {
 
   // Online Universities Hub, All University Hub Pages, All Tier-3A Course Pages & Tier-3B Deliverable Subpages
   addRoute('/myuniversity', '0.9', 'weekly');
+  addRoute('/myuniversity/massey-university-distance-learning', '0.85', 'weekly');
   for (const uni of UNIVERSITIES_DATA) {
     addRoute(`/myuniversity/${uni.slug}`, '0.85', 'weekly');
   }

@@ -52,12 +52,22 @@ export interface MathFaqItem {
   answer: string;
 }
 
+export interface MathServiceCta {
+  heading: string;
+  subtext: string;
+  buttonLabel: string;
+  href: string;
+  view: string;
+}
+
 export interface MathToolItem {
   toolNumber: number;
   slug: MathToolSlug;
   path: string;
   viewKey: string;
   title: string;
+  heroH1?: string;
+  valueProposition?: string;
   shortTitle: string;
   shortDescription: string;
   whenUsed: string;
@@ -73,6 +83,8 @@ export interface MathToolItem {
   workedExample: MathWorkedExample;
   commonMistakes: string[];
   faqs: MathFaqItem[];
+  serviceCta?: MathServiceCta;
+  compactFaqBelowTool?: boolean;
   relatedSlugs: [MathToolSlug, MathToolSlug, MathToolSlug];
 }
 
@@ -1321,9 +1333,12 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     path: '/tools/math/eigenvalues-eigenvectors-calculator',
     viewKey: 'tools/math/eigenvalues-eigenvectors-calculator',
     title: 'Eigenvalues, Eigenvectors & Diagonalization Calculator',
+    heroH1: 'Eigenvalue & Eigenvector Calculator (2×2 & 3×3)',
+    valueProposition:
+      'Compute characteristic polynomials, real or complex eigenvalues λ, eigenvectors, and diagonalization (A = PDP⁻¹) step by step in your browser.',
     shortTitle: 'Eigenvalues & Eigenvectors',
     shortDescription:
-      'Find the characteristic polynomial det(A − λI) = 0, real or complex eigenvalues λ, nullspace eigenvectors v, and diagonalizability check for 2×2 and 3×3 matrices.',
+      'Compute characteristic polynomials, real or complex eigenvalues λ, eigenvectors, and diagonalization (A = PDP⁻¹) step by step in your browser.',
     whenUsed:
       'Used in Differential Equations systems x′ = Ax, Principal Component Analysis (PCA), Quantum Observables, and Structural Vibration modes.',
     levelId: 4,
@@ -1331,10 +1346,16 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     levelShortLabel: 'Level 4: Linear Algebra',
     tutorDomain: 'Linear Algebra',
     formulaBadge: 'Av = λv · det(A − λI) = 0',
-    seoTitle: 'Eigenvalue, Eigenvector & Characteristic Polynomial Calculator (2x2 & 3x3) | University Tutors',
+    seoTitle: 'Free Eigenvalue & Eigenvector Calculator (2x2 & 3x3 Steps)',
     seoDescription:
-      'Calculate characteristic polynomials, real & complex eigenvalues λ, eigenvectors, trace/determinant invariants, and diagonalization A = PDP⁻¹ for 2x2 and 3x3 matrices.',
-    seoKeywords: ['eigenvalue eigenvector calculator', 'characteristic polynomial 3x3', 'diagonalization calculator', 'matrix spectral decomposition'],
+      'Free eigenvalue calculator and eigenvector calculator for 2x2 and 3x3 matrices. Get characteristic polynomials, real or complex λ, and diagonalization.',
+    seoKeywords: [
+      'eigenvalue calculator',
+      'eigenvector calculator',
+      'eigenvalues and eigenvectors 3x3',
+      'characteristic polynomial calculator',
+      'matrix diagonalization calculator',
+    ],
     definitions: [
       {
         term: 'Characteristic Equation',
@@ -1372,21 +1393,35 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     ],
     faqs: [
       {
+        question: 'How do you find eigenvalues and eigenvectors of a 2×2 or 3×3 matrix?',
+        answer:
+          'Solve the characteristic equation det(A − λI) = 0 to find each eigenvalue λ, then substitute each λ into (A − λI)v = 0 and solve the homogeneous system via row reduction to get the corresponding non-zero eigenvectors v.',
+      },
+      {
+        question: 'How can I quickly verify my eigenvalue calculator results on an exam?',
+        answer:
+          'Use two built-in matrix invariants: the sum of all eigenvalues (counted with multiplicity) must equal the matrix trace tr(A), and the product of all eigenvalues must equal the determinant det(A).',
+      },
+      {
         question: 'Why are eigenvectors only unique up to a non-zero scalar multiple?',
         answer:
-          'Because if Av = λv, then A(cv) = c(Av) = c(λv) = λ(cv) for every scalar c ≠ 0; the set of all solutions plus 0 forms a linear subspace called the eigenspace E_λ.',
+          'If Av = λv, then multiplying by any non-zero constant c still satisfies A(cv) = λ(cv). That means any non-zero scalar multiple of an eigenvector spans the same 1D eigenspace line.',
       },
       {
-        question: 'What do complex eigenvalues mean geometrically in ℝ²?',
+        question: 'When is a matrix not diagonalizable even if it has eigenvalues?',
         answer:
-          'Complex conjugate eigenvalues α ± βi indicate a spiral rotation-scaling transformation (like a 90° rotation matrix [[0, −1], [1, 0]] with λ = ±i) that leaves no real line invariant.',
-      },
-      {
-        question: 'How do eigenvalues determine stability of dx/dt = Ax?',
-        answer:
-          'An equilibrium at the origin is asymptotically stable if Re(λᵢ) < 0 for every eigenvalue, unstable if any Re(λᵢ) > 0, and a neutrally stable center if purely imaginary ±βi.',
+          'An n×n matrix fails to be diagonalizable (is defective) when an eigenvalue’s geometric multiplicity (dimension of Null(A − λI)) is strictly smaller than its algebraic multiplicity, leaving fewer than n linearly independent eigenvectors.',
       },
     ],
+    serviceCta: {
+      heading: 'Stuck on linear algebra proofs, diagonalization, or exam prep?',
+      subtext:
+        'Walk through matrix theory and eigenvalue problem sets 1-on-1 with a verified mathematics tutor.',
+      buttonLabel: 'Book a 1-on-1 Math Tutor',
+      href: '/services/1-on-1-live-tutoring',
+      view: 'service-1on1',
+    },
+    compactFaqBelowTool: true,
     relatedSlugs: ['matrix-algebra-rref-lab', 'ode-slope-field-rk4-plotter', 'quadratic-polynomial-solver'],
   },
   {
@@ -1695,9 +1730,12 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     path: '/tools/math/hypothesis-testing-suite',
     viewKey: 'tools/math/hypothesis-testing-suite',
     title: 'Hypothesis Testing Suite (Z-Test, T-Test, ANOVA, Chi-Square)',
+    heroH1: 'Hypothesis Testing Calculator (Z-Test, T-Test, ANOVA & χ²)',
+    valueProposition:
+      'Run Z-tests, 1- and 2-sample Welch t-tests, One-Way ANOVA, and Chi-Square tests to get exact p-values, confidence intervals, and H₀ decisions instantly.',
     shortTitle: 'Hypothesis Testing Suite',
     shortDescription:
-      'Run 1-Sample Z, 1-Sample t, 2-Sample Welch t, One-Way ANOVA F, and Chi-Square Goodness-of-Fit tests with exact p-values, confidence intervals, and α decisions.',
+      'Run Z-tests, 1- and 2-sample Welch t-tests, One-Way ANOVA, and Chi-Square tests to get exact p-values, confidence intervals, and H₀ decisions instantly.',
     whenUsed:
       'Used in Research Methods, Psychology/Medical trials, Economics, A/B testing, and thesis data chapters.',
     levelId: 5,
@@ -1705,10 +1743,16 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     levelShortLabel: 'Level 5: Statistics',
     tutorDomain: 'Statistics',
     formulaBadge: 't = (x̄ − μ₀)/(s/√n) · p < α ⇒ Reject H₀',
-    seoTitle: 'Hypothesis Testing Calculator — T-Test, Z-Test, ANOVA & Chi-Square p-Value | University Tutors',
+    seoTitle: 'Free Hypothesis Testing Calculator: T-Test, Z-Test & ANOVA',
     seoDescription:
-      'Compute test statistics, degrees of freedom, exact p-values, confidence intervals, and H₀ decisions for Z-tests, 1 & 2-sample t-tests, One-Way ANOVA, and Chi-Square.',
-    seoKeywords: ['t test p value calculator', 'z test confidence interval', 'one way anova calculator', 'chi square goodness of fit'],
+      'Run 1 & 2-sample t-tests, Z-tests, One-Way ANOVA, and Chi-Square tests free. Get exact p-values, confidence intervals, and clear H₀ reject decisions.',
+    seoKeywords: [
+      'hypothesis testing calculator',
+      't test p value calculator',
+      'z test calculator',
+      'one way anova calculator',
+      'chi square goodness of fit calculator',
+    ],
     definitions: [
       {
         term: 'Null (H₀) vs. Alternative (H₁) & p-Value',
@@ -1746,21 +1790,35 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     ],
     faqs: [
       {
-        question: 'When do I use a Z-test vs. a t-test?',
+        question: 'When should I use a Z-test instead of a t-test?',
         answer:
-          'Use a Z-test when the true population standard deviation σ is known (or large-sample proportions). Whenever σ is unknown and estimated by sample SD s, use Student’s t-test with df = n − 1.',
+          'Use a Z-test when the population standard deviation σ is known (or for large-sample proportions). Whenever σ is unknown and estimated from sample standard deviation s, use a t-test.',
       },
       {
-        question: 'What is Type I (α) vs. Type II (β) error?',
+        question: 'How do I interpret a p-value against my significance level α?',
         answer:
-          'Type I error (rate α) is a false positive: rejecting H₀ when H₀ is actually true. Type II error (rate β) is a false negative: failing to reject H₀ when H₁ is true; Statistical Power = 1 − β.',
+          'The p-value is the probability of observing a test statistic at least as extreme as yours assuming H₀ is true. If p ≤ α (typically 0.05), reject H₀; if p > α, fail to reject H₀.',
       },
       {
-        question: 'When is Chi-Square Goodness-of-Fit valid?',
+        question: 'Why should I run One-Way ANOVA instead of multiple t-tests across 3+ groups?',
         answer:
-          'Observations must be independent raw counts (never percentages!) and expected cell counts Eᵢ should generally be ≥ 5.',
+          'Running separate pairwise t-tests across three or more groups inflates your family-wise Type I (false positive) error rate well above 5%, whereas One-Way ANOVA tests all group means simultaneously at a controlled α.',
+      },
+      {
+        question: 'What assumptions must be met for a Chi-Square Goodness-of-Fit test?',
+        answer:
+          'Data must be independent raw frequency counts (never percentages or proportions), categories must be mutually exclusive, and expected counts Eᵢ should generally be at least 5 per cell.',
       },
     ],
+    serviceCta: {
+      heading: 'Stuck interpreting p-values for a statistics lab or thesis chapter?',
+      subtext:
+        'Review your statistical tests, APA write-ups, and data analysis 1-on-1 with a verified statistics tutor.',
+      buttonLabel: 'Get 1-on-1 Statistics Guidance',
+      href: '/services/assignment-guidance',
+      view: 'service-assignment',
+    },
+    compactFaqBelowTool: true,
     relatedSlugs: ['probability-distribution-explorer', 'descriptive-statistics-boxplot', 'regression-curve-fitting-analyzer'],
   },
   {
@@ -2142,9 +2200,12 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     path: '/tools/math/number-theory-modular-rsa-calculator',
     viewKey: 'tools/math/number-theory-modular-rsa-calculator',
     title: 'Number Theory, Modular Arithmetic & RSA Cryptography Lab',
+    heroH1: 'Modular Arithmetic, Extended Euclidean & RSA Calculator',
+    valueProposition:
+      'Compute Extended Euclidean Bézout steps, modular inverses (a⁻¹ mod m), Euler’s totient φ(n), Chinese Remainder Theorem systems, and RSA keys step by step.',
     shortTitle: 'Modular Arithmetic, CRT & RSA',
     shortDescription:
-      'Run Extended Euclidean Bézout steps, modular inverse a⁻¹ mod m, fast modular exponentiation, Euler’s totient φ(n), Chinese Remainder Theorem, and live RSA encryption/decryption.',
+      'Compute Extended Euclidean Bézout steps, modular inverses (a⁻¹ mod m), Euler’s totient φ(n), Chinese Remainder Theorem systems, and RSA keys step by step.',
     whenUsed:
       'Used in Discrete Mathematics, Abstract Algebra, Computer Science Cryptography, and Competitive Math.',
     levelId: 6,
@@ -2152,10 +2213,16 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     levelShortLabel: 'Level 6: Advanced ODEs & Discrete',
     tutorDomain: 'Differential Equations',
     formulaBadge: 'ax + my = gcd(a,m) · c ≡ mᵉ (mod n)',
-    seoTitle: 'Modular Inverse, Extended Euclidean, CRT & RSA Cryptography Calculator | University Tutors',
+    seoTitle: 'Modular Inverse, Extended Euclidean & RSA Key Calculator',
     seoDescription:
-      'Calculate Extended Euclidean GCD Bézout coefficients, modular inverses, Euler’s totient φ(n), Chinese Remainder Theorem systems, and interactive RSA key generation.',
-    seoKeywords: ['modular inverse calculator', 'extended euclidean algorithm table', 'chinese remainder theorem solver', 'rsa encryption calculator step by step'],
+      'Free modular arithmetic & RSA calculator. Solve Extended Euclidean GCD, modular inverses a⁻¹ mod m, Euler’s totient φ(n), CRT, and RSA encryption.',
+    seoKeywords: [
+      'modular inverse calculator',
+      'extended euclidean algorithm calculator',
+      'rsa key calculator',
+      'chinese remainder theorem calculator',
+      'euler totient calculator',
+    ],
     definitions: [
       {
         term: 'Bézout’s Identity & Modular Multiplicative Inverse',
@@ -2193,21 +2260,35 @@ export const MATH_TOOLS_REGISTRY: MathToolItem[] = [
     ],
     faqs: [
       {
-        question: 'How does binary Square-and-Multiply compute 88⁷ mod 187 without overflow?',
+        question: 'When does a modular multiplicative inverse a⁻¹ mod m exist?',
         answer:
-          'Instead of computing 88⁷ ≈ 4.08 × 10¹³, we reduce modulo 187 after every single multiplication: 88² ≡ 77, 88⁴ ≡ 77² ≡ 132, so 88⁷ = 88⁴·88²·88¹ ≡ 132·77·88 ≡ 11 (mod 187).',
+          'A modular inverse exists if and only if a and m are coprime, meaning gcd(a, m) = 1. Use the Extended Euclidean Algorithm to find integers x and y with ax + my = 1, where x mod m is the inverse.',
       },
       {
-        question: 'Why must p and q be giant 1024+ bit primes in real-world RSA?',
+        question: 'How do I calculate the RSA private key d from primes p, q, and public exponent e?',
         answer:
-          'With small primes like 11 and 17, anyone can factor n = 187 instantly, compute φ(n) = 160, and derive d = e⁻¹ mod φ(n); 2048-bit semiprimes resist classical factorization.',
+          'First compute n = p × q and Euler’s totient φ(n) = (p − 1)(q − 1), then find d as the modular inverse of e modulo φ(n) so that e·d ≡ 1 (mod φ(n))—never modulo n.',
       },
       {
-        question: 'How do I compute Euler’s totient φ(n) for an arbitrary integer n?',
+        question: 'How does fast modular exponentiation compute large powers like mᵉ mod n?',
         answer:
-          'Using prime factorization n = Π pᵢ^(kᵢ), evaluate Euler’s product formula φ(n) = n · Π (1 − 1/pᵢ). For example, φ(36) = 36(1 − 1/2)(1 − 1/3) = 12.',
+          'Binary square-and-multiply writes the exponent in binary and reduces modulo n after every squaring and multiplication step, computing exact remainders in O(log e) steps without integer overflow.',
+      },
+      {
+        question: 'What condition is required to solve a system with the Chinese Remainder Theorem (CRT)?',
+        answer:
+          'Standard CRT guarantees a unique solution modulo M = m₁m₂…mₖ whenever all moduli are pairwise coprime (gcd(mᵢ, mⱼ) = 1 for every pair i ≠ j).',
       },
     ],
+    serviceCta: {
+      heading: 'Working through discrete math proofs or a cryptography problem set?',
+      subtext:
+        'Get step-by-step assignment guidance from a verified university mathematics or computer science tutor.',
+      buttonLabel: 'Get 1-on-1 Assignment Guidance',
+      href: '/services/assignment-guidance',
+      view: 'service-assignment',
+    },
+    compactFaqBelowTool: true,
     relatedSlugs: ['fraction-ratio-percentage-solver', 'combinatorics-permutations-calculator', 'scientific-expression-evaluator'],
   },
 ];

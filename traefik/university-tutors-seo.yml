@@ -1,0 +1,55 @@
+# =============================================================================
+# Traefik / Dokploy Dynamic SEO & Subdomain Isolation Middleware Configuration
+# Domain: university-tutors.com
+#
+# Deployment in Dokploy:
+#   1. Place this file in Dokploy's Traefik dynamic config directory:
+#      /etc/dokploy/traefik/dynamic/university-tutors-seo.yml
+#      (or paste the `http.middlewares` block into Dokploy -> Traefik File System)
+#   2. Attach `www-to-apex-redirect@file` to the `www.university-tutors.com` router
+#      (or attach it to the main frontend router handling both apex and www).
+#   3. Attach `api-noindex-headers@file` to the `api.university-tutors.com` router.
+#   4. Ensure `www.university-tutors.com` and `university-tutors.com` have valid
+#      Let's Encrypt TLS certificates configured in Dokploy Domains.
+# =============================================================================
+
+http:
+  middlewares:
+    # 1. Strict 301 Permanent Redirect: http(s)://www.university-tutors.com/* -> https://university-tutors.com/*
+    #    Preserves full request path AND query string in a single 301 hop.
+    www-to-apex-redirect:
+      redirectRegex:
+        regex: "^https?://www\\.university-tutors\\.com(?::\\d+)?/(.*)$"
+        replacement: "https://university-tutors.com/${1}"
+        permanent: true
+
+    # 2. Enforce HTTPS on apex domain (http://university-tutors.com/* -> https://university-tutors.com/*)
+    apex-https-redirect:
+      redirectScheme:
+        scheme: https
+        permanent: true
+
+    # 3. Prevent search engine indexing of api.university-tutors.com on all routes
+    #    (HTML fallbacks, JSON APIs, webhooks, redirects, and error responses)
+    api-noindex-headers:
+      headers:
+        customResponseHeaders:
+          X-Robots-Tag: "noindex, nofollow"
+
+  # ---------------------------------------------------------------------------
+  # Reference Routers (adapt service names to your Dokploy service identifiers,
+  # e.g., `university-tutors-frontend-service@docker` / `university-tutors-api-service@docker`)
+  # ---------------------------------------------------------------------------
+  routers:
+    # Dedicated router for www.university-tutors.com (HTTP + HTTPS -> single-hop 301 to apex HTTPS)
+    university-tutors-www-redirect:
+      rule: "Host(`www.university-tutors.com`)"
+      entryPoints:
+        - web
+        - websecure
+      priority: 200
+      middlewares:
+        - www-to-apex-redirect@file
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt

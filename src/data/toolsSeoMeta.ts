@@ -1,11 +1,28 @@
+export interface ToolSeoFaq {
+  question: string;
+  answer: string;
+}
+
+export interface ToolSeoCta {
+  heading: string;
+  subtext: string;
+  buttonLabel: string;
+  href: string;
+  view: string;
+}
+
 export interface ToolSeoMeta {
   path: string;
   category: string;
   title: string;
+  h1?: string;
+  valueProp?: string;
   seoTitle: string;
   seoDescription: string;
   summary: string;
   keywords?: string[];
+  faqs?: ToolSeoFaq[];
+  serviceCta?: ToolSeoCta;
 }
 
 export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
@@ -125,9 +142,45 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
     "path": "/tools/university-grade-converter",
     "category": "Study & GPA",
     "title": "Universal 6-System University Grade & Credit Converter",
-    "seoTitle": "Free Universal University Grade, CGPA & ECTS Credit Converter (UK, USA, Canada, AU) | University Tutors",
-    "seoDescription": "Convert grades and credit hours from all 6 world university grading systems (GPA, Percentage, Honours, Descriptive, 10/20/30-Point, Inverted German) into UK 1st/2:1, US/Canada 4.0 GPA, Australia 7.0, Ireland, NZ, Singapore & ECTS with branded A4 PDF export.",
-    "summary": "Convert CGPA, percentages, 10/20/30-point & German grades into UK 1st/2:1, US/Canada 4.0, Australia 7.0 & ECTS credits."
+    "h1": "International University Grade, GPA & ECTS Credit Converter",
+    "valueProp": "Convert your home CGPA, percentage, 10/20/30-point, or German grade into US 4.0 GPA, UK Honours, Australian 7.0, and ECTS credits with A4 PDF export.",
+    "seoTitle": "Free University Grade, GPA & ECTS Credit Converter (Global)",
+    "seoDescription": "Convert international university grades, CGPA, percentages, and German marks to US 4.0 GPA, UK 1st/2:1 honours, Australia 7.0, and ECTS credits free.",
+    "summary": "Convert CGPA, percentages, 10/20/30-point & German grades into UK 1st/2:1, US/Canada 4.0, Australia 7.0 & ECTS credits.",
+    "keywords": [
+      "university grade converter",
+      "international gpa converter",
+      "cgpa to uk honours",
+      "ects credit converter",
+      "german grade to gpa converter",
+      "wes gpa calculator",
+      "study abroad grade equivalence"
+    ],
+    "faqs": [
+      {
+        "question": "How does this university grade converter handle different passing marks (40%, 50%, 60%)?",
+        "answer": "Instead of simple raw scaling, the converter normalizes your score between your home institution’s minimum passing mark (Nmin) and maximum grade (Nmax) using passing-ratio and Modified Bavarian equivalence formulas."
+      },
+      {
+        "question": "How do UK Honours classifications (1st, 2:1, 2:2) convert to a US 4.0 GPA?",
+        "answer": "In typical graduate admissions benchmarks, a UK First-Class Honours (70%+) maps near a 3.7–4.0 US GPA, an Upper Second (2:1, 60–69%) maps near 3.3–3.6, and a Lower Second (2:2, 50–59%) maps near 2.7–3.2."
+      },
+      {
+        "question": "How are home university credit hours converted into ECTS and UK CATS credits?",
+        "answer": "Each country preset maps standard workload hours per credit—for example, 1 US semester credit ≈ 1.76–2.0 ECTS, 1 ECTS ≈ 25–30 study hours, and 2 UK CATS credits equal 1 ECTS."
+      },
+      {
+        "question": "What is the difference between Absolute and Relative (Bell-Curve) grading?",
+        "answer": "Absolute grading uses fixed numeric score cutoffs regardless of class performance, while Relative (Bell-Curve) grading ranks students against cohort percentiles so admissions teams weigh top-percentile ranks more heavily."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Preparing for graduate applications or aiming to boost your GPA?",
+      "subtext": "Stay on track for a First-Class or 4.0 term with weekly syllabus-mapped mentoring from verified faculty.",
+      "buttonLabel": "Explore Semester Coursework Mentoring",
+      "href": "/services/coursework-track",
+      "view": "service-coursework"
+    }
   },
   {
     "path": "/tools/biology/punnett-square-calculator",
@@ -285,9 +338,171 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
     "path": "/tools/chemistry/solution-concentration-converter",
     "category": "Chemistry",
     "title": "Solution Concentration Converter (Molarity, Molality, Normality, ppm)",
-    "seoTitle": "Free Solution Concentration Converter (M, m, N, %w/w, ppm) | University Tutors",
-    "seoDescription": "Convert between Molarity (M), Molality (m), Normality (N), % w/w, Mole Fraction, and ppm using solute molar mass and solution density.",
-    "summary": "Interconvert Molarity (M), Molality (m), Normality (N), Mass Percent (% w/w), Mole Fraction (χ), and ppm using solution density and molar mass."
+    "h1": "Solution Concentration, Molarity to ppm & Normality Converter",
+    "valueProp": "Convert molarity, molality, equivalent concentration (normality), % w/w, and ppm instantly—including Tris buffer and lab stock solutions.",
+    "seoTitle": "Free Molarity to ppm & Equivalent Concentration Calculator",
+    "seoDescription": "Free molarity to ppm calculator, equivalent concentration & Tris buffer calculator. Convert M, m, normality (N), % w/w, and mole fraction in seconds.",
+    "summary": "Convert molarity, molality, equivalent concentration (normality), % w/w, and ppm instantly—including Tris buffer and lab stock solutions.",
+    "keywords": [
+      "molarity to ppm calculator",
+      "equivalent concentration",
+      "tris buffer calculator",
+      "solution concentration converter",
+      "normality to molarity calculator",
+      "molarity to molality converter",
+      "mass percent to molarity"
+    ],
+    "faqs": [
+      {
+        "question": "How do I convert molarity (M) to ppm using this molarity to ppm calculator?",
+        "answer": "Multiply molarity (mol/L) by the solute’s molar mass (g/mol) to get g/L, then multiply by 1,000 to get mg/L. For dilute aqueous solutions (density ≈ 1.00 g/mL), 1 mg/L equals 1 ppm; for denser solutions, divide mg/L by density (g/mL)."
+      },
+      {
+        "question": "What is equivalent concentration (normality) and how does it relate to molarity?",
+        "answer": "Equivalent concentration (Normality, N) measures reactive equivalents per liter: N = M × z, where z is the equivalence factor (e.g., z = 1 for HCl, z = 2 for H₂SO₄, z = 3 for H₃PO₄, or electrons transferred in redox reactions)."
+      },
+      {
+        "question": "Can I use this converter as a Tris buffer calculator for lab stocks?",
+        "answer": "Yes. Enter Tris base molar mass (121.14 g/mol) and your target molarity (such as 1 M or 50 mM) to get exact g/L, % w/v, and ppm equivalents before adjusting pH with HCl for your working Tris buffer."
+      },
+      {
+        "question": "Why does molality (mol/kg solvent) differ from molarity (mol/L solution)?",
+        "answer": "Molarity depends on total solution volume, which changes with temperature and solute volume, whereas molality uses solvent mass in kilograms and stays constant across temperatures for colligative property calculations."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Stuck on a chemistry lab, buffer prep, or homework problem?",
+      "subtext": "Work through stoichiometry and solution calculations 1-on-1 with a verified university chemistry tutor.",
+      "buttonLabel": "Book a 1-on-1 Chemistry Tutor",
+      "href": "/services/1-on-1-live-tutoring",
+      "view": "service-1on1"
+    }
+  },
+  {
+    "path": "/tools/chemistry/equivalent-concentration-calculator",
+    "category": "Chemistry",
+    "title": "Equivalent Concentration (Normality) Calculator",
+    "h1": "Equivalent Concentration (Normality) Calculator",
+    "valueProp": "Calculate equivalent weight (EW), equivalents, normality (N), and molarity instantly from solute mass, solution volume, molar mass, and valency (n-factor).",
+    "seoTitle": "Equivalent Concentration (Normality) Calculator — Free Tool",
+    "seoDescription": "Calculate equivalent concentration (normality, N), equivalent weight (EW), and molarity from mass, volume, molar mass & valency with worked examples.",
+    "summary": "Solve equivalent concentration (normality, eq/L), equivalent weight, and molarity from mass, volume, molar mass, and acid-base or redox n-factor.",
+    "keywords": [
+      "equivalent concentration",
+      "equivalent concentration calculator",
+      "normality calculator",
+      "equivalent weight formula",
+      "n factor chemistry calculator"
+    ],
+    "faqs": [
+      {
+        "question": "What is equivalent concentration in chemistry?",
+        "answer": "Equivalent concentration—also known as Normality (N)—is the number of gram equivalents of reactive solute per liter of solution (eq/L). It is calculated as N = equivalents / Volume (L) = Molarity × n-factor."
+      },
+      {
+        "question": "How do I find the valency or n-factor for acids, bases, and redox reactions?",
+        "answer": "For acids, n equals replaceable H+ ions (HCl: 1, H2SO4: 2, H3PO4: 3). For bases, n equals replaceable OH- ions (Ca(OH)2: 2). For redox reagents, n equals electrons gained or lost per formula unit (acidic KMnO4: 5)."
+      },
+      {
+        "question": "How do I convert equivalent concentration (N) to molarity (M)?",
+        "answer": "Divide normality by the equivalence factor (n): M = N / n. For example, a 2.0 N H2SO4 solution (n = 2) has a molarity of 1.0 M."
+      },
+      {
+        "question": "When should I use normality instead of molarity in titrations?",
+        "answer": "Normality simplifies acid-base and redox titration stoichiometry because 1 equivalent of acid always reacts completely with 1 equivalent of base (N1V1 = N2V2), eliminating separate mole-ratio steps."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Stuck on a chemistry lab, titration, or normality problem?",
+      "subtext": "Work through equivalent weight, redox stoichiometry, and lab reports 1-on-1 with a verified university chemistry tutor.",
+      "buttonLabel": "Book a 1-on-1 Chemistry Tutor",
+      "href": "/services/1-on-1-live-tutoring",
+      "view": "service-1on1"
+    }
+  },
+  {
+    "path": "/tools/chemistry/molarity-to-ppm-calculator",
+    "category": "Chemistry",
+    "title": "Molarity to ppm & mg/L Calculator",
+    "h1": "Molarity to ppm & mg/L Bidirectional Calculator",
+    "valueProp": "Convert Molarity (M, mM, µM) to parts per million (ppm) and mg/L in either direction with instant solute molar mass presets and density correction.",
+    "seoTitle": "Molarity to ppm Calculator (Instant M ↔ ppm ↔ mg/L)",
+    "seoDescription": "Free bidirectional molarity to ppm and mg/L calculator with common molar mass presets (NaCl, Glucose, Tris, HCl), density correction & formula steps.",
+    "summary": "Instant M <-> ppm <-> mg/L converter with common chemical molar mass presets, solution density adjustment, and step-by-step formula breakdown.",
+    "keywords": [
+      "molarity to ppm calculator",
+      "ppm to molarity calculator",
+      "molarity to mg/L converter",
+      "convert M to ppm",
+      "mM to ppm calculator"
+    ],
+    "faqs": [
+      {
+        "question": "What is the formula to convert molarity (M) to ppm?",
+        "answer": "For dilute aqueous solutions (density ≈ 1.00 g/mL), multiply molarity (mol/L) by molar mass (g/mol) and by 1,000: ppm = M × Molar Mass × 1,000. For denser solutions, divide by solution density ρ (g/mL)."
+      },
+      {
+        "question": "Is 1 mg/L always equal to 1 ppm?",
+        "answer": "1 mg/L equals 1 ppm (1 mg/kg) in dilute water solutions where density is 1.000 g/mL. In concentrated brines, acids, or non-aqueous solvents where density differs from 1 g/mL, ppm = (mg/L) / ρ."
+      },
+      {
+        "question": "How do I convert ppm back to molarity (M)?",
+        "answer": "Multiply ppm by density ρ (g/mL) to get mg/L, then divide by (Molar Mass × 1,000): M = (ppm × ρ) / (MM × 1,000)."
+      },
+      {
+        "question": "How do I convert millimolar (mM) to ppm?",
+        "answer": "Since 1 mM = 10^-3 M, the factors of 1,000 cancel out in water: ppm ≈ mM × Molar Mass (g/mol). For example, 1 mM NaCl (58.44 g/mol) is 58.44 ppm."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Need help with analytical chemistry or environmental lab calculations?",
+      "subtext": "Review dilutions, calibration curves, and concentration conversions 1-on-1 with a verified chemistry tutor.",
+      "buttonLabel": "Book a 1-on-1 Chemistry Tutor",
+      "href": "/services/1-on-1-live-tutoring",
+      "view": "service-1on1"
+    }
+  },
+  {
+    "path": "/tools/chemistry/tris-buffer-calculator",
+    "category": "Chemistry",
+    "title": "Tris Buffer Calculator (pH, Molarity & Lab Recipe)",
+    "h1": "Tris Buffer Calculator & Wet-Lab Recipe Generator",
+    "valueProp": "Enter target pH, buffer concentration, final volume, and temperature to compute exact Tris base / Tris-HCl masses, HCl titration volume, and Henderson-Hasselbalch steps.",
+    "seoTitle": "Tris Buffer Calculator — pH, Molarity & Lab Prep Recipe",
+    "seoDescription": "Free Tris buffer calculator for biochemistry & molecular biology labs. Enter pH, concentration & volume for temperature-corrected Tris base/HCl recipes.",
+    "summary": "Calculate temperature-corrected Tris-HCl buffer recipes from target pH, molarity, and volume with step-by-step Henderson-Hasselbalch math.",
+    "keywords": [
+      "tris buffer calculator",
+      "tris hcl buffer calculator",
+      "tris base recipe calculator",
+      "henderson hasselbalch tris buffer",
+      "50 mM tris pH 8.0 recipe"
+    ],
+    "faqs": [
+      {
+        "question": "What is the effective pH buffering range of Tris buffer?",
+        "answer": "Tris has a pKa of 8.06 at 25 °C, making its optimal buffering window pH 7.0 to 9.0—ideal for DNA/RNA work (TE, TAE, TBE), SDS-PAGE gels, and protein purification."
+      },
+      {
+        "question": "Why does temperature matter when preparing Tris-HCl buffer?",
+        "answer": "Tris has a strong temperature coefficient (ΔpKa ≈ −0.028 per °C). A Tris buffer calibrated to pH 8.0 at 25 °C rises to roughly pH 8.59 at 4 °C and drops to ~pH 7.66 at 37 °C—always calibrate at your working temperature."
+      },
+      {
+        "question": "Should I use Tris Base + HCl or a Tris Base + Tris-HCl solid mix?",
+        "answer": "Both produce chemically identical buffers at the same ionic strength. Weighing Tris base and titrating with HCl is standard when you have a calibrated pH meter, while mixing Tris base + Tris-HCl solids gives a quick close starting point before final verification."
+      },
+      {
+        "question": "Why should you avoid DEPC treatment or silver-chloride single-junction electrodes with Tris?",
+        "answer": "Tris contains a primary amine that reacts with DEPC (inactivating it) and can precipitate silver salts inside single-junction Ag/AgCl pH electrodes—use a double-junction or calomel pH probe."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Stuck on biochemistry buffer design or pH equilibrium homework?",
+      "subtext": "Work through Henderson-Hasselbalch derivations, ionic strength, and lab prep 1-on-1 with a PhD chemistry tutor.",
+      "buttonLabel": "Book a 1-on-1 Chemistry Tutor",
+      "href": "/services/1-on-1-live-tutoring",
+      "view": "service-1on1"
+    }
   },
   {
     "path": "/tools/chemistry/ph-buffer-calculator",
@@ -333,9 +548,44 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
     "path": "/tools/chemistry/vsepr-molecular-geometry-visualizer",
     "category": "Chemistry",
     "title": "3D VSEPR Molecular Geometry & Hybridization Visualizer",
-    "seoTitle": "Free VSEPR Molecular Geometry, Bond Angle & Hybridization Tool | University Tutors",
-    "seoDescription": "Determine electron domain geometry, molecular shape, orbital hybridization, and bond angles for AX₂ through AX₆E₂ molecules with interactive diagrams.",
-    "summary": "Enter bonding domains and lone pairs (AX₂ to AX₆) to inspect 3D VSEPR SVG geometry, sp/sp²/sp³/sp³d/sp³d² hybridization, and ideal bond angles."
+    "h1": "3D VSEPR Model Generator & Molecular Geometry Visualizer",
+    "valueProp": "Generate interactive 3D VSEPR models from AX₂ to AX₆E₂ to inspect electron geometry, molecular shape, hybridization, and exact bond angles.",
+    "seoTitle": "Free 3D VSEPR Model Generator & Molecular Geometry Viewer",
+    "seoDescription": "Interactive VSEPR model generator for chemistry students. Predict 3D molecular geometry, AXE notation, bond angles, and sp–sp³d² hybridization fast.",
+    "summary": "Generate interactive 3D VSEPR models from AX₂ to AX₆E₂ to inspect electron geometry, molecular shape, hybridization, and exact bond angles.",
+    "keywords": [
+      "vsepr model generator",
+      "vsepr molecular geometry visualizer",
+      "molecular shape calculator",
+      "bond angle axe notation",
+      "steric number hybridization calculator",
+      "electron vs molecular geometry"
+    ],
+    "faqs": [
+      {
+        "question": "How do I use this VSEPR model generator to predict molecular geometry?",
+        "answer": "Count the central atom’s bonded atoms (X) and non-bonding lone pairs (E) from its Lewis structure, select the AXE domain counts above, and the visualizer renders the 3D VSEPR shape, steric number, hybridization, and bond angles."
+      },
+      {
+        "question": "Do double and triple bonds count as more than one electron domain in VSEPR?",
+        "answer": "No. A single, double, or triple bond between two atoms occupies one shared region of electron density, so each counts as exactly 1 bonding domain toward the steric number."
+      },
+      {
+        "question": "Why do lone pairs reduce bond angles below ideal VSEPR values?",
+        "answer": "Lone pairs are localized on a single nucleus and occupy more angular space than bonding pairs, creating stronger repulsion (LP–LP > LP–BP > BP–BP) that compresses angles—for example, from 109.5° in CH₄ to 107° in NH₃ and 104.5° in H₂O."
+      },
+      {
+        "question": "Where do lone pairs go in trigonal bipyramidal (AX₅) VSEPR models?",
+        "answer": "In steric number 5 structures, lone pairs always occupy equatorial sites first to avoid severe 90° axial interactions, producing Seesaw (AX₄E), T-shaped (AX₃E₂), and Linear (AX₂E₃) molecular geometries."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Stuck on a chemistry lab, Lewis structures, or VSEPR homework?",
+      "subtext": "Master molecular geometry, polarity, and orbital hybridization 1-on-1 with a verified chemistry tutor.",
+      "buttonLabel": "Book a 1-on-1 Chemistry Tutor",
+      "href": "/services/1-on-1-live-tutoring",
+      "view": "service-1on1"
+    }
   },
   {
     "path": "/tools/chemistry/degree-of-unsaturation-ihd-calculator",
@@ -493,9 +743,43 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
     "path": "/tools/math/eigenvalues-eigenvectors-calculator",
     "category": "Mathematics",
     "title": "Eigenvalues, Eigenvectors & Diagonalization Calculator",
-    "seoTitle": "Eigenvalue, Eigenvector & Characteristic Polynomial Calculator (2x2 & 3x3) | University Tutors",
-    "seoDescription": "Calculate characteristic polynomials, real & complex eigenvalues λ, eigenvectors, trace/determinant invariants, and diagonalization A = PDP⁻¹ for 2x2 and 3x3 matrices.",
-    "summary": "Find the characteristic polynomial det(A − λI) = 0, real or complex eigenvalues λ, nullspace eigenvectors v, and diagonalizability check for 2×2 and 3×3 matrices."
+    "h1": "Eigenvalue & Eigenvector Calculator (2×2 & 3×3)",
+    "valueProp": "Compute characteristic polynomials, real or complex eigenvalues λ, eigenvectors, and diagonalization (A = PDP⁻¹) step by step in your browser.",
+    "seoTitle": "Free Eigenvalue & Eigenvector Calculator (2x2 & 3x3 Steps)",
+    "seoDescription": "Free eigenvalue calculator and eigenvector calculator for 2x2 and 3x3 matrices. Get characteristic polynomials, real or complex λ, and diagonalization.",
+    "summary": "Compute characteristic polynomials, real or complex eigenvalues λ, eigenvectors, and diagonalization (A = PDP⁻¹) step by step in your browser.",
+    "keywords": [
+      "eigenvalue calculator",
+      "eigenvector calculator",
+      "eigenvalues and eigenvectors 3x3",
+      "characteristic polynomial calculator",
+      "matrix diagonalization calculator"
+    ],
+    "faqs": [
+      {
+        "question": "How do you find eigenvalues and eigenvectors of a 2×2 or 3×3 matrix?",
+        "answer": "Solve the characteristic equation det(A − λI) = 0 to find each eigenvalue λ, then substitute each λ into (A − λI)v = 0 and solve the homogeneous system via row reduction to get the corresponding non-zero eigenvectors v."
+      },
+      {
+        "question": "How can I quickly verify my eigenvalue calculator results on an exam?",
+        "answer": "Use two built-in matrix invariants: the sum of all eigenvalues (counted with multiplicity) must equal the matrix trace tr(A), and the product of all eigenvalues must equal the determinant det(A)."
+      },
+      {
+        "question": "Why are eigenvectors only unique up to a non-zero scalar multiple?",
+        "answer": "If Av = λv, then multiplying by any non-zero constant c still satisfies A(cv) = λ(cv). That means any non-zero scalar multiple of an eigenvector spans the same 1D eigenspace line."
+      },
+      {
+        "question": "When is a matrix not diagonalizable even if it has eigenvalues?",
+        "answer": "An n×n matrix fails to be diagonalizable (is defective) when an eigenvalue’s geometric multiplicity (dimension of Null(A − λI)) is strictly smaller than its algebraic multiplicity, leaving fewer than n linearly independent eigenvectors."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Stuck on linear algebra proofs, diagonalization, or exam prep?",
+      "subtext": "Walk through matrix theory and eigenvalue problem sets 1-on-1 with a verified mathematics tutor.",
+      "buttonLabel": "Book a 1-on-1 Math Tutor",
+      "href": "/services/1-on-1-live-tutoring",
+      "view": "service-1on1"
+    }
   },
   {
     "path": "/tools/math/3d-vector-dot-cross-visualizer",
@@ -533,9 +817,43 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
     "path": "/tools/math/hypothesis-testing-suite",
     "category": "Mathematics",
     "title": "Hypothesis Testing Suite (Z-Test, T-Test, ANOVA, Chi-Square)",
-    "seoTitle": "Hypothesis Testing Calculator — T-Test, Z-Test, ANOVA & Chi-Square p-Value | University Tutors",
-    "seoDescription": "Compute test statistics, degrees of freedom, exact p-values, confidence intervals, and H₀ decisions for Z-tests, 1 & 2-sample t-tests, One-Way ANOVA, and Chi-Square.",
-    "summary": "Run 1-Sample Z, 1-Sample t, 2-Sample Welch t, One-Way ANOVA F, and Chi-Square Goodness-of-Fit tests with exact p-values, confidence intervals, and α decisions."
+    "h1": "Hypothesis Testing Calculator (Z-Test, T-Test, ANOVA & χ²)",
+    "valueProp": "Run Z-tests, 1- and 2-sample Welch t-tests, One-Way ANOVA, and Chi-Square tests to get exact p-values, confidence intervals, and H₀ decisions instantly.",
+    "seoTitle": "Free Hypothesis Testing Calculator: T-Test, Z-Test & ANOVA",
+    "seoDescription": "Run 1 & 2-sample t-tests, Z-tests, One-Way ANOVA, and Chi-Square tests free. Get exact p-values, confidence intervals, and clear H₀ reject decisions.",
+    "summary": "Run Z-tests, 1- and 2-sample Welch t-tests, One-Way ANOVA, and Chi-Square tests to get exact p-values, confidence intervals, and H₀ decisions instantly.",
+    "keywords": [
+      "hypothesis testing calculator",
+      "t test p value calculator",
+      "z test calculator",
+      "one way anova calculator",
+      "chi square goodness of fit calculator"
+    ],
+    "faqs": [
+      {
+        "question": "When should I use a Z-test instead of a t-test?",
+        "answer": "Use a Z-test when the population standard deviation σ is known (or for large-sample proportions). Whenever σ is unknown and estimated from sample standard deviation s, use a t-test."
+      },
+      {
+        "question": "How do I interpret a p-value against my significance level α?",
+        "answer": "The p-value is the probability of observing a test statistic at least as extreme as yours assuming H₀ is true. If p ≤ α (typically 0.05), reject H₀; if p > α, fail to reject H₀."
+      },
+      {
+        "question": "Why should I run One-Way ANOVA instead of multiple t-tests across 3+ groups?",
+        "answer": "Running separate pairwise t-tests across three or more groups inflates your family-wise Type I (false positive) error rate well above 5%, whereas One-Way ANOVA tests all group means simultaneously at a controlled α."
+      },
+      {
+        "question": "What assumptions must be met for a Chi-Square Goodness-of-Fit test?",
+        "answer": "Data must be independent raw frequency counts (never percentages or proportions), categories must be mutually exclusive, and expected counts Eᵢ should generally be at least 5 per cell."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Stuck interpreting p-values for a statistics lab or thesis chapter?",
+      "subtext": "Review your statistical tests, APA write-ups, and data analysis 1-on-1 with a verified statistics tutor.",
+      "buttonLabel": "Get 1-on-1 Statistics Guidance",
+      "href": "/services/assignment-guidance",
+      "view": "service-assignment"
+    }
   },
   {
     "path": "/tools/math/regression-curve-fitting-analyzer",
@@ -581,9 +899,43 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
     "path": "/tools/math/number-theory-modular-rsa-calculator",
     "category": "Mathematics",
     "title": "Number Theory, Modular Arithmetic & RSA Cryptography Lab",
-    "seoTitle": "Modular Inverse, Extended Euclidean, CRT & RSA Cryptography Calculator | University Tutors",
-    "seoDescription": "Calculate Extended Euclidean GCD Bézout coefficients, modular inverses, Euler’s totient φ(n), Chinese Remainder Theorem systems, and interactive RSA key generation.",
-    "summary": "Run Extended Euclidean Bézout steps, modular inverse a⁻¹ mod m, fast modular exponentiation, Euler’s totient φ(n), Chinese Remainder Theorem, and live RSA encryption/decryption."
+    "h1": "Modular Arithmetic, Extended Euclidean & RSA Calculator",
+    "valueProp": "Compute Extended Euclidean Bézout steps, modular inverses (a⁻¹ mod m), Euler’s totient φ(n), Chinese Remainder Theorem systems, and RSA keys step by step.",
+    "seoTitle": "Modular Inverse, Extended Euclidean & RSA Key Calculator",
+    "seoDescription": "Free modular arithmetic & RSA calculator. Solve Extended Euclidean GCD, modular inverses a⁻¹ mod m, Euler’s totient φ(n), CRT, and RSA encryption.",
+    "summary": "Compute Extended Euclidean Bézout steps, modular inverses (a⁻¹ mod m), Euler’s totient φ(n), Chinese Remainder Theorem systems, and RSA keys step by step.",
+    "keywords": [
+      "modular inverse calculator",
+      "extended euclidean algorithm calculator",
+      "rsa key calculator",
+      "chinese remainder theorem calculator",
+      "euler totient calculator"
+    ],
+    "faqs": [
+      {
+        "question": "When does a modular multiplicative inverse a⁻¹ mod m exist?",
+        "answer": "A modular inverse exists if and only if a and m are coprime, meaning gcd(a, m) = 1. Use the Extended Euclidean Algorithm to find integers x and y with ax + my = 1, where x mod m is the inverse."
+      },
+      {
+        "question": "How do I calculate the RSA private key d from primes p, q, and public exponent e?",
+        "answer": "First compute n = p × q and Euler’s totient φ(n) = (p − 1)(q − 1), then find d as the modular inverse of e modulo φ(n) so that e·d ≡ 1 (mod φ(n))—never modulo n."
+      },
+      {
+        "question": "How does fast modular exponentiation compute large powers like mᵉ mod n?",
+        "answer": "Binary square-and-multiply writes the exponent in binary and reduces modulo n after every squaring and multiplication step, computing exact remainders in O(log e) steps without integer overflow."
+      },
+      {
+        "question": "What condition is required to solve a system with the Chinese Remainder Theorem (CRT)?",
+        "answer": "Standard CRT guarantees a unique solution modulo M = m₁m₂…mₖ whenever all moduli are pairwise coprime (gcd(mᵢ, mⱼ) = 1 for every pair i ≠ j)."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Working through discrete math proofs or a cryptography problem set?",
+      "subtext": "Get step-by-step assignment guidance from a verified university mathematics or computer science tutor.",
+      "buttonLabel": "Get 1-on-1 Assignment Guidance",
+      "href": "/services/assignment-guidance",
+      "view": "service-assignment"
+    }
   },
   {
     "path": "/tools/sql-playground",
