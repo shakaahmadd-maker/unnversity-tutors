@@ -13,6 +13,11 @@ import {
   matchStudentToolSlug,
   isSpecializedServiceSlug,
 } from './data/toolRouteMatchers';
+import {
+  getCsvKeywordPage,
+  isCsvKeywordPageSlug,
+  normalizeCsvKeywordSlug,
+} from './data/csvKeywordPagesData';
 import { updatePageSeo } from './utils/seo';
 import {
   buildUniversityBreadcrumbSchema,
@@ -31,6 +36,11 @@ import {
   getUopTier2Course,
   isKnownUopTier2CourseSlug,
 } from './data/uopCoursesCatalog';
+import {
+  getUopxPageBySlug,
+  isKnownUopxSubpageSlug,
+} from './data/uopxPagesData';
+import { buildUopxStructuredData } from './utils/uopxSeo';
 import {
   getGlobalUniCourse,
   getGlobalUniDeliverable,
@@ -87,6 +97,7 @@ const UniversityHubPage = lazy(() => import('./components/UniversityHubPage'));
 const MasseyDistanceLearningPage = lazy(() => import('./components/MasseyDistanceLearningPage'));
 const UniversityOfPhoenixHubPage = lazy(() => import('./components/UniversityOfPhoenixHubPage'));
 const UniversityOfPhoenixLdr531Page = lazy(() => import('./components/UniversityOfPhoenixLdr531Page'));
+const UopxPageRouter = lazy(() => import('./components/uopx/UopxPageRouter'));
 const UopCourseDetailPage = lazy(() => import('./components/UopCourseDetailPage'));
 const UopDeliverableDetailPage = lazy(() => import('./components/UopDeliverableDetailPage'));
 const UniversityCourseDetailPage = lazy(() => import('./components/UniversityCourseDetailPage'));
@@ -95,6 +106,8 @@ const Earn2000Page = lazy(() => import('./components/Earn2000Page'));
 
 const CountryOnlineTutoringPage = lazy(() => import('./components/CountryOnlineTutoringPage'));
 const SpecializedServicePage = lazy(() => import('./components/SpecializedServicePage'));
+const KeywordLandingPage = lazy(() => import('./components/KeywordLandingPage'));
+const FloatingTutorProfilesMarquee = lazy(() => import('./components/FloatingTutorProfilesMarquee'));
 const WhatsAppPage = lazy(() => import('./components/WhatsAppPage'));
 const UserDataPage = lazy(() => import('./components/UserDataPage'));
 const DataDeletionPage = lazy(() => import('./components/DataDeletionPage'));
@@ -221,9 +234,14 @@ function resolveInitialViewFromWindow(): string {
   const initUopCourseMatch =
     decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
     hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/);
-  if (initUopCourseMatch && isKnownUopTier2CourseSlug(initUopCourseMatch[1])) {
+  if (initUopCourseMatch) {
     const cSlug = initUopCourseMatch[1].toLowerCase();
-    return cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`;
+    if (isKnownUopTier2CourseSlug(cSlug)) {
+      return cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`;
+    }
+    if (isKnownUopxSubpageSlug(cSlug)) {
+      return `uopx-page:${cSlug}`;
+    }
   }
   const initGlobalSubMatch =
     decodedPath.match(/^\/(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/) ||
@@ -316,6 +334,7 @@ function resolveInitialViewFromWindow(): string {
   }
   if (decodedPath.startsWith('/online-tutoring-') || hash.startsWith('#online-tutoring-')) return 'country-online-tutoring';
   if (isSpecializedServiceSlug(decodedPath) || isSpecializedServiceSlug(hash)) return 'specialized-service';
+  if (isCsvKeywordPageSlug(decodedPath) || isCsvKeywordPageSlug(hash)) return 'csv-keyword-page';
   if (
     decodedPath === '/tutors' ||
     decodedPath === '/tutors-directory' ||
@@ -400,6 +419,18 @@ export default function App() {
       return p.replace(/^\//, '').trim() || 'assignment-guidance';
     }
     return 'assignment-guidance';
+  });
+  const [activeCsvKeywordSlug, setActiveCsvKeywordSlug] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const p = decodeURIComponent(window.location.pathname).toLowerCase().replace(/\/+$/, '');
+    if (isCsvKeywordPageSlug(p)) {
+      return normalizeCsvKeywordSlug(p);
+    }
+    const h = decodeURIComponent(window.location.hash).toLowerCase().replace(/^#/, '');
+    if (isCsvKeywordPageSlug(h)) {
+      return normalizeCsvKeywordSlug(h);
+    }
+    return '';
   });
   const [verificationCodeSlug, setVerificationCodeSlug] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
@@ -672,6 +703,66 @@ export default function App() {
             url: `https://university-tutors.com${canonicalPath}`,
             provider: { '@type': 'EducationalOrganization', name: 'University Tutors', url: 'https://university-tutors.com' },
           };
+        }
+      } else if (activeView === 'csv-keyword-page') {
+        const kwPage = getCsvKeywordPage(activeCsvKeywordSlug);
+        if (kwPage) {
+          title = kwPage.seoTitle;
+          description = kwPage.seoDescription;
+          canonicalPath = kwPage.path;
+          ogType = kwPage.pageKind === 'guide' ? 'article' : 'website';
+          const pageUrl = `https://university-tutors.com${kwPage.path}`;
+          const mainSchema =
+            kwPage.pageKind === 'guide'
+              ? {
+                  '@context': 'https://schema.org',
+                  '@type': 'Article',
+                  headline: kwPage.h1,
+                  description: kwPage.seoDescription,
+                  url: pageUrl,
+                  author: { '@type': 'Organization', name: 'University Tutors' },
+                  publisher: {
+                    '@type': 'Organization',
+                    name: 'University Tutors',
+                    url: 'https://university-tutors.com',
+                  },
+                }
+              : {
+                  '@context': 'https://schema.org',
+                  '@type': 'Service',
+                  name: kwPage.h1,
+                  description: kwPage.seoDescription,
+                  url: pageUrl,
+                  provider: {
+                    '@type': 'EducationalOrganization',
+                    name: 'University Tutors',
+                    url: 'https://university-tutors.com',
+                  },
+                };
+          const breadcrumbSchema = {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://university-tutors.com/' },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: kwPage.parentHub.label,
+                item: `https://university-tutors.com${kwPage.parentHub.href}`,
+              },
+              { '@type': 'ListItem', position: 3, name: kwPage.h1, item: pageUrl },
+            ],
+          };
+          const faqSchema = {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: kwPage.faqs.map((f) => ({
+              '@type': 'Question',
+              name: f.question,
+              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+            })),
+          };
+          structuredData = [mainSchema, breadcrumbSchema, faqSchema];
         }
       } else if (resolveDedicatedServiceRoute(activeView)) {
         const dService = resolveDedicatedServiceRoute(activeView)!;
@@ -1080,6 +1171,20 @@ export default function App() {
         if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
           robots = 'noindex, follow';
         }
+      } else if (activeView.startsWith('uopx-page:')) {
+        const uopxSlug = activeView.slice('uopx-page:'.length);
+        const uopxPage = getUopxPageBySlug(uopxSlug);
+        if (uopxPage) {
+          title = uopxPage.title;
+          description = uopxPage.metaDescription;
+          keywords = uopxPage.keywords;
+          canonicalPath = uopxPage.path;
+          ogType = uopxPage.type === 'guide' ? 'article' : 'website';
+          structuredData = buildUopxStructuredData(uopxPage);
+          if (typeof window !== 'undefined' && hasUniversityDuplicateQueryParams(window.location.search)) {
+            robots = 'noindex, follow';
+          }
+        }
       } else if (activeView.startsWith('uop-course:')) {
         const courseSlug = activeView.slice('uop-course:'.length);
         const courseInfo = getUopTier2Course(courseSlug);
@@ -1413,7 +1518,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeView, activeCountryTutoringSlug, activeSpecializedServiceSlug, selectedTutorProfile, isLoadingTutorProfile, storeState.blogs]);
+  }, [activeView, activeCountryTutoringSlug, activeSpecializedServiceSlug, activeCsvKeywordSlug, selectedTutorProfile, isLoadingTutorProfile, storeState.blogs]);
 
   useEffect(() => {
     const unsubscribe = store.subscribe(() => {
@@ -1698,6 +1803,17 @@ export default function App() {
       return;
     }
 
+    if (isCsvKeywordPageSlug(view)) {
+      const cleanSlug = normalizeCsvKeywordSlug(view);
+      setActiveCsvKeywordSlug(cleanSlug);
+      setSelectedTutorProfile(null);
+      setActiveView('csv-keyword-page');
+      path = '/' + cleanSlug;
+      window.history.pushState(null, '', path);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (
       view === 'tutors' ||
       view === '/tutors' ||
@@ -1944,22 +2060,28 @@ export default function App() {
       } else if (isKnownUopTier2CourseSlug(cSlug)) {
         view = cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`;
         path = `/myuniversity/university-of-phoenix/${cSlug}`;
+      } else if (isKnownUopxSubpageSlug(cSlug)) {
+        view = `uopx-page:${cSlug}`;
+        path = `/myuniversity/university-of-phoenix/${cSlug}`;
       } else {
         view = 'uop-hub';
         path = '/myuniversity/university-of-phoenix';
       }
     } else if (
+      view.startsWith('uopx-page:') ||
       view.startsWith('uop-course:') ||
       /^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i.test(view)
     ) {
-      const cSlug = view.startsWith('uop-course:')
+      const cSlug = view.startsWith('uopx-page:')
+        ? view.slice('uopx-page:'.length).toLowerCase()
+        : view.startsWith('uop-course:')
         ? view.slice('uop-course:'.length).toLowerCase()
         : (view.match(/^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i)?.[1] || '').toLowerCase();
-      if (cSlug === 'ldr-531') {
-        view = 'uop-ldr-531';
-        path = '/myuniversity/university-of-phoenix/ldr-531';
-      } else if (isKnownUopTier2CourseSlug(cSlug)) {
-        view = `uop-course:${cSlug}`;
+      if (isKnownUopTier2CourseSlug(cSlug)) {
+        view = cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`;
+        path = `/myuniversity/university-of-phoenix/${cSlug}`;
+      } else if (isKnownUopxSubpageSlug(cSlug)) {
+        view = `uopx-page:${cSlug}`;
         path = `/myuniversity/university-of-phoenix/${cSlug}`;
       } else {
         view = 'uop-hub';
@@ -2436,17 +2558,25 @@ export default function App() {
       } else if (
         (/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/.test(decodedPath) ||
           /^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/.test(hash)) &&
-        isKnownUopTier2CourseSlug(
-          (decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
-            hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/))![1]
-        )
+        (() => {
+          const m =
+            decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
+            hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/);
+          return Boolean(m && (isKnownUopTier2CourseSlug(m[1]) || isKnownUopxSubpageSlug(m[1])));
+        })()
       ) {
         const cSlug = (
           decodedPath.match(/^\/(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/) ||
           hash.match(/^#(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)$/)
         )![1].toLowerCase();
         setSelectedTutorProfile(null);
-        setActiveView(cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`);
+        setActiveView(
+          isKnownUopTier2CourseSlug(cSlug)
+            ? cSlug === 'ldr-531'
+              ? 'uop-ldr-531'
+              : `uop-course:${cSlug}`
+            : `uopx-page:${cSlug}`
+        );
       } else if (
         (() => {
           const m =
@@ -2542,6 +2672,12 @@ export default function App() {
         const cleanSlug = rawSlug.split('?')[0].split('#')[0].trim();
         setActiveSpecializedServiceSlug(cleanSlug || 'assignment-guidance');
         setActiveView('specialized-service');
+      } else if (isCsvKeywordPageSlug(decodedPath) || isCsvKeywordPageSlug(hash)) {
+        const cleanSlug = isCsvKeywordPageSlug(decodedPath)
+          ? normalizeCsvKeywordSlug(decodedPath)
+          : normalizeCsvKeywordSlug(hash.replace(/^#/, ''));
+        setActiveCsvKeywordSlug(cleanSlug);
+        setActiveView('csv-keyword-page');
       } else if (
         decodedPath === '/tutors' ||
         decodedPath === '/tutors-directory' ||
@@ -2830,6 +2966,31 @@ export default function App() {
             .split('#')[0]
             .trim();
           handleNavigate(slug);
+        } else if (isCsvKeywordPageSlug(href.split('university-tutors.com').pop() || href)) {
+          e.preventDefault();
+          const cleanPath = href.split('university-tutors.com').pop() || href;
+          handleNavigate(normalizeCsvKeywordSlug(cleanPath));
+        } else if (resolveDedicatedServiceRoute(href.split('university-tutors.com').pop() || href)) {
+          e.preventDefault();
+          const cleanPath = href.split('university-tutors.com').pop() || href;
+          const dService = resolveDedicatedServiceRoute(cleanPath);
+          if (dService) handleNavigate(dService.view);
+        } else if (
+          href === '/tools' ||
+          href.startsWith('/tools/') ||
+          href.includes('university-tutors.com/tools')
+        ) {
+          const cleanPath = (href.split('university-tutors.com').pop() || href).split('?')[0].split('#')[0];
+          if (
+            cleanPath === '/tools' ||
+            Boolean(matchMathRouteView(cleanPath)) ||
+            Boolean(matchScienceRouteView(cleanPath)) ||
+            Boolean(matchCsRouteView(cleanPath)) ||
+            Boolean(matchStudentToolRoute(cleanPath))
+          ) {
+            e.preventDefault();
+            handleNavigate(cleanPath);
+          }
         } else if (
           href === '/myuniversity/university-of-phoenix/ldr-531' ||
           href === '/myuniversity/university-of-phoenix/ldr-531/' ||
@@ -2884,10 +3045,15 @@ export default function App() {
           /^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i.test(href)
         ) {
           const m = href.match(/^\/?(?:myuniversity|universities)\/university-of-phoenix\/([a-z0-9-]+)\/?$/i);
-          if (m && isKnownUopTier2CourseSlug(m[1])) {
-            e.preventDefault();
+          if (m) {
             const cSlug = m[1].toLowerCase();
-            handleNavigate(cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`);
+            if (isKnownUopTier2CourseSlug(cSlug)) {
+              e.preventDefault();
+              handleNavigate(cSlug === 'ldr-531' ? 'uop-ldr-531' : `uop-course:${cSlug}`);
+            } else if (isKnownUopxSubpageSlug(cSlug)) {
+              e.preventDefault();
+              handleNavigate(`uopx-page:${cSlug}`);
+            }
           }
         } else if (
           /^\/?(?:myuniversity|universities)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i.test(href)
@@ -3497,6 +3663,24 @@ export default function App() {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
+            ) : activeView === 'csv-keyword-page' || isCsvKeywordPageSlug(activeView) ? (
+              (() => {
+                const resolvedKwPage =
+                  getCsvKeywordPage(activeCsvKeywordSlug) || getCsvKeywordPage(activeView);
+                return resolvedKwPage ? (
+                  <KeywordLandingPage page={resolvedKwPage} tutors={mentorsList} onNavigate={handleNavigate} />
+                ) : (
+                  <MarketingSubpages
+                    activeView="not-found"
+                    tutors={mentorsList}
+                    blogs={storeState.blogs}
+                    faqs={storeState.faqs}
+                    onNavigate={handleNavigate}
+                    onTutorSelect={handleMarketingTutorSelect}
+                    onRaisedConsult={handleOnCallConsultInput}
+                  />
+                );
+              })()
             ) : ['de', 'fr', 'ar', 'es', 'it'].some((l) => activeView === `services-${l}`) ? (
               <LocalizedAllServicesPage langKey={activeView.replace('services-', '') as any} tutors={mentorsList} onNavigate={handleNavigate} />
             ) : /^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i.test(activeView) ? (
@@ -3530,6 +3714,11 @@ export default function App() {
               <UniversityOfPhoenixHubPage onNavigate={handleNavigate} />
             ) : activeView === 'uop-ldr-531' ? (
               <UniversityOfPhoenixLdr531Page onNavigate={handleNavigate} />
+            ) : activeView.startsWith('uopx-page:') ? (
+              <UopxPageRouter
+                slug={activeView.slice('uopx-page:'.length)}
+                onNavigate={handleNavigate}
+              />
             ) : activeView.startsWith('uop-course:') ? (
               <UopCourseDetailPage
                 courseSlug={activeView.slice('uop-course:'.length)}
@@ -3634,6 +3823,46 @@ export default function App() {
       />
 
 
+
+      {/* Global Floating Tutor Profiles Strip across Home, Services, About, Blog, & Universities (excluding pages that already render ServiceEditorialTemplate or their own tutor showcase) */}
+      {activeView !== 'dashboard' &&
+        activeView !== 'auth' &&
+        activeView !== 'admin-login' &&
+        activeView !== 'verify-email' &&
+        activeView !== 'verify-certificate' &&
+        activeView !== 'user-data' &&
+        activeView !== 'data-deletion' &&
+        activeView !== 'privacy' &&
+        activeView !== 'terms' &&
+        activeView !== 'google-disclosure' &&
+        activeView !== 'tutors-directory' &&
+        activeView !== 'tutor-profile' &&
+        activeView !== 'not-found' &&
+        activeView !== 'whatsapp' &&
+        activeView !== 'localized-de' &&
+        activeView !== 'localized-fr' &&
+        activeView !== 'localized-ar' &&
+        !/^services-(de|fr|ar|es|it)$/i.test(activeView) &&
+        !/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i.test(activeView) &&
+        activeView !== 'country-online-tutoring' &&
+        !activeView.startsWith('online-tutoring-') &&
+        activeView !== 'specialized-service' &&
+        !isSpecializedServiceSlug(activeView) &&
+        activeView !== 'csv-keyword-page' &&
+        !isCsvKeywordPageSlug(activeView) &&
+        !resolveDedicatedServiceRoute(activeView) &&
+        activeView !== 'tools' &&
+        !matchMathRouteView(activeView) &&
+        !matchScienceRouteView(activeView) &&
+        !matchCsRouteView(activeView) &&
+        !matchStudentToolSlug(activeView) && (
+          <Suspense fallback={null}>
+            <FloatingTutorProfilesMarquee
+              tutors={mentorsList}
+              onNavigate={handleNavigate}
+            />
+          </Suspense>
+        )}
 
       {/* 2. Footer (lazy-loaded & viewport-gated below the fold) */}
       {activeView !== 'dashboard' &&

@@ -1,6 +1,7 @@
 import { COUNTRY_ONLINE_TUTORING_PAGES } from '../data/countryOnlineTutoringData';
 import { DEDICATED_SERVICE_ROUTES, resolveDedicatedServiceRoute } from '../data/dedicatedServiceRoutes';
 import { SPECIALIZED_SERVICE_PAGES_MAP } from '../data/specializedTutoringServicesData';
+import { getCsvKeywordPage } from '../data/csvKeywordPagesData';
 import {
   buildRegionalHreflangLinks,
   HreflangAlternateLink,
@@ -23,6 +24,8 @@ import { stripControlAndLineBreaks } from '../utils/urlSanitizer';
 import { getUniversityHubProfile } from '../data/universityHubProfiles';
 import { UNIVERSITIES_DATA } from '../data/universities54';
 import { getUopDeliverableSubpage, getUopTier2Course } from '../data/uopCoursesCatalog';
+import { UOPX_PAGES_LIST } from '../data/uopxPagesData';
+import { resolveUopxSsrRoute } from './uopxSsrMap';
 import {
   getGlobalUniCourse,
   getGlobalUniDeliverable,
@@ -42,9 +45,42 @@ import {
   hasUniversityDuplicateQueryParams,
 } from '../utils/universitySeo';
 import type { RegionalSeoKeywordClusters } from '../components/RegionalSeoKeywordsSection';
+import {
+  getKeywordBridgeConfig,
+  PageKeywordBridgeConfig,
+} from '../data/seoKeywordBridgeRegistry';
 
 export const CANONICAL_BASE_URL = 'https://university-tutors.com';
 const TUTORS_PER_SSR_PAGE = 24;
+
+function renderKeywordBridgeSsrHtml(bridge: PageKeywordBridgeConfig | null): string {
+  if (!bridge || !bridge.bridgeCards.length) return '';
+  const cardsHtml = bridge.bridgeCards
+    .map((card) => {
+      const heading = card.isSpokeLive
+        ? `<a href="${escapeHtml(card.futureSpokeUrl)}">${escapeHtml(card.title)}</a>`
+        : escapeHtml(card.title);
+      const topics = card.coveredTopics.map((t) => escapeHtml(t)).join(' · ');
+      return `<div class="preboot-card"><h3>${heading}</h3><p>${escapeHtml(card.summary)}</p><p><strong>Topics:</strong> ${topics}</p></div>`;
+    })
+    .join('');
+
+  const regionalHtml =
+    bridge.regionalCrossLinks && bridge.regionalCrossLinks.length > 0
+      ? `<div class="preboot-links-wrap">${bridge.regionalCrossLinks
+          .map((link) => `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`)
+          .join('')}</div>`
+      : '';
+
+  return `
+    <section class="preboot-section" aria-label="${escapeHtml(bridge.sectionHeading)}">
+      <h2>${escapeHtml(bridge.sectionHeading)}</h2>
+      <p>${escapeHtml(bridge.sectionIntro)}</p>
+      <div class="preboot-grid">${cardsHtml}</div>
+      ${regionalHtml}
+    </section>
+  `;
+}
 
 export interface SsrRenderParams {
   reqPath: string;
@@ -1319,18 +1355,35 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       { name: 'Academic Study Guides & Blog', url: canonicalUrl },
     ]);
 
+    const blogHubBridge = getKeywordBridgeConfig('/blog');
+    const blogHubFaqs = blogHubBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || [];
+    const blogHubTitle =
+      blogHubBridge?.seoTitle ||
+      'Academic Study Guides, Citation Manuals & Research Blog | University Tutors';
+    const blogHubDescription =
+      blogHubBridge?.seoDescription ||
+      'Read university study guides on APA 7th & Harvard referencing, dissertation planning, STEM exam recall, and academic writing by vetted mentors.';
+
     seo = {
       statusCode: 200,
-      title: 'Academic Study Guides, Citation Manuals & Research Blog | University Tutors',
-      description:
-        'Read university study guides on APA 7th & Harvard referencing, dissertation planning, STEM exam recall, and academic writing by vetted mentors.',
+      title: blogHubTitle,
+      description: blogHubDescription,
+      keywords: blogHubBridge?.metaKeywords,
       canonicalUrl,
       robots: isFilteredQuery ? 'noindex, nofollow' : INDEX_FOLLOW_DIRECTIVE,
       xRobotsTag: isFilteredQuery ? 'noindex, nofollow' : undefined,
       ogType: 'website',
       ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
-      structuredData: [blogSchema, breadcrumbSchema],
-      mainHtml: buildBlogHubMainHtml(blogList),
+      structuredData: [
+        blogSchema,
+        breadcrumbSchema,
+        ...(blogHubFaqs.length ? [buildFaqSchema(blogHubFaqs)] : []),
+      ],
+      mainHtml: `${buildBlogHubMainHtml(blogList)}${renderKeywordBridgeSsrHtml(blogHubBridge)}${
+        blogHubFaqs.length
+          ? renderFaqSectionHtml('Academic Writing Guides — Frequently Asked Questions', blogHubFaqs)
+          : ''
+      }`,
     };
   }
 
@@ -1362,8 +1415,13 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       const langMeta = BLOG_LANGUAGE_META[blogLang];
       const canonicalPath = getBlogCanonicalPath(matchedBlog);
       const canonicalUrl = `${CANONICAL_BASE_URL}${canonicalPath}`;
+      const postBridge = getKeywordBridgeConfig(canonicalPath);
       const description = clipMetaDescription(
-        matchedBlog.metaDescription || matchedBlog.excerpt || matchedBlog.content || ''
+        matchedBlog.metaDescription ||
+          postBridge?.seoDescription ||
+          matchedBlog.excerpt ||
+          matchedBlog.content ||
+          ''
       );
       const blogImage = matchedBlog.imageUrl || matchedBlog.image || `${CANONICAL_BASE_URL}/logo.webp`;
 
@@ -1413,6 +1471,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       const allMetaKeywords = Array.from(
         new Set([
           ...(matchedBlog.focusKeyword ? [matchedBlog.focusKeyword] : []),
+          ...(postBridge?.metaKeywords || []),
           ...shortTailKws,
           ...longTailKws,
           ...lsiKws,
@@ -1462,11 +1521,14 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         lsiKws.length > 0 ||
         nlpEntitiesList.length > 0;
 
+      const postBridgeFaqs =
+        postBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || [];
+
       seo = {
         statusCode: 200,
         title: matchedBlog.seoTitle
           ? String(matchedBlog.seoTitle).trim()
-          : `${matchedBlog.title} | University Tutors`,
+          : postBridge?.seoTitle || `${matchedBlog.title} | University Tutors`,
         description,
         keywords: allMetaKeywords.length > 0 ? allMetaKeywords : undefined,
         canonicalUrl,
@@ -1476,7 +1538,11 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         hreflangLinks: blogHreflangs,
         htmlLang: blogLang,
         htmlDir: langMeta.dir,
-        structuredData: [articleSchema, breadcrumbSchema],
+        structuredData: [
+          articleSchema,
+          breadcrumbSchema,
+          ...(postBridgeFaqs.length ? [buildFaqSchema(postBridgeFaqs)] : []),
+        ],
         initialClientData: { routeType: 'blog-post', blog: matchedBlog, language: blogLang },
         mainHtml: `
           <article class="preboot-article" lang="${escapeHtml(blogLang)}" dir="${escapeHtml(langMeta.dir)}">
@@ -1488,6 +1554,12 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             <div class="preboot-prose">
               ${markdownToSimpleHtml(matchedBlog.content || '')}
             </div>
+            ${renderKeywordBridgeSsrHtml(postBridge)}
+            ${
+              postBridgeFaqs.length
+                ? renderFaqSectionHtml('Frequently Asked Questions', postBridgeFaqs)
+                : ''
+            }
             ${
               hasSeoSection
                 ? `
@@ -1708,20 +1780,28 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
   if (!seo && lowerPath === '/services') {
     const { allTutors, slugMap } = await loadMergedPublicTutorCatalog({ activeOnly: true });
     const canonicalUrl = `${CANONICAL_BASE_URL}/services`;
+    const servicesBridge = getKeywordBridgeConfig('/services');
+    const servicesFaqs = servicesBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || [];
     const breadcrumbSchema = buildBreadcrumbSchema([
       { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
       { name: 'Academic Tutoring Services', url: canonicalUrl },
     ]);
     seo = {
       statusCode: 200,
-      title: 'Academic Tutoring Services Hub | University Tutors',
+      title: servicesBridge?.seoTitle || 'Academic Tutoring Services Hub | University Tutors',
       description:
+        servicesBridge?.seoDescription ||
         'Explore 1-on-1 live tutoring, assignment guidance, 14-week coursework tracks, and essay citation review backed by milestone escrow.',
+      keywords: servicesBridge?.metaKeywords,
       canonicalUrl,
       robots: INDEX_FOLLOW_DIRECTIVE,
       ogType: 'website',
       ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
-      structuredData: [DEFAULT_ORG_SCHEMA, breadcrumbSchema],
+      structuredData: [
+        DEFAULT_ORG_SCHEMA,
+        breadcrumbSchema,
+        ...(servicesFaqs.length ? [buildFaqSchema(servicesFaqs)] : []),
+      ],
       mainHtml: `
         <article class="preboot-article">
           <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <span>Academic Services</span></nav>
@@ -1735,6 +1815,8 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
               ).join('')}
             </div>
           </section>
+          ${renderKeywordBridgeSsrHtml(servicesBridge)}
+          ${servicesFaqs.length ? renderFaqSectionHtml('University Tutoring Services — FAQs', servicesFaqs) : ''}
           <section class="preboot-section">
             <h2>Specialized Global &amp; Regional Programs</h2>
             <div class="preboot-links-wrap">
@@ -1761,7 +1843,8 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       const { allTutors, slugMap } = await loadMergedPublicTutorCatalog({ activeOnly: true });
       const matchingTutors = pickRelatedTutors(allTutors, null, [dedicated.label], 6);
       const canonicalUrl = `${CANONICAL_BASE_URL}${dedicated.path}`;
-      const serviceFaqs = [
+      const svcBridge = getKeywordBridgeConfig(dedicated.path);
+      const baseServiceFaqs = [
         {
           q: `How does ${dedicated.label} work at University Tutors?`,
           a: `Share your university syllabus, learning objectives, and schedule to get matched with a credential-verified PhD or Master's tutor for structured 1-on-1 live guidance.`,
@@ -1775,11 +1858,15 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           a: `All sessions and multi-week milestones are protected by administrator-monitored escrow, releasing funds only when you approve completed mentoring milestones.`,
         },
       ];
+      const serviceFaqs = [
+        ...(svcBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || []),
+        ...baseServiceFaqs,
+      ];
       const serviceSchema = {
         '@context': 'https://schema.org',
         '@type': 'Service',
         name: dedicated.label,
-        description: dedicated.seoDescription,
+        description: svcBridge?.seoDescription || dedicated.seoDescription,
         provider: {
           '@type': 'EducationalOrganization',
           name: 'University Tutors',
@@ -1795,8 +1882,9 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
 
       seo = {
         statusCode: 200,
-        title: dedicated.seoTitle,
-        description: dedicated.seoDescription,
+        title: svcBridge?.seoTitle || dedicated.seoTitle,
+        description: svcBridge?.seoDescription || dedicated.seoDescription,
+        keywords: svcBridge?.metaKeywords,
         canonicalUrl,
         robots: INDEX_FOLLOW_DIRECTIVE,
         ogType: 'website',
@@ -1807,7 +1895,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/services">Services</a> / <span>${escapeHtml(dedicated.label)}</span></nav>
             <p class="preboot-eyebrow">Verified University Academic Support</p>
             <h1>${escapeHtml(dedicated.label)}</h1>
-            <p class="preboot-lead">${escapeHtml(dedicated.seoDescription)}</p>
+            <p class="preboot-lead">${escapeHtml(svcBridge?.seoDescription || dedicated.seoDescription)}</p>
             <section class="preboot-section">
               <h2>What Is Included in ${escapeHtml(dedicated.label)}</h2>
               <ul>
@@ -1816,6 +1904,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
                 <li><strong>Milestone Escrow Protection:</strong> Transparent pricing with escrow safeguards before any tuition is disbursed.</li>
               </ul>
             </section>
+            ${renderKeywordBridgeSsrHtml(svcBridge)}
             <section class="preboot-section">
               <h2>Featured Tutors for ${escapeHtml(dedicated.label)}</h2>
               ${renderTutorCardsHtml(matchingTutors, slugMap)}
@@ -1968,19 +2057,152 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     }
   }
 
+  // 6b. Exact CSV Keyword Landing Pages (52 dedicated homework, assignment, coursework, essay/tool & writing guide pages)
+  if (!seo) {
+    const kwPage = getCsvKeywordPage(lowerPath);
+    if (kwPage) {
+      const canonicalUrl = `${CANONICAL_BASE_URL}${kwPage.path}`;
+      const kwFaqs = kwPage.faqs.map((f) => ({ q: f.question, a: f.answer }));
+      const mainSchema =
+        kwPage.pageKind === 'guide'
+          ? {
+              '@context': 'https://schema.org',
+              '@type': 'Article',
+              headline: kwPage.h1,
+              description: kwPage.seoDescription,
+              url: canonicalUrl,
+              author: {
+                '@type': 'Organization',
+                name: 'University Tutors',
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'University Tutors',
+                url: `${CANONICAL_BASE_URL}/`,
+              },
+            }
+          : {
+              '@context': 'https://schema.org',
+              '@type': 'Service',
+              name: kwPage.h1,
+              description: kwPage.seoDescription,
+              url: canonicalUrl,
+              provider: {
+                '@type': 'EducationalOrganization',
+                name: 'University Tutors',
+                url: `${CANONICAL_BASE_URL}/`,
+              },
+            };
+      const breadcrumbSchema = buildBreadcrumbSchema([
+        { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
+        { name: kwPage.parentHub.label, url: `${CANONICAL_BASE_URL}${kwPage.parentHub.href}` },
+        { name: kwPage.h1, url: canonicalUrl },
+      ]);
+      const relatedLinks = kwPage.relatedSlugs
+        .map((s) => getCsvKeywordPage(s))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+      seo = {
+        statusCode: 200,
+        title: kwPage.seoTitle,
+        description: kwPage.seoDescription,
+        keywords: [kwPage.primaryKeyword, ...kwPage.secondaryKeywords],
+        canonicalUrl,
+        robots: INDEX_FOLLOW_DIRECTIVE,
+        ogType: kwPage.pageKind === 'guide' ? 'article' : 'website',
+        ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
+        structuredData: [mainSchema, breadcrumbSchema, buildFaqSchema(kwFaqs)],
+        mainHtml: `
+          <article class="preboot-article">
+            <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="${escapeHtml(kwPage.parentHub.href)}">${escapeHtml(kwPage.parentHub.label)}</a> / <span>${escapeHtml(kwPage.h1)}</span></nav>
+            <h1>${escapeHtml(kwPage.h1)}</h1>
+            ${kwPage.heroIntro.map((p) => `<p class="preboot-lead">${escapeHtml(p)}</p>`).join('\n')}
+            <section class="preboot-section">
+              <h2>${escapeHtml(kwPage.overviewHeading)}</h2>
+              ${kwPage.overviewParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
+            </section>
+            <section class="preboot-section">
+              <h2>${escapeHtml(kwPage.topicsHeading)}</h2>
+              <div class="preboot-grid">
+                ${kwPage.topics
+                  .map(
+                    (t) =>
+                      `<div class="preboot-card"><h3>${escapeHtml(t.title)}</h3><p>${escapeHtml(t.detail)}</p></div>`
+                  )
+                  .join('\n')}
+              </div>
+            </section>
+            ${
+              kwPage.exampleBox
+                ? `<section class="preboot-section">
+                    <h2>${escapeHtml(kwPage.exampleBox.title)}</h2>
+                    <ul>
+                      ${kwPage.exampleBox.items
+                        .map(
+                          (item) =>
+                            `<li><strong>${escapeHtml(item.tag)}:</strong> ${escapeHtml(item.text)}</li>`
+                        )
+                        .join('\n')}
+                    </ul>
+                  </section>`
+                : ''
+            }
+            <section class="preboot-section">
+              <h2>${escapeHtml(kwPage.stepsHeading)}</h2>
+              <ol>
+                ${kwPage.steps
+                  .map(
+                    (s) =>
+                      `<li><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.detail)}</li>`
+                  )
+                  .join('\n')}
+              </ol>
+              <p>${escapeHtml(kwPage.integrityNote)}</p>
+            </section>
+            ${renderFaqSectionHtml(`Frequently Asked Questions — ${kwPage.h1}`, kwFaqs)}
+            <section class="preboot-section">
+              <h2>Related Guides &amp; Tutoring Hubs</h2>
+              <div class="preboot-links-wrap">
+                <a href="${escapeHtml(kwPage.parentHub.href)}">${escapeHtml(kwPage.parentHub.label)}</a>
+                ${
+                  kwPage.toolLink
+                    ? `<a href="${escapeHtml(kwPage.toolLink.href)}">${escapeHtml(kwPage.toolLink.label)}</a>`
+                    : ''
+                }
+                ${relatedLinks
+                  .map((rel) => `<a href="${escapeHtml(rel.path)}">${escapeHtml(rel.h1)}</a>`)
+                  .join('')}
+                <a href="/online-tutoring-usa">USA Online Tutoring</a>
+                <a href="/online-tutoring-uk">UK Online Tutoring</a>
+                <a href="/online-tutoring-australia">Australia Online Tutoring</a>
+                <a href="/get-a-quote">Request a Custom Quote</a>
+              </div>
+            </section>
+          </article>
+        `,
+      };
+    }
+  }
+
   // 7. Tools Hub, Category Hubs, and Individual Tool Pages (/tools/*; unknown /tools/* -> HTTP 404)
   if (!seo && (lowerPath === '/tools' || lowerPath.startsWith('/tools/'))) {
     if (lowerPath === '/tools') {
       const canonicalUrl = `${CANONICAL_BASE_URL}/tools`;
+      const toolsHubBridge = getKeywordBridgeConfig('/tools');
+      const toolsHubFaqs = toolsHubBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || [];
       const breadcrumbSchema = buildBreadcrumbSchema([
         { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
         { name: 'Free Student Tools', url: canonicalUrl },
       ]);
       seo = {
         statusCode: 200,
-        title: 'Free Online Student Tools Suite — PDF, Citations, STEM & GPA | University Tutors',
+        title:
+          toolsHubBridge?.seoTitle ||
+          'Free Online Student Tools Suite — PDF, Citations, STEM & GPA | University Tutors',
         description:
+          toolsHubBridge?.seoDescription ||
           'Free, 100% private browser-based academic & STEM calculators for university students: Computer Science, Math solvers, Biology & Chemistry labs, PDF tools, Citations & GPA.',
+        keywords: toolsHubBridge?.metaKeywords,
         canonicalUrl,
         robots: INDEX_FOLLOW_DIRECTIVE,
         ogType: 'website',
@@ -1994,18 +2216,21 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             description: `${TOOLS_SEO_META_LIST.length} free 100% browser-local academic utilities and STEM calculators.`,
           },
           breadcrumbSchema,
+          ...(toolsHubFaqs.length ? [buildFaqSchema(toolsHubFaqs)] : []),
         ],
         mainHtml: `
           <article class="preboot-article">
             <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <span>Free Student Tools</span></nav>
             <h1>Free Online Student Tools &amp; STEM Calculators Suite (${TOOLS_SEO_META_LIST.length} Tools)</h1>
-            <p class="preboot-lead">100% client-side, instant academic calculators for Computer Science, Mathematics, Biology, Chemistry, Citations, PDFs, and University Grade Conversion.</p>
+            <p class="preboot-lead">100% client-side, instant academic calculators for Grammar Check &amp; Academic Paraphrasing, Computer Science, Mathematics, Biology, Chemistry, Citations, PDFs, and University Grade Conversion.</p>
             <div class="preboot-links-wrap">
+              <a href="/tools/academic-paraphraser">Free Grammar Check &amp; Academic Paraphraser</a>
               <a href="/tools/computer-science">Computer Science &amp; Programming Suite (10 Tools)</a>
               <a href="/tools/math">University Math &amp; Statistics Suite (27 Tools)</a>
               <a href="/tools/biology">Biology &amp; Genetics Calculators (14 Tools)</a>
               <a href="/tools/chemistry">Chemistry &amp; Spectroscopy Solvers (16 Tools)</a>
             </div>
+            ${renderKeywordBridgeSsrHtml(toolsHubBridge)}
             <section class="preboot-section">
               <h2>Complete Directory of Free Student Tools</h2>
               <div class="preboot-grid">
@@ -2014,6 +2239,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
                 ).join('')}
               </div>
             </section>
+            ${toolsHubFaqs.length ? renderFaqSectionHtml('Free Student Tools — Frequently Asked Questions', toolsHubFaqs) : ''}
             <section class="preboot-section">
               <h2>Need 1-on-1 Help With Your Coursework?</h2>
               <div class="preboot-links-wrap">
@@ -2136,6 +2362,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
 
         const toolH1 = toolMeta.h1 || toolMeta.title;
         const toolLead = toolMeta.valueProp || toolMeta.seoDescription;
+        const toolBridge = getKeywordBridgeConfig(toolMeta.path);
         const mappedFaqs = toolMeta.faqs?.length
           ? toolMeta.faqs.map((f) => ({ q: f.question, a: f.answer }))
           : [];
@@ -2170,6 +2397,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
               <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/tools">Free Tools</a>${categoryHub.path !== '/tools' ? ` / <a href="${escapeHtml(categoryHub.path)}">${escapeHtml(toolMeta.category)}</a>` : ''} / <span>${escapeHtml(toolMeta.title)}</span></nav>
               <h1>${escapeHtml(toolH1)}</h1>
               <p class="preboot-lead">${escapeHtml(toolLead)}</p>
+              ${renderKeywordBridgeSsrHtml(toolBridge)}
               ${
                 mappedFaqs.length
                   ? renderFaqSectionHtml('Frequently Asked Questions', mappedFaqs)
@@ -2300,6 +2528,8 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     const staticMatch = staticRoutes[lowerPath];
     if (staticMatch) {
       const canonicalUrl = `${CANONICAL_BASE_URL}${staticMatch.canonicalPath}`;
+      const staticBridge = getKeywordBridgeConfig(staticMatch.canonicalPath);
+      const staticFaqs = staticBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || [];
       const isUniVariantQuery =
         lowerPath === '/myuniversity' && hasUniversityDuplicateQueryParams(queryParams);
       const isNoindexQuery = isFilteredQuery || isUniVariantQuery;
@@ -2312,8 +2542,9 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             ]);
       seo = {
         statusCode: 200,
-        title: staticMatch.title,
-        description: staticMatch.description,
+        title: staticBridge?.seoTitle || staticMatch.title,
+        description: staticBridge?.seoDescription || staticMatch.description,
+        keywords: staticBridge?.metaKeywords,
         canonicalUrl,
         robots: isNoindexQuery ? 'noindex, follow' : INDEX_FOLLOW_DIRECTIVE,
         xRobotsTag: isNoindexQuery ? 'noindex, follow' : undefined,
@@ -2325,16 +2556,19 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             '@type': lowerPath === '/faqs' ? 'FAQPage' : 'WebPage',
             name: staticMatch.h1,
             url: canonicalUrl,
-            description: staticMatch.description,
+            description: staticBridge?.seoDescription || staticMatch.description,
           },
           breadcrumbSchema,
+          ...(staticFaqs.length ? [buildFaqSchema(staticFaqs)] : []),
         ],
         mainHtml: `
           <article class="preboot-article">
             <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <span>${escapeHtml(lowerPath === '/myuniversity' ? 'Universities' : staticMatch.h1)}</span></nav>
             <h1>${escapeHtml(staticMatch.h1)}</h1>
-            <p class="preboot-lead">${escapeHtml(staticMatch.description)}</p>
+            <p class="preboot-lead">${escapeHtml(staticBridge?.seoDescription || staticMatch.description)}</p>
             <p>${escapeHtml(staticMatch.body)}</p>
+            ${renderKeywordBridgeSsrHtml(staticBridge)}
+            ${staticFaqs.length ? renderFaqSectionHtml('Frequently Asked Questions', staticFaqs) : ''}
             <div class="preboot-cta-row">
               <a href="/tutors" class="preboot-btn-primary">Browse Verified Tutors</a>
               <a href="/services" class="preboot-btn-secondary">Academic Services</a>
@@ -2487,6 +2721,21 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
                 sourcePath: canonicalPath,
               })}
               <p>${escapeHtml(hubProfile.overviewParagraphs[0])}</p>
+              ${
+                u.slug === 'university-of-phoenix'
+                  ? `<section class="preboot-section">
+                      <h2>University of Phoenix (UOPX) Services, Programs, Courses &amp; Guides</h2>
+                      <ul>
+                        ${UOPX_PAGES_LIST.filter((p) => p.slug !== '')
+                          .map(
+                            (p) =>
+                              `<li><a href="${escapeHtml(p.path)}">${escapeHtml(p.h1)}</a></li>`
+                          )
+                          .join('')}
+                      </ul>
+                    </section>`
+                  : ''
+              }
               <div class="preboot-cta-row">
                 <a href="/myuniversity" class="preboot-btn-primary">Browse All ${UNIVERSITIES_DATA.length} Universities</a>
                 <a href="/services/1-on-1-live-tutoring" class="preboot-btn-secondary">1-on-1 Live Tutoring</a>
@@ -2716,6 +2965,14 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       }
     }
 
+    // 8d-uopx. Dedicated University of Phoenix (UOPX) Service, Subject, Course & Guide Subpages
+    if (!seo) {
+      const uopxSsr = resolveUopxSsrRoute(lowerPath, isUniDuplicateQuery);
+      if (uopxSsr) {
+        seo = uopxSsr;
+      }
+    }
+
     // 8e. Global Tier-3A University Course Pages (/myuniversity/{uniSlug}/{courseSlug})
     if (!seo && /^\/myuniversity\/([a-z0-9-]+)\/([a-z0-9-]+)$/.test(lowerPath)) {
       const m = lowerPath.match(/^\/myuniversity\/([a-z0-9-]+)\/([a-z0-9-]+)$/)!;
@@ -2883,21 +3140,32 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         b.isPublished !== false &&
         !['draft', 'archived', 'deleted', 'unpublished'].includes(String(b.status || '').toLowerCase())
     );
+    const homeBridge = getKeywordBridgeConfig('/');
+    const homeFaqs = homeBridge?.faqs.map((f) => ({ q: f.question, a: f.answer })) || [];
     seo = {
       statusCode: 200,
-      title: 'University Tutors | 1-on-1 Online Tutoring, Exam Prep & Tools',
+      title:
+        homeBridge?.seoTitle ||
+        'University Tutors | 1-on-1 Online Tutoring, Exam Prep & Tools',
       description:
+        homeBridge?.seoDescription ||
         'Connect with vetted 1-on-1 university tutors for STEM, essays, coursework & exam prep, plus 80+ free student calculators and academic tools.',
+      keywords: homeBridge?.metaKeywords,
       canonicalUrl: `${CANONICAL_BASE_URL}/`,
       robots: INDEX_FOLLOW_DIRECTIVE,
       ogType: 'website',
       ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
       hreflangLinks: buildRegionalHreflangLinks('online-tutoring', CANONICAL_BASE_URL),
-      structuredData: [DEFAULT_ORG_SCHEMA],
-      mainHtml: buildHomepageMainHtml(
+      structuredData: [
+        DEFAULT_ORG_SCHEMA,
+        ...(homeFaqs.length ? [buildFaqSchema(homeFaqs)] : []),
+      ],
+      mainHtml: `${buildHomepageMainHtml(
         allTutors,
         publishedBlogs.length > 0 ? publishedBlogs : DEFAULT_20_BLOGS
-      ),
+      )}${renderKeywordBridgeSsrHtml(homeBridge)}${
+        homeFaqs.length ? renderFaqSectionHtml('Frequently Asked Questions', homeFaqs) : ''
+      }`,
     };
   }
 

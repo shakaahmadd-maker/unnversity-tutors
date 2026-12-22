@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 import { SUPPORTED_COUNTRIES } from '../data/supportedCountries';
+import { CSV_KEYWORD_CATEGORY_GROUPS } from '../data/csvKeywordPagesData';
 
 interface FooterLocationsSubjectsProps {
   onNavigateLocation: (locationName: string) => void;
@@ -18,6 +19,7 @@ export default function FooterLocationsSubjects({
 }: FooterLocationsSubjectsProps) {
   const [isLocationsOpen, setIsLocationsOpen] = useState(false);
   const [isSubjectsOpen, setIsSubjectsOpen] = useState(false);
+  const [isKeywordGuidesOpen, setIsKeywordGuidesOpen] = useState(false);
 
   const countriesList = SUPPORTED_COUNTRIES.map((c) => ({
     name: `${c.name} Online Tutoring`,
@@ -546,6 +548,58 @@ export default function FooterLocationsSubjects({
                 ))}
               </div>
             </div>
+            )}
+          </div>
+
+          {/* Academic Help & Study Guides Directory (52 Dedicated Exact-Keyword Pages) */}
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 border border-slate-200/80 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setIsKeywordGuidesOpen((prev) => !prev)}
+              aria-expanded={isKeywordGuidesOpen}
+              className="w-full flex items-center justify-between gap-3 text-left min-h-[44px] cursor-pointer"
+            >
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-950 font-sans tracking-tight">
+                  Academic Help, Essay Formats &amp; Study Guides (52 Dedicated Pages)
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Direct subject homework help, assignment helpers, online class coaching, free tools, PEEL &amp; qualitative methodology guides
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">
+                <span>{isKeywordGuidesOpen ? 'Hide 52 Pages' : 'Show 52 Pages'}</span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${isKeywordGuidesOpen ? 'rotate-180' : ''}`} />
+              </span>
+            </button>
+
+            {isKeywordGuidesOpen && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 mt-4 sm:mt-5 pt-4 border-t border-slate-100">
+                {CSV_KEYWORD_CATEGORY_GROUPS.map((group) => (
+                  <div key={group.category} className="space-y-2">
+                    <h4 className="border-b border-slate-100 pb-1.5 text-xs sm:text-[13px] font-extrabold text-slate-900 tracking-tight">
+                      {group.title} ({group.pages.length})
+                    </h4>
+                    <ul className="space-y-0.5">
+                      {group.pages.map((kwPage) => (
+                        <li key={kwPage.slug}>
+                          <a
+                            href={kwPage.path}
+                            onClick={(e) => {
+                              if (isModifiedAnchorClick(e)) return;
+                              e.preventDefault();
+                              onNavigateService?.(kwPage.slug);
+                            }}
+                            className="compact-inline-link touch-target-expand text-[11px] sm:text-[13px] leading-[1.45] text-[#155799] hover:text-[#0f4c81] hover:underline text-left min-h-[28px] py-1 w-full flex items-center font-normal transition-colors"
+                          >
+                            {kwPage.h1}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>

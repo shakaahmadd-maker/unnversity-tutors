@@ -21,9 +21,9 @@ export const ADMIN_MODULE_DEFINITIONS: AdminModuleDefinition[] = [
     key: 'blog',
     label: 'Blog Manager',
     shortLabel: 'Blog Studio',
-    description: 'Create, edit, publish, and delete educational blog posts & SEO metadata',
+    description: 'Create, edit, publish, auto-generate, and delete educational blog posts & SEO metadata',
     defaultTab: 'blogs',
-    tabs: ['blogs'],
+    tabs: ['blogs', 'auto_blog'],
     routeSegment: 'blogs',
   },
   {
@@ -121,6 +121,7 @@ export const SUPER_ADMIN_ONLY_TAB = 'subadmins';
 export const TAB_TO_PERMISSION_MAP: Record<string, AdminPermissionKey | 'SUPER_ADMIN'> = {
   subadmins: 'SUPER_ADMIN',
   blogs: 'blog',
+  auto_blog: 'blog',
   chats: 'chats',
   assignments: 'orders',
   form_submissions: 'orders',
@@ -148,6 +149,9 @@ export const ADMIN_ROUTE_SEGMENT_TO_TAB: Record<string, string> = {
   permissions: 'subadmins',
   blog: 'blogs',
   blogs: 'blogs',
+  'auto-blog': 'auto_blog',
+  auto_blog: 'auto_blog',
+  autoblog: 'auto_blog',
   chat: 'chats',
   chats: 'chats',
   orders: 'assignments',
@@ -185,6 +189,7 @@ export const ADMIN_ROUTE_SEGMENT_TO_TAB: Record<string, string> = {
 export const ADMIN_TAB_TO_ROUTE_PATH: Record<string, string> = {
   subadmins: '/admin/subadmins',
   blogs: '/admin/blogs',
+  auto_blog: '/admin/auto-blog',
   chats: '/admin/chats',
   assignments: '/admin/orders',
   form_submissions: '/admin/form-submissions',

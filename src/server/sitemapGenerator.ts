@@ -3,6 +3,7 @@ import path from 'path';
 import { DEDICATED_SERVICE_ROUTES } from '../data/dedicatedServiceRoutes';
 import { COUNTRY_ONLINE_TUTORING_PAGES } from '../data/countryOnlineTutoringData';
 import { SPECIALIZED_SERVICE_PAGES_MAP } from '../data/specializedTutoringServicesData';
+import { CSV_KEYWORD_PAGES } from '../data/csvKeywordPagesData';
 import {
   MATH_TOOL_SLUGS,
   BIOLOGY_TOOL_SLUGS,
@@ -14,6 +15,7 @@ import { getBlogCanonicalSlug, normalizeBlogLanguage } from '../utils/blogSlug';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug } from '../utils/tutorSlug';
 import { UNIVERSITIES_DATA } from '../data/universities54';
 import { getAllUopTier2Slugs, getAllUopTier3Routes } from '../data/uopCoursesCatalog';
+import { getUopxSitemapEntries } from './uopxSsrMap';
 import {
   ALL_GLOBAL_UNI_COURSES,
   ALL_GLOBAL_UNI_DELIVERABLES,
@@ -342,9 +344,17 @@ export function buildAllSitemapEntries(params: {
   addRoute('/fr/soutien-universitaire', '0.85', 'weekly');
   addRoute('/ar/online-tutoring', '0.85', 'weekly');
 
-  // Online Universities Hub, All University Hub Pages, All Tier-3A Course Pages & Tier-3B Deliverable Subpages
+  // Online Universities Hub, Dedicated 23-Page UOPX Cluster, All University Hub Pages & Course Pages
   addRoute('/myuniversity', '0.9', 'weekly');
   addRoute('/myuniversity/massey-university-distance-learning', '0.85', 'weekly');
+  for (const uopxEntry of getUopxSitemapEntries()) {
+    addRoute(
+      uopxEntry.path,
+      uopxEntry.priority.toFixed(2).replace(/0$/, ''),
+      uopxEntry.changefreq,
+      uopxEntry.lastmod
+    );
+  }
   for (const uni of UNIVERSITIES_DATA) {
     addRoute(`/myuniversity/${uni.slug}`, '0.85', 'weekly');
   }
@@ -393,6 +403,13 @@ export function buildAllSitemapEntries(params: {
   for (const specPage of Object.values(SPECIALIZED_SERVICE_PAGES_MAP)) {
     if (specPage?.path) {
       addRoute(specPage.path, '0.8', 'weekly');
+    }
+  }
+
+  // 4b. Exact CSV Keyword Landing Pages (52 dedicated homework, assignment, coursework, essay/tool & writing guide URLs)
+  for (const kwPage of CSV_KEYWORD_PAGES) {
+    if (kwPage?.path) {
+      addRoute(kwPage.path, '0.8', 'weekly');
     }
   }
 

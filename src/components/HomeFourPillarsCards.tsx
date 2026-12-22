@@ -24,7 +24,7 @@ function HomeFourPillarsCards({ onNavigate }: HomeFourPillarsCardsProps) {
           </h2>
 
           <p className="mt-2.5 sm:mt-4 text-xs sm:text-base text-gray-600 font-normal max-w-2xl mx-auto leading-relaxed px-1">
-            Tap any core category to inspect matched regional curriculums, try interactive outline tools, and communicate with verified country specialists.
+            Choose your track for <strong className="font-semibold text-slate-900">homework help services</strong>, <strong className="font-semibold text-slate-900">online assignment helper</strong> guidance, <strong className="font-semibold text-slate-900">online class coursework support</strong>, or <strong className="font-semibold text-slate-900">essay editing and citation checks</strong> with verified university mentors.
           </p>
         </div>
 
@@ -111,7 +111,7 @@ function HomeFourPillarsCards({ onNavigate }: HomeFourPillarsCardsProps) {
                     1-on-1 Live Tutoring
                   </h3>
                   <p className="mt-1 sm:mt-2 text-[11px] sm:text-[13px] text-gray-600 leading-snug sm:leading-relaxed font-normal">
-                    Interact with native instructors on high-speed webcams and digital whiteboard systems.
+                    Get live <strong className="font-semibold text-slate-900">help with homework</strong> and <strong className="font-semibold text-slate-900">1-on-1 live online tutoring</strong> on HD whiteboards for <strong className="font-semibold text-slate-900">Python, accounting, economics &amp; math software</strong>.
                   </p>
                 </div>
               </div>
@@ -202,7 +202,7 @@ function HomeFourPillarsCards({ onNavigate }: HomeFourPillarsCardsProps) {
                     Assignment Tutoring
                   </h3>
                   <p className="mt-1 sm:mt-2 text-[11px] sm:text-[13px] text-gray-600 leading-snug sm:leading-relaxed font-normal">
-                    Step-by-step drafting structures, proper citation style reviews (APA/MLA/Harvard), and customized formula guides.
+                    Work with an ethical <strong className="font-semibold text-slate-900">university assignment helper</strong> for <strong className="font-semibold text-slate-900">coding, finance, nursing, law &amp; lab report</strong> rubrics and <strong className="font-semibold text-slate-900">APA/MLA/Harvard</strong> outlines.
                   </p>
                 </div>
               </div>
@@ -290,7 +290,7 @@ function HomeFourPillarsCards({ onNavigate }: HomeFourPillarsCardsProps) {
                     Coursework Tutoring
                   </h3>
                   <p className="mt-1 sm:mt-2 text-[11px] sm:text-[13px] text-gray-600 leading-snug sm:leading-relaxed font-normal">
-                    Comprehensive ongoing syllabus track mentoring. Monitor interactive weekly targets to secure peak score outcomes.
+                    Dedicated <strong className="font-semibold text-slate-900">online class helper</strong> and <strong className="font-semibold text-slate-900">university coursework help</strong> with weekly syllabus pacing and structured <strong className="font-semibold text-slate-900">online exam preparation</strong>.
                   </p>
                 </div>
               </div>
@@ -381,7 +381,7 @@ function HomeFourPillarsCards({ onNavigate }: HomeFourPillarsCardsProps) {
                     Academic Writing Coach
                   </h3>
                   <p className="mt-1 sm:mt-2 text-[11px] sm:text-[13px] text-gray-600 leading-snug sm:leading-relaxed font-normal">
-                    Outline compelling thesis claims, map critical arguments, proofread sentence syntax, and correct grammar layouts.
+                    Sharpen <strong className="font-semibold text-slate-900">500 to 1,500-word essays</strong>, <strong className="font-semibold text-slate-900">literary analysis</strong>, and <strong className="font-semibold text-slate-900">PEEL paragraphs</strong> with expert <strong className="font-semibold text-slate-900">essay editing and proofreading</strong>.
                   </p>
                 </div>
               </div>

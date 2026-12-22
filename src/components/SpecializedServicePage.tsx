@@ -16,8 +16,12 @@ import { User } from '../types';
 import SEOKeywordLinksBlock from './SEOKeywordLinksBlock';
 import RegionalSeoKeywordsSection from './RegionalSeoKeywordsSection';
 import RegionalPortalBar from './RegionalPortalBar';
-import { getSpecializedServiceEditorialConfig } from '../data/editorialServiceContent';
+import {
+  getSpecializedServiceEditorialConfig,
+  getSpecializedServiceHighlightKeywords,
+} from '../data/editorialServiceContent';
 import ServiceEditorialTemplate from './ServiceEditorialTemplate';
+import { renderEditorialKeywordBold } from './SeoKeywordBridgeSection';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 
 interface SpecializedServicePageProps {
@@ -44,6 +48,11 @@ export default function SpecializedServicePage({
 
   const editorialConfig = useMemo(
     () => getSpecializedServiceEditorialConfig(data),
+    [data]
+  );
+
+  const serviceHighlightKeywords = useMemo(
+    () => getSpecializedServiceHighlightKeywords(data),
     [data]
   );
 
@@ -201,7 +210,11 @@ export default function SpecializedServicePage({
                     {data.flagEmoji} {data.parentCountryHub.name}
                   </h3>
                   <p className="text-sm text-slate-600 leading-relaxed break-words">
-                    Return to the full {data.countryName} online tutoring hub for all university pathways, cities, and live subject mentors.
+                    {renderEditorialKeywordBold(
+                      `Return to the full ${data.countryName} online tutoring hub for 1-on-1 homework help, university pathways, cities, and live subject mentors.`,
+                      [...serviceHighlightKeywords, `${data.countryName} online tutoring`, '1-on-1 homework help'],
+                      { disableLinks: true }
+                    )}
                   </p>
                 </div>
                 <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
@@ -232,7 +245,7 @@ export default function SpecializedServicePage({
                       {sibling.name}
                     </h3>
                     <p className="text-sm text-slate-600 leading-relaxed break-words">
-                      {sibling.desc}
+                      {renderEditorialKeywordBold(sibling.desc, serviceHighlightKeywords, { disableLinks: true })}
                     </p>
                   </div>
                   <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
@@ -435,6 +448,7 @@ export default function SpecializedServicePage({
       onNavigate={onNavigate}
       topBarSlot={topBarSlot}
       afterContentSlot={afterContentSlot}
+      highlightKeywords={serviceHighlightKeywords}
     />
   );
 }

@@ -11,6 +11,7 @@ import CountryCodePhoneInput from './CountryCodePhoneInput';
 import { buildWhatsAppPrefillUrl, submitPublicFormInquiry } from '../utils/formLeadSubmission';
 import { getUopSubpagesForCourse } from '../data/uopCoursesCatalog';
 import { UniversityHelpCtaBox } from './UniversityHelpCtaBox';
+import { UopxInteractiveHubDirectory } from './uopx/UopxInteractiveHubDirectory';
 
 interface UopCourse {
   code: string;
@@ -926,6 +927,15 @@ export default function UniversityOfPhoenixHubPage({
             </li>
             <li>
               <a
+                href="#uopx-interactive-hub"
+                className="inline-flex items-center gap-2 hover:text-orange-650 transition-colors"
+              >
+                <ArrowRight className="w-4 h-4 text-orange-600 shrink-0" />
+                <span>All 22 UOPX Services, Subjects &amp; Playbook Guides</span>
+              </a>
+            </li>
+            <li>
+              <a
                 href="#working-adult-support"
                 className="inline-flex items-center gap-2 hover:text-orange-650 transition-colors"
               >
@@ -935,6 +945,12 @@ export default function UniversityOfPhoenixHubPage({
             </li>
           </ul>
         </nav>
+
+        {/* INTERACTIVE HUB: All 22 Dedicated University of Phoenix Services, Formats, Subjects, Courses & Guides */}
+        <UopxInteractiveHubDirectory
+          onOpenPage={(targetPath) => navigateTo(targetPath, targetPath)}
+          onSelectQuoteTopic={handleSelectCourse}
+        />
 
         {/* SECTION 01: Supported University of Phoenix Courses & Assignments */}
         <section id="uop-course-directory" className="space-y-6 scroll-mt-20">

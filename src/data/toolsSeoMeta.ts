@@ -29,10 +29,50 @@ export const TOOLS_SEO_META_LIST: ToolSeoMeta[] = [
   {
     "path": "/tools/academic-paraphraser",
     "category": "Writing & Citations",
-    "title": "Academic Paraphraser, AI-Pattern Analyzer & Originality Checker",
-    "seoTitle": "Free Academic Paraphraser, AI-Pattern Analyzer & Originality Checker | University Tutors",
-    "seoDescription": "Refine university essays in 4 academic modes (Natural Human Flow, Scholarly, Concise, Active Voice), check burstiness & AI clichés, and test 3-gram/4-gram source originality 100% locally.",
-    "summary": "4-mode academic paraphraser, live sentence burstiness & AI cliché detector, and 3-gram/4-gram source originality checker."
+    "title": "Academic Paraphraser, Grammar Flow & Originality Checker",
+    "h1": "Free Grammar Check, Academic Paraphraser & Tone Corrector",
+    "valueProp": "Check grammar clarity, smooth awkward phrasing, and paraphrase university essays across 4 scholarly modes—plus sentence burstiness analysis and source originality checks 100% locally in your browser.",
+    "seoTitle": "Free Grammar Check, Academic Paraphraser & Tone Corrector | University Tutors",
+    "seoDescription": "Check grammar clarity, refine sentence flow, and paraphrase university essays 100% free in your browser. Includes scholarly modes, AI-pattern burstiness check, and source originality scan.",
+    "summary": "Free online grammar clarity & 4-mode academic paraphraser with live sentence burstiness, AI cliché detector, and 3-gram/4-gram source originality checker.",
+    "keywords": [
+      "check for grammar",
+      "grammar checker free",
+      "grammar corrector",
+      "free online grammar check and correction",
+      "online grammar check tool",
+      "grammar check my paper",
+      "assignment grammar checker",
+      "fix grammar free online",
+      "academic paraphraser",
+      "sentence flow checker",
+      "academic writing clarity tool"
+    ],
+    "faqs": [
+      {
+        "question": "Can I use this free tool to check grammar and polish my university paper online?",
+        "answer": "Yes. Paste any paragraph into the editor above and choose Natural Human Flow, Scholarly Academic, or Concise mode to clean up wordy phrasing, fix awkward sentence rhythm, and flag repetitive academic clichés instantly in your browser."
+      },
+      {
+        "question": "Is this online grammar and paraphrasing tool completely free and private?",
+        "answer": "Yes—100% free with no account required. All text processing, burstiness analysis, and 3-gram/4-gram originality checks run locally inside your browser so your essay draft is never stored on third-party servers."
+      },
+      {
+        "question": "What is the difference between a grammar checker and an academic paraphraser?",
+        "answer": "A grammar checker fixes punctuation, tense agreement, and mechanical errors, while an academic paraphraser restructures sentence syntax and scholarly tone. For high-stakes dissertations or graded essays, pairing automated checks with a 1-on-1 human editor delivers the strongest result."
+      },
+      {
+        "question": "Do I still need to cite a source after paraphrasing it cleanly?",
+        "answer": "Always. Even when a passage is rewritten completely in your own words and passes every similarity check, the underlying idea still requires an accurate in-text citation and reference list entry."
+      }
+    ],
+    "serviceCta": {
+      "heading": "Need a Human PhD Editor to Proofread Grammar & Verify Citations?",
+      "subtext": "Pair browser-based checks with 1-on-1 academic essay editing, APA/MLA/Harvard citation review, and thesis coherence coaching.",
+      "buttonLabel": "Book 1-on-1 Essay Review",
+      "href": "/services/essay-reference-checks",
+      "view": "service-essay"
+    }
   },
   {
     "path": "/tools/merge-pdf",

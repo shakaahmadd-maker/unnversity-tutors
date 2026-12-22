@@ -1,0 +1,1041 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Edit3,
+  ExternalLink,
+  FileUp,
+  Loader2,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  Sparkles,
+  Terminal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { apiFetch, getFriendlyErrorMessage } from '../lib/apiClient';
+
+type QueueStatus = 'PENDING' | 'GENERATING' | 'PUBLISHED' | 'DRAFT_READY' | 'FAILED';
+type StatusFilter = 'ALL' | QueueStatus;
+type AutoBlogMode = 'DRAFT' | 'PUBLISHED';
+
+interface QueueItem {
+  id: string;
+  focusKeyword: string;
+  shortTail: string | null;
+  longTail: string | null;
+  semanticLsi: string | null;
+  clusterName: string | null;
+  targetServiceUrl: string | null;
+  priority: number;
+  status: QueueStatus;
+  blogPostId: string | null;
+  imagePrompt: string | null;
+  errorLog: string | null;
+  createdAt: string;
+  updatedAt: string;
+  blogSlug?: string | null;
+  blogTitle?: string | null;
+}
+
+interface AutoBlogSettings {
+  autoBlogMode: AutoBlogMode;
+  dailyPostLimit: number;
+  updatedAt: string;
+  generatedToday: number;
+  cronConfigured: boolean;
+  aiImageModelConfigured: boolean;
+}
+
+interface QueueCounts {
+  ALL: number;
+  PENDING: number;
+  GENERATING: number;
+  PUBLISHED: number;
+  DRAFT_READY: number;
+  FAILED: number;
+}
+
+interface AdminAutoBlogPanelProps {
+  onBlogCreated?: () => void;
+}
+
+const SAMPLE_CSV = `focusKeyword,shortTail,longTail,semanticLsi,clusterName,targetServiceUrl,priority
+university of phoenix ldr 531 leadership paper,ldr 531 guide,"how to structure ldr 531 leadership paper, ldr 531 rubric tips","organizational leadership, APA 7th edition, executive summary, rubric alignment",University of Phoenix,/myuniversity,10
+how working students manage online coursework,working student tips,"balancing full time job and online degree, weekly coursework planner","time blocking, asynchronous modules, academic coaching, milestone tracking",Working Students,/services/coursework-track,8
+apa 7th edition literature review outline,apa literature review,"how to synthesize peer reviewed articles, apa 7th citation checklist","scholarly sources, thematic synthesis, annotated bibliography, academic integrity",Academic Writing,/services/essay-reference-checks,5`;
+
+const STATUS_BADGE_STYLES: Record<QueueStatus, string> = {
+  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
+  GENERATING: 'bg-blue-50 text-blue-800 border-blue-200',
+  PUBLISHED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  DRAFT_READY: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  FAILED: 'bg-red-50 text-red-800 border-red-200',
+};
+
+export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanelProps) {
+  const [items, setItems] = useState<QueueItem[]>([]);
+  const [counts, setCounts] = useState<QueueCounts>({
+    ALL: 0,
+    PENDING: 0,
+    GENERATING: 0,
+    PUBLISHED: 0,
+    DRAFT_READY: 0,
+    FAILED: 0,
+  });
+  const [settings, setSettings] = useState<AutoBlogSettings>({
+    autoBlogMode: 'DRAFT',
+    dailyPostLimit: 3,
+    updatedAt: '',
+    generatedToday: 0,
+    cronConfigured: false,
+    aiImageModelConfigured: false,
+  });
+
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isImporting, setIsImporting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatingRowId, setGeneratingRowId] = useState<string | null>(null);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [dailyLimitDraft, setDailyLimitDraft] = useState('3');
+
+  const [csvText, setCsvText] = useState('');
+  const [showImporter, setShowImporter] = useState(true);
+  const [showCronHelper, setShowCronHelper] = useState(false);
+  const [copiedCron, setCopiedCron] = useState(false);
+
+  const [banner, setBanner] = useState<{
+    type: 'success' | 'error' | 'info';
+    text: string;
+    blogUrl?: string;
+  } | null>(null);
+
+  const [editingRow, setEditingRow] = useState<QueueItem | null>(null);
+  const [editForm, setEditForm] = useState({
+    focusKeyword: '',
+    shortTail: '',
+    longTail: '',
+    semanticLsi: '',
+    clusterName: '',
+    targetServiceUrl: '',
+    priority: '0',
+    status: 'PENDING' as QueueStatus,
+  });
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadQueue = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/queue?status=ALL', {
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `HTTP ${res.status} loading auto-blog queue`);
+      }
+      setItems(Array.isArray(data.items) ? data.items : []);
+      if (data.counts) setCounts(data.counts);
+      if (data.settings) {
+        setSettings(data.settings);
+        setDailyLimitDraft(String(data.settings.dailyPostLimit ?? 3));
+      }
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadQueue();
+  }, [loadQueue]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        item.focusKeyword.toLowerCase().includes(q) ||
+        (item.clusterName || '').toLowerCase().includes(q) ||
+        (item.shortTail || '').toLowerCase().includes(q) ||
+        (item.targetServiceUrl || '').toLowerCase().includes(q)
+      );
+    });
+  }, [items, statusFilter, searchQuery]);
+
+  const handleCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setCsvText(text);
+      setBanner({
+        type: 'info',
+        text: `Loaded "${file.name}" into the importer. Click "Import Keywords" to add deduplicated rows.`,
+      });
+    } catch {
+      setBanner({ type: 'error', text: 'Could not read the selected CSV file.' });
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleBulkImport = async () => {
+    if (!csvText.trim()) {
+      setBanner({ type: 'error', text: 'Paste CSV rows or upload a CSV file before importing.' });
+      return;
+    }
+    setIsImporting(true);
+    setBanner(null);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/queue/import', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csvText }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `HTTP ${res.status} importing keywords`);
+      }
+      setCsvText('');
+      setBanner({
+        type: 'success',
+        text: `Imported ${data.insertedCount ?? 0} new keyword(s) • Skipped ${data.skippedCount ?? 0} duplicate(s)${
+          data.invalidCount ? ` • Ignored ${data.invalidCount} invalid row(s)` : ''
+        }.`,
+      });
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const handleToggleMode = async (nextMode: AutoBlogMode) => {
+    if (isSavingSettings || settings.autoBlogMode === nextMode) return;
+    setIsSavingSettings(true);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/settings', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autoBlogMode: nextMode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to update auto-blog mode');
+      if (data.settings) setSettings(data.settings);
+      setBanner({
+        type: 'success',
+        text: `Auto-Blog mode switched to ${nextMode}. Generated posts will save as ${
+          nextMode === 'PUBLISHED' ? 'live PUBLISHED articles (with Sitemap + IndexNow ping)' : 'DRAFT posts for review'
+        }.`,
+      });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleSaveDailyLimit = async () => {
+    const parsed = parseInt(dailyLimitDraft, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 50) {
+      setBanner({ type: 'error', text: 'Daily post limit must be between 1 and 50.' });
+      return;
+    }
+    setIsSavingSettings(true);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/settings', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dailyPostLimit: parsed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to update daily limit');
+      if (data.settings) {
+        setSettings(data.settings);
+        setDailyLimitDraft(String(data.settings.dailyPostLimit));
+      }
+      setBanner({ type: 'success', text: `Daily auto-blog limit updated to ${parsed} posts/day.` });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleGenerateNow = async (queueId?: string) => {
+    if (isGenerating) return;
+    setIsGenerating(true);
+    setGeneratingRowId(queueId || null);
+    setBanner({
+      type: 'info',
+      text: queueId
+        ? 'Generating article with Gemini 3.5 Flash Lite and verified internal links...'
+        : 'Running next highest-priority PENDING keyword with Gemini 3.5 Flash Lite...',
+    });
+
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/generate-now', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(queueId ? { queueId } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || `Generation failed (HTTP ${res.status})`);
+      }
+
+      if (data.skipped) {
+        setBanner({ type: 'info', text: data.reason || 'No PENDING keywords in queue.' });
+      } else if (data.blog) {
+        setBanner({
+          type: 'success',
+          text: `${data.blog.status === 'PUBLISHED' ? 'Published' : 'Saved Draft'}: "${data.blog.title}"${
+            data.indexNowQueued ? ' • IndexNow pinged' : ''
+          }`,
+          blogUrl: data.blog.canonicalPath,
+        });
+        onBlogCreated?.();
+      }
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+      await loadQueue(true);
+    } finally {
+      setIsGenerating(false);
+      setGeneratingRowId(null);
+    }
+  };
+
+  const handleBumpPriority = async (item: QueueItem, delta: number) => {
+    try {
+      const nextPriority = item.priority + delta;
+      const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ priority: nextPriority }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Could not update priority');
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    }
+  };
+
+  const handleRetryRow = async (item: QueueItem) => {
+    try {
+      const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PENDING' }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || 'Could not reset row to PENDING');
+      }
+      setBanner({ type: 'info', text: `Reset "${item.focusKeyword}" back to PENDING.` });
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    }
+  };
+
+  const handleDeleteRow = async (item: QueueItem) => {
+    try {
+      const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || 'Failed to delete row');
+      }
+      setBanner({ type: 'success', text: `Deleted "${item.focusKeyword}" from queue.` });
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    }
+  };
+
+  const openEditModal = (item: QueueItem) => {
+    setEditingRow(item);
+    setEditForm({
+      focusKeyword: item.focusKeyword,
+      shortTail: item.shortTail || '',
+      longTail: item.longTail || '',
+      semanticLsi: item.semanticLsi || '',
+      clusterName: item.clusterName || '',
+      targetServiceUrl: item.targetServiceUrl || '',
+      priority: String(item.priority),
+      status: item.status,
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRow) return;
+    setIsSavingEdit(true);
+    try {
+      const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(editingRow.id)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          focusKeyword: editForm.focusKeyword,
+          shortTail: editForm.shortTail,
+          longTail: editForm.longTail,
+          semanticLsi: editForm.semanticLsi,
+          clusterName: editForm.clusterName,
+          targetServiceUrl: editForm.targetServiceUrl,
+          priority: parseInt(editForm.priority, 10) || 0,
+          status: editForm.status,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to update keyword row');
+      setEditingRow(null);
+      setBanner({ type: 'success', text: `Saved changes for "${editForm.focusKeyword}".` });
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const cronCurlCommand = `curl -sS -X POST "https://university-tutors.com/api/cron/auto-blog" \\\n  -H "Authorization: Bearer \${CRON_SECRET}" \\\n  -H "Content-Type: application/json"`;
+
+  const handleCopyCron = async () => {
+    try {
+      await navigator.clipboard.writeText(cronCurlCommand);
+      setCopiedCron(true);
+      setTimeout(() => setCopiedCron(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  return (
+    <div className="space-y-5 text-left" id="admin-auto-blog-workspace">
+      {/* Top Navy Brand Header & Global Controls */}
+      <div className="rounded-2xl bg-[#1B2432] text-white p-5 sm:p-6 shadow-sm border border-slate-800">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Self-Hosted SEO Content Engine</span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+              Auto-Blog Keyword Queue &amp; Publisher
+            </h2>
+            <p className="text-xs text-slate-300 max-w-2xl">
+              Queue target keywords, generate structured articles with verified internal links via Gemini 3.5 Flash Lite,
+              auto-save editorial covers into <code className="text-orange-300">/uploads/blogs/</code>, and ping IndexNow on publish.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleGenerateNow()}
+              disabled={isGenerating || counts.PENDING === 0}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              {isGenerating && !generatingRowId ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" />
+              )}
+              <span>{isGenerating && !generatingRowId ? 'Generating...' : 'Generate Now (Test 1)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCronHelper((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Terminal className="w-3.5 h-3.5 text-[#F97316]" />
+              <span>Cron Schedule</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void loadQueue()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              title="Refresh queue"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Global Settings Row: DRAFT vs PUBLISHED Toggle + Daily Limit + Today Progress */}
+        <div className="mt-5 pt-4 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                Publish Mode:
+              </span>
+              <div className="inline-flex rounded-lg bg-slate-900/90 p-0.5 border border-slate-700">
+                <button
+                  type="button"
+                  disabled={isSavingSettings}
+                  onClick={() => void handleToggleMode('DRAFT')}
+                  className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    settings.autoBlogMode === 'DRAFT'
+                      ? 'bg-[#F97316] text-white'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  DRAFT
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingSettings}
+                  onClick={() => void handleToggleMode('PUBLISHED')}
+                  className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    settings.autoBlogMode === 'PUBLISHED'
+                      ? 'bg-emerald-500 text-white'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  PUBLISHED
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label htmlFor="autoblog-daily-limit" className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                Daily Limit:
+              </label>
+              <input
+                id="autoblog-daily-limit"
+                type="number"
+                min={1}
+                max={50}
+                value={dailyLimitDraft}
+                onChange={(e) => setDailyLimitDraft(e.target.value)}
+                className="w-16 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-[#F97316]"
+              />
+              <button
+                type="button"
+                disabled={isSavingSettings}
+                onClick={() => void handleSaveDailyLimit()}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white cursor-pointer"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200 font-semibold">
+              <Clock className="w-3.5 h-3.5 text-[#F97316]" />
+              Today: {settings.generatedToday} / {settings.dailyPostLimit}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200 font-semibold">
+              Cover Mode: {settings.aiImageModelConfigured ? 'Gemini AI Image' : '2D Editorial Vector PNG'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Feedback Banner */}
+      {banner && (
+        <div
+          className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium ${
+            banner.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : banner.type === 'error'
+                ? 'bg-red-50 border-red-200 text-red-900'
+                : 'bg-orange-50 border-orange-200 text-orange-900'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {banner.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span className="break-words">{banner.text}</span>
+            {banner.blogUrl && (
+              <a
+                href={banner.blogUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1"
+              >
+                Open Post <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            className="p-1 rounded-lg hover:bg-black/5 cursor-pointer shrink-0"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Collapsible Cron Helper Panel */}
+      {showCronHelper && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#1B2432]">
+                Dokploy / Crontab / n8n Schedule (09:00, 14:00, 20:00 Daily)
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Cron expression: <code className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[#F97316] font-bold">0 9,14,20 * * *</code>
+                {' • '}Set <code className="font-mono">CRON_SECRET</code> in Dokploy environment variables.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopyCron()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1B2432] text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{copiedCron ? 'Copied!' : 'Copy curl'}</span>
+            </button>
+          </div>
+          <pre className="p-3 rounded-xl bg-[#1B2432] text-orange-100 text-[11px] font-mono overflow-x-auto leading-relaxed">
+            {cronCurlCommand}
+          </pre>
+        </div>
+      )}
+
+      {/* Bulk Keyword Importer Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div>
+            <h3 className="text-sm font-bold text-[#1B2432]">Bulk Keyword Importer (CSV Upload or Paste)</h3>
+            <p className="text-[11px] text-slate-500">
+              Columns: <code className="text-slate-700">focusKeyword, shortTail, longTail, semanticLsi, clusterName, targetServiceUrl, priority</code> (duplicates skipped automatically)
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.tsv,.txt"
+              onChange={handleCsvFileUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-[#F97316] text-xs font-semibold text-slate-700 cursor-pointer"
+            >
+              <FileUp className="w-3.5 h-3.5 text-[#F97316]" />
+              <span>Upload CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowImporter(true);
+                setCsvText(SAMPLE_CSV);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-semibold text-orange-700 cursor-pointer"
+            >
+              Load Sample
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowImporter((prev) => !prev)}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              {showImporter ? 'Hide' : 'Expand'}
+            </button>
+          </div>
+        </div>
+
+        {showImporter && (
+          <div className="p-4 sm:p-5 space-y-3">
+            <textarea
+              rows={4}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder={`focusKeyword,shortTail,longTail,semanticLsi,clusterName,targetServiceUrl,priority\nhow to write a literature review,literature review guide,"step by step literature review, apa 7th synthesis","peer reviewed sources, thematic matrix, academic writing",Academic Writing,/services/essay-reference-checks,10`}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#F97316] focus:bg-white"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-500">
+                Supports comma-separated CSV (quoted commas allowed) or tab-separated spreadsheets. Up to 500 rows per batch.
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleBulkImport()}
+                disabled={isImporting || !csvText.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1B2432] hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+              >
+                {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileUp className="w-3.5 h-3.5 text-[#F97316]" />}
+                <span>{isImporting ? 'Importing...' : 'Import Keywords'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Queue Filters & Search Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['ALL', 'PENDING', 'GENERATING', 'PUBLISHED', 'DRAFT_READY', 'FAILED'] as StatusFilter[]).map((st) => {
+              const active = statusFilter === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-[#1B2432] text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <span>{st.replace('_', ' ')}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded text-[10px] ${
+                      active ? 'bg-[#F97316] text-white' : 'bg-white text-slate-600'
+                    }`}
+                  >
+                    {counts[st]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full md:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter keyword, cluster, URL..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-[#F97316]"
+            />
+          </div>
+        </div>
+
+        {/* Queue Table */}
+        <div className="overflow-x-auto">
+          {isLoading ? (
+            <div className="p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
+              <span>Loading keyword queue...</span>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <p className="text-sm font-bold text-slate-700">No keywords in this view</p>
+              <p className="text-xs text-slate-500">
+                Upload a CSV or paste target keywords above to populate the auto-blogging queue.
+              </p>
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-2.5 px-4 w-24">Priority</th>
+                  <th className="py-2.5 px-4">Focus Keyword &amp; SEO Signals</th>
+                  <th className="py-2.5 px-4">Cluster &amp; Target URL</th>
+                  <th className="py-2.5 px-4 w-36">Status</th>
+                  <th className="py-2.5 px-4 text-right w-44">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filteredItems.map((item) => {
+                  const isRowGenerating = generatingRowId === item.id || item.status === 'GENERATING';
+                  const blogHref = item.blogSlug ? `/blog/${encodeURIComponent(item.blogSlug)}` : null;
+
+                  return (
+                    <tr key={item.id} className="hover:bg-orange-50/25 transition-colors align-top">
+                      <td className="py-3 px-4">
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-1.5 py-0.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleBumpPriority(item, 1)}
+                            className="p-0.5 hover:text-[#F97316] cursor-pointer"
+                            title="Increase priority"
+                          >
+                            <ArrowUp className="w-3 h-3" />
+                          </button>
+                          <span className="font-bold text-slate-800 min-w-[20px] text-center">
+                            {item.priority}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleBumpPriority(item, -1)}
+                            className="p-0.5 hover:text-[#F97316] cursor-pointer"
+                            title="Decrease priority"
+                          >
+                            <ArrowDown className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4 max-w-md">
+                        <div className="font-bold text-[#1B2432] break-words">{item.focusKeyword}</div>
+                        {(item.shortTail || item.longTail) && (
+                          <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                            {item.shortTail && <span className="font-semibold text-slate-600">{item.shortTail}</span>}
+                            {item.shortTail && item.longTail ? ' • ' : ''}
+                            {item.longTail}
+                          </div>
+                        )}
+                        {item.semanticLsi && (
+                          <div className="text-[10px] text-slate-400 mt-0.5 truncate" title={item.semanticLsi}>
+                            LSI: {item.semanticLsi}
+                          </div>
+                        )}
+                        {item.errorLog && (
+                          <div className="mt-1.5 p-2 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 break-words">
+                            <strong>Error:</strong> {item.errorLog}
+                          </div>
+                        )}
+                        {item.imagePrompt && (
+                          <div className="mt-1 text-[10px] text-slate-500 line-clamp-1" title={item.imagePrompt}>
+                            <strong className="text-slate-600">Cover Prompt:</strong> {item.imagePrompt}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4">
+                        {item.clusterName ? (
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                            {item.clusterName}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 text-[11px]">General</span>
+                        )}
+                        {item.targetServiceUrl && (
+                          <div className="mt-1 font-mono text-[11px] text-[#F97316] truncate max-w-[180px]" title={item.targetServiceUrl}>
+                            {item.targetServiceUrl}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                            STATUS_BADGE_STYLES[item.status]
+                          }`}
+                        >
+                          {isRowGenerating && <Loader2 className="w-3 h-3 animate-spin" />}
+                          {item.status.replace('_', ' ')}
+                        </span>
+                        {blogHref && (
+                          <a
+                            href={blogHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#F97316] hover:underline block"
+                          >
+                            View Post <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {(item.status === 'PENDING' || item.status === 'FAILED') && (
+                            <button
+                              type="button"
+                              disabled={isGenerating}
+                              onClick={() => void handleGenerateNow(item.id)}
+                              className="p-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#F97316] border border-orange-200 disabled:opacity-40 cursor-pointer"
+                              title="Generate this keyword now"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                            </button>
+                          )}
+                          {item.status === 'FAILED' && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRetryRow(item)}
+                              className="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 cursor-pointer"
+                              title="Reset to PENDING"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                            title="Edit keyword row"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteRow(item)}
+                            className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
+                            title="Delete keyword row"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {/* Inline Edit Modal */}
+      {editingRow && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setEditingRow(null)}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-[#1B2432]">Edit Keyword Queue Row</h3>
+              <button
+                type="button"
+                onClick={() => setEditingRow(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">Focus Keyword *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.focusKeyword}
+                  onChange={(e) => setEditForm((f) => ({ ...f, focusKeyword: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Short-Tail Keyword</label>
+                <input
+                  type="text"
+                  value={editForm.shortTail}
+                  onChange={(e) => setEditForm((f) => ({ ...f, shortTail: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Cluster Name</label>
+                <input
+                  type="text"
+                  value={editForm.clusterName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, clusterName: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">Long-Tail Keywords (comma-separated)</label>
+                <input
+                  type="text"
+                  value={editForm.longTail}
+                  onChange={(e) => setEditForm((f) => ({ ...f, longTail: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">Semantic / LSI Terms</label>
+                <input
+                  type="text"
+                  value={editForm.semanticLsi}
+                  onChange={(e) => setEditForm((f) => ({ ...f, semanticLsi: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Service URL</label>
+                <input
+                  type="text"
+                  placeholder="/myuniversity"
+                  value={editForm.targetServiceUrl}
+                  onChange={(e) => setEditForm((f) => ({ ...f, targetServiceUrl: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Priority</label>
+                  <input
+                    type="number"
+                    value={editForm.priority}
+                    onChange={(e) => setEditForm((f) => ({ ...f, priority: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Status</label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value as QueueStatus }))}
+                    className="w-full px-2 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                  >
+                    <option value="PENDING">PENDING</option>
+                    <option value="DRAFT_READY">DRAFT READY</option>
+                    <option value="PUBLISHED">PUBLISHED</option>
+                    <option value="FAILED">FAILED</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingRow(null)}
+                className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingEdit}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F97316] hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+              >
+                {isSavingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

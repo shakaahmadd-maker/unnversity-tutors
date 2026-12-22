@@ -15,8 +15,12 @@ import { User } from '../types';
 import SEOKeywordLinksBlock from './SEOKeywordLinksBlock';
 import RegionalSeoKeywordsSection from './RegionalSeoKeywordsSection';
 import RegionalPortalBar from './RegionalPortalBar';
-import { getCountryOnlineTutoringEditorialConfig } from '../data/editorialServiceContent';
+import {
+  getCountryOnlineTutoringEditorialConfig,
+  getCountryOnlineTutoringHighlightKeywords,
+} from '../data/editorialServiceContent';
 import ServiceEditorialTemplate from './ServiceEditorialTemplate';
+import { renderEditorialKeywordBold } from './SeoKeywordBridgeSection';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 
 interface CountryOnlineTutoringPageProps {
@@ -43,6 +47,11 @@ export default function CountryOnlineTutoringPage({
 
   const editorialConfig = useMemo(
     () => getCountryOnlineTutoringEditorialConfig(data.countryKey),
+    [data.countryKey]
+  );
+
+  const countryHighlightKeywords = useMemo(
+    () => getCountryOnlineTutoringHighlightKeywords(data.countryKey),
     [data.countryKey]
   );
 
@@ -185,7 +194,11 @@ export default function CountryOnlineTutoringPage({
                 Assignment Guidance {data.countryName}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed break-words">
-                Ethical 1-on-1 rubric analysis, prompt deconstruction, research planning, and step-by-step problem derivation aligned to {data.countryName} marking criteria.
+                {renderEditorialKeywordBold(
+                  `Ethical assignment help ${data.countryName} with 1-on-1 rubric analysis, prompt deconstruction, research planning, and Turnitin-safe problem derivation aligned to ${data.countryName} marking criteria.`,
+                  countryHighlightKeywords,
+                  { disableLinks: true }
+                )}
               </p>
             </div>
             <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
@@ -212,7 +225,11 @@ export default function CountryOnlineTutoringPage({
                 Coursework Tutoring {data.countryName}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed break-words">
-                Structured semester-long support for laboratory reports, quantitative problem sets, coding labs, and modular assessments across {data.countryName} campuses.
+                {renderEditorialKeywordBold(
+                  `Structured coursework help ${data.countryName} for laboratory reports, quantitative problem sets, coding labs, and online exam preparation across ${data.countryName} campuses.`,
+                  countryHighlightKeywords,
+                  { disableLinks: true }
+                )}
               </p>
             </div>
             <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
@@ -239,7 +256,11 @@ export default function CountryOnlineTutoringPage({
                 Writing Tutoring {data.countryName}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed break-words">
-                Thesis development, critical argumentation, literature synthesis, and precise referencing workshops tailored to {data.countryName} university conventions.
+                {renderEditorialKeywordBold(
+                  `Ethical essay helper ${data.countryName} coaching for thesis development, essay editing and proofreading, literature synthesis, and referencing workshops tailored to ${data.countryName} conventions.`,
+                  countryHighlightKeywords,
+                  { disableLinks: true }
+                )}
               </p>
             </div>
             <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-600">
@@ -388,6 +409,7 @@ export default function CountryOnlineTutoringPage({
       onNavigate={onNavigate}
       topBarSlot={topBarSlot}
       afterContentSlot={afterContentSlot}
+      highlightKeywords={countryHighlightKeywords}
     />
   );
 }

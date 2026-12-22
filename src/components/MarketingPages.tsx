@@ -6,14 +6,17 @@ import { ResponsiveAvatar, ResponsivePicture } from './ResponsiveImage';
 import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
 import { buildWhatsAppPrefillUrl, submitPublicFormInquiry } from '../utils/formLeadSubmission';
+import { getKeywordBridgeConfig } from '../data/seoKeywordBridgeRegistry';
+import SeoKeywordBridgeSection from './SeoKeywordBridgeSection';
+import HowItWorksSection from './HowItWorksSection';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-const HowItWorksSection = React.lazy(() => import('./HowItWorksSection'));
-const HomeFourPillarsCards = React.lazy(() => import('./HomeFourPillarsCards'));
-const HomePillarsMobileShowcase = React.lazy(() => import('./HomePillarsMobileShowcase'));
-const HomePillarsDesktopShowcase = React.lazy(() => import('./HomePillarsDesktopShowcase'));
-const PillarBookingModal = React.lazy(() => import('./PillarBookingModal'));
-const HomeBelowFoldSections = React.lazy(() => import('./HomeBelowFoldSections'));
-const MarketingSubpages = React.lazy(() => import('./MarketingSubpages'));
+const HomeFourPillarsCards = lazyWithRetry(() => import('./HomeFourPillarsCards'));
+const HomePillarsMobileShowcase = lazyWithRetry(() => import('./HomePillarsMobileShowcase'));
+const HomePillarsDesktopShowcase = lazyWithRetry(() => import('./HomePillarsDesktopShowcase'));
+const PillarBookingModal = lazyWithRetry(() => import('./PillarBookingModal'));
+const HomeBelowFoldSections = lazyWithRetry(() => import('./HomeBelowFoldSections'));
+const MarketingSubpages = lazyWithRetry(() => import('./MarketingSubpages'));
 
 interface MarketingPagesProps {
   activeView: string;
@@ -268,7 +271,43 @@ function MarketingPages({
 
                   {/* Subtitle */}
                   <p className="text-base sm:text-[17px] text-slate-600 leading-[1.65] max-w-[540px] font-normal">
-                    Get 1-on-1 academic tutoring, subject coaching, coursework guidance, and essay structure review from qualified UK, US, CA, AU, NZ &amp; IE academic mentors. Held in PCI protected escrow payment vaults.
+                    Get ethical{' '}
+                    <a href="/homework-help-services" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">1-on-1 homework help</strong>
+                    </a>
+                    , a vetted{' '}
+                    <a href="/university-assignment-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">university assignment helper</strong>
+                    </a>
+                    ,{' '}
+                    <a href="/online-class-helper" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">online class helper</strong>
+                    </a>
+                    , and{' '}
+                    <a href="/essay-writing-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">academic essay editing</strong>
+                    </a>{' '}
+                    across{' '}
+                    <a href="/python-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">Python</strong>
+                    </a>
+                    ,{' '}
+                    <a href="/accounting-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">accounting</strong>
+                    </a>
+                    ,{' '}
+                    <a href="/nursing-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">nursing &amp; STEM</strong>
+                    </a>
+                    —plus our{' '}
+                    <a href="/grammar-checker-free" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">free online grammar check</strong>
+                    </a>{' '}
+                    and{' '}
+                    <a href="/tools/citation-generator" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                      <strong className="font-semibold">citation tools</strong>
+                    </a>
+                    , backed by PCI-protected escrow.
                   </p>
 
                   {/* Dual Action Buttons */}
@@ -497,7 +536,7 @@ function MarketingPages({
                 </h2>
               </div>
 
-              <div className="relative w-full overflow-hidden py-1">
+              <div dir="ltr" className="relative w-full overflow-hidden py-1">
                 <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-white to-transparent z-10 pointer-events-none"></div>
                 <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-white to-transparent z-10 pointer-events-none"></div>
 
@@ -694,6 +733,21 @@ function MarketingPages({
             )}
           </div>
 
+          {/* High-Value Academic Support & Free Writing Tools Hub */}
+          {(() => {
+            const homeBridge = getKeywordBridgeConfig('/');
+            if (!homeBridge) return null;
+            return (
+              <SeoKeywordBridgeSection
+                config={homeBridge}
+                onNavigate={onNavigate}
+                onRequestTopic={() => onNavigate('get-a-quote')}
+                injectFaqSchema
+                variant="full"
+              />
+            );
+          })()}
+
           {/* Direct Academic Portals & Top Resources Internal Link Directory */}
           <section
             aria-label="Direct Academic Portals and Top Resources"
@@ -739,10 +793,11 @@ function MarketingPages({
                   <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Blog &amp; Academic Guides</h3>
                   <ul className="space-y-1.5 text-slate-700">
                     <li><a href="/blog" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-bold text-orange-700">Academic Knowledge Hub (/blog)</a></li>
+                    <li><a href="/blog/quantitative-vs-qualitative-research-methodologies-choosing-your-thesis-paradigm" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Qualitative vs. Quantitative Methodology</a></li>
                     <li><a href="/blog/the-harvard-and-apa-7th-edition-style-manual-navigating-tricky-in-text-rules" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Harvard &amp; APA 7th Style Manual</a></li>
                     <li><a href="/blog/mastering-the-undergraduate-dissertation-5-critical-roadmap-milestones" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">5-Milestone Dissertation Roadmap</a></li>
                     <li><a href="/blog/scientific-exam-preparation-cognitive-intervals-and-active-recall-strategies" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Scientific Exam Prep &amp; Active Recall</a></li>
-                    <li><a href="/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guidelines-for-2026" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Academic Integrity &amp; Turnitin Guidelines</a></li>
+                    <li><a href="/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guidelines-for-2026" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">Turnitin Similarity &amp; AI Ethics Guide</a></li>
                   </ul>
                 </div>
 
@@ -750,6 +805,7 @@ function MarketingPages({
                   <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Free Student Tools (70+)</h3>
                   <ul className="space-y-1.5 text-slate-700">
                     <li><a href="/tools" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-bold text-orange-700">All 70+ Free Student Tools</a></li>
+                    <li><a href="/tools/academic-paraphraser" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-semibold text-slate-900">Free Grammar Check &amp; Academic Paraphraser</a></li>
                     <li><a href="/tools/math" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">27 Math &amp; Statistics Solvers</a></li>
                     <li><a href="/tools/biology" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">14 Biology &amp; Genetics Calculators</a></li>
                     <li><a href="/tools/chemistry" className="touch-target-expand inline-block hover:text-orange-700 hover:underline font-medium">16 Chemistry &amp; Spectroscopy Tools</a></li>

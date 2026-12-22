@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiFetch, apiJson, isAbortError, resolveMediaUrl } from '../lib/apiClient';
+import { store } from '../lib/store';
 import { User } from '../types';
 import { ResponsiveAvatar } from './ResponsiveImage';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug } from '../utils/tutorSlug';
@@ -7,6 +8,7 @@ import { isModifiedAnchorClick } from '../data/dedicatedServiceRoutes';
 import { EditorialServicePageConfig } from '../data/editorialServiceContent';
 import { getServiceSectionImageSources } from '../data/serviceSectionMedia';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { renderEditorialKeywordBold } from './SeoKeywordBridgeSection';
 
 interface ServiceEditorialTemplateProps {
   config: EditorialServicePageConfig;
@@ -14,6 +16,9 @@ interface ServiceEditorialTemplateProps {
   onNavigate: (view: string) => void;
   topBarSlot?: React.ReactNode;
   afterContentSlot?: React.ReactNode;
+  extraFaqs?: Array<{ question: string; answer: string }>;
+  externalEnquiryPrefill?: { topic: string; nonce: number } | null;
+  highlightKeywords?: string[];
 }
 
 type ModalType = 'booking' | 'mentor' | 'sample' | null;
@@ -35,6 +40,7 @@ interface TutorsApiResponse {
 
 interface NormalizedMentor {
   id: string;
+  raw: LiveTutorRecord;
   slug: string;
   name: string;
   avatarSrc: string;
@@ -189,6 +195,9 @@ export default function ServiceEditorialTemplate({
   onNavigate,
   topBarSlot,
   afterContentSlot,
+  extraFaqs,
+  externalEnquiryPrefill,
+  highlightKeywords,
 }: ServiceEditorialTemplateProps) {
   // Active modal state
   const [activeModal, setActiveModal] = useState<ModalType>(null);
@@ -240,6 +249,34 @@ export default function ServiceEditorialTemplate({
     setActiveModal(null);
   }, [config.id, config.packages.items, config.quickEnquiry.formatOptions]);
 
+  // Prefill sidebar enquiry note and scroll smoothly when a Topic Bridge Card is clicked
+  useEffect(() => {
+    if (!externalEnquiryPrefill?.topic) return;
+    setEqSubmitted(false);
+    setEqNote(`Looking for 1-on-1 academic help with: ${externalEnquiryPrefill.topic}`);
+    const card = document.getElementById('stickyEnquiryCard');
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    window.setTimeout(() => {
+      const targetInput = document.getElementById('eqName') || document.getElementById('eqNote');
+      if (targetInput instanceof HTMLElement) {
+        targetInput.focus({ preventScroll: true });
+      }
+    }, 350);
+  }, [externalEnquiryPrefill]);
+
+  const mergedFaqs = useMemo(() => {
+    const seen = new Set<string>();
+    const combined = [...config.faqs, ...(extraFaqs || [])];
+    return combined.filter((item) => {
+      const key = item.question.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [config.faqs, extraFaqs]);
+
   // Hydrate real active tutors from /api/tutors so production DB profiles are always shown
   useEffect(() => {
     const controller = new AbortController();
@@ -247,7 +284,7 @@ export default function ServiceEditorialTemplate({
     (async () => {
       try {
         const data = await apiJson<TutorsApiResponse>(
-          '/api/tutors?activeOnly=true&page=1&limit=30',
+          '/api/tutors?activeOnly=true&page=1&limit=40',
           { signal: controller.signal }
         );
         if (mounted && Array.isArray(data?.tutors) && data.tutors.length > 0) {
@@ -325,6 +362,7 @@ export default function ServiceEditorialTemplate({
 
       return {
         id: String(tutor.id),
+        raw: tutor,
         slug: canonicalSlug,
         name: tutor.name,
         avatarSrc: resolvedAvatar || fallbackAvatar,
@@ -353,7 +391,16 @@ export default function ServiceEditorialTemplate({
     });
   }, [liveDirectoryTutors, tutors, config.tutorShowcase.preferredCountryCode]);
 
-  const marqueeMentors = useMemo(() => realMentors.slice(0, 10), [realMentors]);
+  const marqueeMentors = useMemo(() => {
+    const base = realMentors.slice(0, 20);
+    if (base.length === 0) return [];
+    if (base.length >= 6) return base;
+    const padded: NormalizedMentor[] = [];
+    while (padded.length < 8) {
+      padded.push(...base);
+    }
+    return padded.slice(0, 8);
+  }, [realMentors]);
 
   // Lock body scroll and listen for Escape key while any modal is open
   useEffect(() => {
@@ -401,12 +448,13 @@ export default function ServiceEditorialTemplate({
 
   const handleOpenMentorProfile = (
     e: React.MouseEvent<HTMLAnchorElement>,
-    slug: string
+    mentor: NormalizedMentor
   ) => {
     if (!isModifiedAnchorClick(e)) {
       e.preventDefault();
       setActiveModal(null);
-      onNavigate(`/tutor/${encodeURIComponent(slug)}`);
+      store.upsertTutorPreview(mentor.raw);
+      onNavigate(`/tutor/${encodeURIComponent(mentor.slug)}`);
     }
   };
 
@@ -511,7 +559,7 @@ export default function ServiceEditorialTemplate({
             <a
               href={profileHref}
               tabIndex={ariaHidden ? -1 : 0}
-              onClick={(e) => handleOpenMentorProfile(e, mentor.slug)}
+              onClick={(e) => handleOpenMentorProfile(e, mentor)}
               className="flex-shrink-0 rounded-full focus:outline-none"
               aria-label={`View ${mentor.name} profile`}
             >
@@ -534,7 +582,7 @@ export default function ServiceEditorialTemplate({
                 <a
                   href={profileHref}
                   tabIndex={ariaHidden ? -1 : 0}
-                  onClick={(e) => handleOpenMentorProfile(e, mentor.slug)}
+                  onClick={(e) => handleOpenMentorProfile(e, mentor)}
                   className="hover:text-orange-600 transition-colors"
                 >
                   {mentor.name}
@@ -556,7 +604,7 @@ export default function ServiceEditorialTemplate({
             <a
               href={profileHref}
               tabIndex={ariaHidden ? -1 : 0}
-              onClick={(e) => handleOpenMentorProfile(e, mentor.slug)}
+              onClick={(e) => handleOpenMentorProfile(e, mentor)}
               className="text-xs font-semibold text-slate-600 hover:text-orange-600 transition-colors"
             >
               Profile
@@ -602,7 +650,9 @@ export default function ServiceEditorialTemplate({
                   key={idx}
                   className="text-sm sm:text-base text-slate-700 leading-relaxed text-left sm:text-justify break-words"
                 >
-                  {para}
+                  {highlightKeywords?.length
+                    ? renderEditorialKeywordBold(para, highlightKeywords)
+                    : para}
                 </p>
               ))}
               <div className="pt-2 flex flex-col sm:flex-row flex-wrap gap-3">
@@ -666,19 +716,27 @@ export default function ServiceEditorialTemplate({
                 <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                   {config.challenges.title}
                 </h2>
-                <p>{config.challenges.intro}</p>
+                <p>
+                  {highlightKeywords?.length
+                    ? renderEditorialKeywordBold(config.challenges.intro, highlightKeywords)
+                    : config.challenges.intro}
+                </p>
 
                 <ul className="space-y-3.5 pl-3.5 sm:pl-4 border-l-4 border-orange-500">
                   {config.challenges.bullets.map((bullet) => (
                     <li key={bullet.title} className="min-w-0 break-words">
                       <strong className="text-slate-900 font-bold">{bullet.title}</strong>{' '}
-                      {bullet.body}
+                      {highlightKeywords?.length
+                        ? renderEditorialKeywordBold(bullet.body, highlightKeywords)
+                        : bullet.body}
                     </li>
                   ))}
                 </ul>
 
                 <p className="font-medium text-slate-900 bg-orange-50/70 p-4 sm:p-5 rounded-2xl border-l-4 border-orange-600 shadow-sm break-words">
-                  {config.challenges.summaryHighlight}
+                  {highlightKeywords?.length
+                    ? renderEditorialKeywordBold(config.challenges.summaryHighlight, highlightKeywords)
+                    : config.challenges.summaryHighlight}
                 </p>
               </div>
 
@@ -713,7 +771,11 @@ export default function ServiceEditorialTemplate({
                 <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                   {config.process.title}
                 </h2>
-                <p>{config.process.intro}</p>
+                <p>
+                  {highlightKeywords?.length
+                    ? renderEditorialKeywordBold(config.process.intro, highlightKeywords)
+                    : config.process.intro}
+                </p>
 
                 <div className="space-y-5 pt-1">
                   {config.process.steps.map((step, index) => (
@@ -724,7 +786,11 @@ export default function ServiceEditorialTemplate({
                         </span>
                         <span className="min-w-0 break-words">{step.title}</span>
                       </h3>
-                      <p className="pl-0 sm:pl-9 break-words">{step.body}</p>
+                      <p className="pl-0 sm:pl-9 break-words">
+                        {highlightKeywords?.length
+                          ? renderEditorialKeywordBold(step.body, highlightKeywords)
+                          : step.body}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -760,7 +826,11 @@ export default function ServiceEditorialTemplate({
               <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                 {config.formats.title}
               </h2>
-              <p>{config.formats.intro}</p>
+              <p>
+                {highlightKeywords?.length
+                  ? renderEditorialKeywordBold(config.formats.intro, highlightKeywords)
+                  : config.formats.intro}
+              </p>
 
               <div className="divide-y divide-orange-200/80 border-t border-b border-orange-200/80 my-6">
                 {config.formats.items.map((item) => (
@@ -768,7 +838,11 @@ export default function ServiceEditorialTemplate({
                     <h3 className="text-base sm:text-lg font-bold text-orange-700 mb-1.5 text-left break-words">
                       {item.title}
                     </h3>
-                    <p className="break-words">{item.body}</p>
+                    <p className="break-words">
+                      {highlightKeywords?.length
+                        ? renderEditorialKeywordBold(item.body, highlightKeywords)
+                        : item.body}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -778,7 +852,11 @@ export default function ServiceEditorialTemplate({
                 <h3 className="font-editorial-serif text-lg sm:text-2xl font-bold text-slate-900 text-left break-words">
                   {config.formats.disciplinesTitle}
                 </h3>
-                <p>{config.formats.disciplinesIntro}</p>
+                <p>
+                  {highlightKeywords?.length
+                    ? renderEditorialKeywordBold(config.formats.disciplinesIntro, highlightKeywords)
+                    : config.formats.disciplinesIntro}
+                </p>
                 <ul className="space-y-3 pl-3.5 sm:pl-4 border-l-4 border-orange-600">
                   {config.formats.disciplines.map((disc) => (
                     <li key={disc.title} className="min-w-0 break-words">
@@ -840,7 +918,11 @@ export default function ServiceEditorialTemplate({
                   <h2 className="font-editorial-serif text-xl sm:text-3xl font-bold text-slate-900 leading-snug text-left break-words">
                     {config.integrity.title}
                   </h2>
-                  <p>{config.integrity.intro}</p>
+                  <p>
+                    {highlightKeywords?.length
+                      ? renderEditorialKeywordBold(config.integrity.intro, highlightKeywords)
+                      : config.integrity.intro}
+                  </p>
                   <p className="font-semibold text-slate-900">{config.integrity.listLead}</p>
 
                   <ul className="space-y-3 pl-3.5 sm:pl-4 border-l-4 border-orange-500">
@@ -852,7 +934,9 @@ export default function ServiceEditorialTemplate({
                   </ul>
 
                   <p className="text-slate-900 font-medium bg-orange-50 p-4 sm:p-5 rounded-2xl border border-orange-200 break-words">
-                    {config.integrity.closingBox}
+                    {highlightKeywords?.length
+                      ? renderEditorialKeywordBold(config.integrity.closingBox, highlightKeywords)
+                      : config.integrity.closingBox}
                   </p>
                 </div>
 
@@ -967,7 +1051,7 @@ export default function ServiceEditorialTemplate({
               </div>
 
               <div className="divide-y divide-orange-200 border-t border-b border-orange-200">
-                {config.faqs.map((item, idx) => {
+                {mergedFaqs.map((item, idx) => {
                   const isOpen = Boolean(openFaqs[idx]);
                   return (
                     <div key={item.question} className="py-4">
@@ -998,7 +1082,9 @@ export default function ServiceEditorialTemplate({
                       </button>
                       {isOpen && (
                         <div className="mt-2.5 text-slate-700 text-xs sm:text-sm leading-relaxed text-left sm:text-justify break-words">
-                          {item.answer}
+                          {highlightKeywords?.length
+                            ? renderEditorialKeywordBold(item.answer, highlightKeywords)
+                            : item.answer}
                         </div>
                       )}
                     </div>
@@ -1229,12 +1315,32 @@ export default function ServiceEditorialTemplate({
           </div>
         </div>
 
-        {/* Seamless Right-to-Left Infinite Marquee Track (Populated With Real Tutors) */}
+        {/* Seamless Infinite Marquee Track (LTR-locked so Arabic RTL pages slide smoothly with zero gap) */}
         {marqueeMentors.length > 0 ? (
-          <div className="tutor-marquee-wrapper relative w-full overflow-hidden">
-            <div className="tutor-marquee-track flex w-max gap-4 sm:gap-5 px-4 animate-marquee-rtl">
-              {marqueeMentors.map((mentor) => renderTutorCard(mentor, 'primary', false))}
-              {marqueeMentors.map((mentor) => renderTutorCard(mentor, 'clone', true))}
+          <div dir="ltr" className="tutor-marquee-wrapper relative w-full overflow-hidden py-1">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 sm:w-16 bg-gradient-to-r from-orange-50/95 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 sm:w-16 bg-gradient-to-l from-orange-50/95 to-transparent"
+            />
+            <div
+              dir="ltr"
+              className="tutor-marquee-track flex w-max animate-marquee-rtl"
+              style={
+                {
+                  '--marquee-duration': `${Math.max(36, Math.round(marqueeMentors.length * 3.5))}s`,
+                } as React.CSSProperties
+              }
+            >
+              <div className="flex shrink-0 gap-4 sm:gap-5 pr-4 sm:pr-5">
+                {marqueeMentors.map((mentor, idx) => renderTutorCard(mentor, `primary-${idx}`, false))}
+              </div>
+              <div className="flex shrink-0 gap-4 sm:gap-5 pr-4 sm:pr-5" aria-hidden="true">
+                {marqueeMentors.map((mentor, idx) => renderTutorCard(mentor, `clone-${idx}`, true))}
+              </div>
             </div>
           </div>
         ) : (
@@ -1637,7 +1743,7 @@ export default function ServiceEditorialTemplate({
                       <div className="flex items-start gap-3 min-w-0">
                         <a
                           href={profileHref}
-                          onClick={(e) => handleOpenMentorProfile(e, mentor.slug)}
+                          onClick={(e) => handleOpenMentorProfile(e, mentor)}
                           className="flex-shrink-0"
                         >
                           <ResponsiveAvatar
@@ -1658,7 +1764,7 @@ export default function ServiceEditorialTemplate({
                           <h4 className="font-bold text-slate-900 text-base mt-0.5">
                             <a
                               href={profileHref}
-                              onClick={(e) => handleOpenMentorProfile(e, mentor.slug)}
+                              onClick={(e) => handleOpenMentorProfile(e, mentor)}
                               className="hover:text-orange-600 transition-colors"
                             >
                               {mentor.name}
@@ -1678,7 +1784,7 @@ export default function ServiceEditorialTemplate({
                       <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0 pl-14 sm:pl-0">
                         <a
                           href={profileHref}
-                          onClick={(e) => handleOpenMentorProfile(e, mentor.slug)}
+                          onClick={(e) => handleOpenMentorProfile(e, mentor)}
                           className="text-xs font-semibold text-slate-700 hover:text-orange-600 underline whitespace-nowrap"
                         >
                           View Profile

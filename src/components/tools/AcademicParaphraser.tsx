@@ -40,6 +40,8 @@ import { isModifiedAnchorClick } from '../../data/dedicatedServiceRoutes';
 import { renderToolIcon } from './ToolPageLayout';
 import MeetOurExpertTutors from './MeetOurExpertTutors';
 import SiteFooter from './SiteFooter';
+import { getKeywordBridgeConfig } from '../../data/seoKeywordBridgeRegistry';
+import SeoKeywordBridgeSection, { renderEditorialKeywordBold } from '../SeoKeywordBridgeSection';
 
 interface AcademicParaphraserProps {
   onNavigate?: (view: string) => void;
@@ -284,6 +286,23 @@ export default function AcademicParaphraser({
   }, []);
 
   const toolMeta = STUDENT_TOOLS_BY_SLUG['academic-paraphraser'];
+  const paraphraserBridge = useMemo(
+    () => getKeywordBridgeConfig('/tools/academic-paraphraser'),
+    []
+  );
+  const combinedFaqs = useMemo(() => {
+    const seen = new Set<string>();
+    const merged = [
+      ...(paraphraserBridge?.faqs || []),
+      ...(toolMeta?.faqs || []),
+    ];
+    return merged.filter((faq) => {
+      const key = faq.question.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [paraphraserBridge, toolMeta]);
   const relatedTools = toolMeta
     ? toolMeta.relatedSlugs.map((slug) => STUDENT_TOOLS_BY_SLUG[slug]).filter(Boolean)
     : [];
@@ -319,7 +338,7 @@ export default function AcademicParaphraser({
       {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
-        mainEntity: toolMeta.faqs.map((faq) => ({
+        mainEntity: combinedFaqs.map((faq) => ({
           '@type': 'Question',
           name: faq.question,
           acceptedAnswer: { '@type': 'Answer', text: faq.answer },
@@ -331,7 +350,7 @@ export default function AcademicParaphraser({
       const existing = document.getElementById(scriptId);
       if (existing) existing.remove();
     };
-  }, [toolMeta]);
+  }, [toolMeta, combinedFaqs]);
 
   // Engine 1: Live Stylometry Diagnostics on BOTH Original Draft & Rewritten Output
   const originalReport = useMemo(() => analyzeStylometry(inputText), [inputText]);
@@ -626,11 +645,23 @@ export default function AcademicParaphraser({
                 className="text-2xl sm:text-3xl lg:text-4xl font-display font-bold text-[#111827] tracking-tight leading-tight"
                 style={{ textWrap: 'balance' }}
               >
-                Free Academic Paraphraser, AI-Pattern Analyzer &amp; Originality Checker
+                Free Grammar Check, Academic Paraphraser &amp; Originality Checker
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl">
-                Stylometric Burstiness Diagnostics · Natural Flow Refiner · 3-Gram &amp; 4-Gram Originality Checker — processed 100% locally in your browser.
+                Run a{' '}
+                <a href="/grammar-checker-free" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                  <strong className="font-semibold">free online grammar check and correction</strong>
+                </a>{' '}
+                with our built-in{' '}
+                <a href="/grammar-checker-free" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                  <strong className="font-semibold">grammar corrector</strong>
+                </a>
+                , <strong className="font-semibold text-slate-900">academic paraphraser</strong>, natural <strong className="font-semibold text-slate-900">sentence flow</strong> refiner, and{' '}
+                <a href="/turnitin-plagiarism-checker-free" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                  <strong className="font-semibold">3-gram &amp; 4-gram originality checker</strong>
+                </a>{' '}
+                — processed 100% locally in your browser with zero sign-up.
               </p>
             </div>
 
@@ -1353,6 +1384,17 @@ export default function AcademicParaphraser({
         </div>
       </section>
 
+      {/* 4.5 Grammar Check & Writing Clarity Topic Bridge Cards */}
+      {paraphraserBridge && (
+        <SeoKeywordBridgeSection
+          config={paraphraserBridge}
+          onNavigate={onNavigate}
+          onRequestTopic={() => onNavigate('service-essay')}
+          hideFaqs
+          variant="full"
+        />
+      )}
+
       {/* 5. SEO How It Works & Student FAQs */}
       {toolMeta && (
         <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -1400,7 +1442,7 @@ export default function AcademicParaphraser({
               </div>
 
               <div className="space-y-3">
-                {toolMeta.faqs.map((faq, idx) => {
+                {combinedFaqs.map((faq, idx) => {
                   const isOpen = openFaqIdx === idx;
                   return (
                     <div
@@ -1422,7 +1464,9 @@ export default function AcademicParaphraser({
                       </button>
                       {isOpen && (
                         <div className="px-5 pb-4 pt-1 text-sm text-slate-600 leading-relaxed border-t border-slate-100">
-                          {faq.answer}
+                          {paraphraserBridge
+                            ? renderEditorialKeywordBold(faq.answer, paraphraserBridge.metaKeywords)
+                            : faq.answer}
                         </div>
                       )}
                     </div>

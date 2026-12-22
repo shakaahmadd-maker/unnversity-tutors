@@ -47,6 +47,8 @@ import {
 import { apiFetch } from '../lib/apiClient';
 import { renderBlogStudioMarkdown } from '../utils/blogMarkdown';
 import CountryCodePhoneInput from './CountryCodePhoneInput';
+import { getKeywordBridgeConfig } from '../data/seoKeywordBridgeRegistry';
+import SeoKeywordBridgeSection, { renderEditorialKeywordBold } from './SeoKeywordBridgeSection';
 
 const SERVICE_HUB_HERO_PNG = getServiceSectionImageSources('hero');
 const SERVICE_HUB_LIVE_PNG = getServiceSectionImageSources('process');
@@ -481,10 +483,15 @@ export default function MarketingSubpages({
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-gray-900 font-sans">Our Founding Story</h2>
               <p className="text-xs md:text-sm text-gray-700 leading-relaxed">
-                universitytutors.com was established by a collective of Oxford advisors and MIT graduate mentors who witnessed a worrying surge in questionable ghostwriting services. We believed university students deserved a 100% transparent, and ethically complaint, mentorship platform.
+                universitytutors.com was established by a collective of Oxford advisors and MIT graduate mentors who witnessed a worrying surge in questionable ghostwriting services. We believed university students deserved{' '}
+                <a href="/services/1-on-1-live-tutoring" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">ethical university tutoring</strong></a>,{' '}
+                <a href="/homework-help-services" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">verified online homework help</strong></a>, and a 100% transparent,{' '}
+                <a href="/university-assignment-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Turnitin-safe assignment guidance</strong></a> platform.
               </p>
               <p className="text-xs md:text-sm text-gray-700 leading-relaxed">
-                By designing secure escrow billing parameters and vetting every single candidate's official transcripts, we established a peer-to-peer ecosystem where high academic standards thrive synchronously with absolute customer protection.
+                By designing <strong className="font-semibold text-slate-900">milestone escrow tutoring</strong> parameters and vetting every single candidate&apos;s official transcripts, we built a trusted hub for{' '}
+                <a href="/services/1-on-1-live-tutoring" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">1-on-1 academic mentorship</strong></a> and{' '}
+                <a href="/essay-writing-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">university essay coaching</strong></a> where academic rigor thrives alongside absolute student protection.
               </p>
             </div>
 
@@ -606,6 +613,22 @@ export default function MarketingSubpages({
               ))}
             </div>
           </div>
+
+          {(() => {
+            const aboutBridge = getKeywordBridgeConfig('/about');
+            if (!aboutBridge) return null;
+            return (
+              <div className="pt-4">
+                <SeoKeywordBridgeSection
+                  config={aboutBridge}
+                  onNavigate={onNavigate}
+                  onRequestTopic={() => onNavigate('get-a-quote')}
+                  injectFaqSchema
+                  variant="embedded"
+                />
+              </div>
+            );
+          })()}
         </section>
       )}
 
@@ -634,8 +657,19 @@ export default function MarketingSubpages({
                     Premium Services <span className="text-orange-650">Tailored to University</span> Standards
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-semibold break-words">
-                    Gain premium academic leverage with native tutors matched to your specific local university curricula. We specialize in high-impact structural feedback, active whiteboard sessions, reference maps, and customized formula derivations. Our services are fully aligned with strict university academic integrity guidelines.
+                  <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-normal break-words">
+                    Gain measurable academic leverage through verified{' '}
+                    <a href="/homework-help-services" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">homework help services</strong></a>,{' '}
+                    <a href="/university-assignment-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">university assignment help</strong></a>, and{' '}
+                    <a href="/online-coursework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">coursework help service</strong></a> tracks matched to your local syllabus. From{' '}
+                    <a href="/assignment-helper" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">online assignment helper</strong></a> guidance across{' '}
+                    <a href="/python-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Python</strong></a>,{' '}
+                    <a href="/java-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Java</strong></a>,{' '}
+                    <a href="/accounting-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">accounting</strong></a>,{' '}
+                    <a href="/finance-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">finance</strong></a>,{' '}
+                    <a href="/nursing-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">nursing</strong></a>, MBA &amp;{' '}
+                    <a href="/business-law-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">law</strong></a> to{' '}
+                    <a href="/essay-writing-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">essay editing and proofreading</strong></a>, every session stays 100% aligned with university academic integrity standards.
                   </p>
 
                   <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -727,8 +761,13 @@ export default function MarketingSubpages({
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
                       1-on-1 Live Online Tutoring
                     </h3>
-                    <p className="text-xs text-gray-700 leading-relaxed font-semibold">
-                      Personalized, real-time interactive lectures and doubt clearing. Screen sharing, active workspace recording, and dedicated homework support across 20+ disciplines.
+                    <p className="text-xs text-gray-700 leading-relaxed font-normal">
+                      Need someone to{' '}
+                      <a href="/help-me-with-my-homework" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">help me with my homework</strong></a>? Get personalized, real-time interactive whiteboard sessions, screen sharing, and{' '}
+                      <a href="/services/1-on-1-live-tutoring" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">1-on-1 live online tutoring</strong></a> across{' '}
+                      <a href="/python-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Python</strong></a>,{' '}
+                      <a href="/accounting-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">accounting</strong></a>,{' '}
+                      <a href="/economics-homework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">economics &amp; STEM</strong></a> disciplines.
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-2 font-semibold">
                       {['STEM Matrix', 'Economics', 'CS & Python', 'Undergrad/Grad'].map((tag, idx) => (
@@ -789,8 +828,14 @@ export default function MarketingSubpages({
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
                       Assignment Guidance &amp; Reference Outlines
                     </h3>
-                    <p className="text-xs text-gray-700 leading-relaxed font-semibold">
-                      Detailed structural feedback, template formula derivations and references outline blueprints compliant with university academic codes.
+                    <p className="text-xs text-gray-700 leading-relaxed font-normal">
+                      Work with a vetted{' '}
+                      <a href="/assignment-helper" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">online assignment helper</strong></a> for{' '}
+                      <a href="/university-assignment-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">university assignment help</strong></a>—covering structural rubrics,{' '}
+                      <a href="/help-with-python-assignment" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Python</strong></a>,{' '}
+                      <a href="/help-with-java-assignment" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Java</strong></a>,{' '}
+                      <a href="/finance-assignment-helper" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">finance</strong></a>,{' '}
+                      <a href="/help-with-nursing-assignment" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">nursing</strong></a>, law &amp; MBA case studies, formula derivations, and reference outlines compliant with university codes.
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-2 font-semibold">
                       {['Problem Sets', 'Lab Reports', 'Case Studies', 'References Map'].map((tag, idx) => (
@@ -851,8 +896,11 @@ export default function MarketingSubpages({
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
                       Semester-Long Coursework Tracks
                     </h3>
-                    <p className="text-xs text-gray-700 leading-relaxed font-semibold">
-                      Syllabus-mapped weekly coaching, exam-guides revision, and continuous milestone tracking to guarantee premium grade averages safely.
+                    <p className="text-xs text-gray-700 leading-relaxed font-normal">
+                      Partner with a dedicated{' '}
+                      <a href="/online-class-helper" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">online class helper</strong></a> for syllabus-mapped{' '}
+                      <a href="/online-coursework-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">coursework help service</strong></a> coaching, weekly lab &amp; quiz prep, and structured{' '}
+                      <a href="/services/coursework-track" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">online exam preparation</strong></a> to sustain strong GPA milestones all semester.
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-2 font-semibold">
                       {['Milestone Quotes', 'Weekly Revisions', 'Quiz Guides', 'Exam Prep'].map((tag, idx) => (
@@ -913,8 +961,12 @@ export default function MarketingSubpages({
                     <h3 className="text-xl md:text-2xl font-bold text-gray-950 tracking-tight">
                       Essay Rhetoric &amp; Citations
                     </h3>
-                    <p className="text-xs text-gray-700 leading-relaxed font-semibold">
-                      Learn how to formulate master thesis declarations, structure logical narrative statements, and verify perfect APA, MLA and Harvard citations references.
+                    <p className="text-xs text-gray-700 leading-relaxed font-normal">
+                      Work with an ethical{' '}
+                      <a href="/essay-writing-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">essay helper online</strong></a> for{' '}
+                      <a href="/services/essay-reference-checks" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">essay editing and proofreading</strong></a>, thesis development,{' '}
+                      <a href="/peel-paragraph" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">PEEL paragraph</strong></a> clarity, and verified{' '}
+                      <a href="/tools/citation-generator" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">APA, MLA, Harvard &amp; Chicago citations</strong></a>.
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-2 font-semibold">
                       {['Thesis Optimization', 'Style Checkers', 'Structure Flows', 'SOP Writing'].map((tag, idx) => (
@@ -971,6 +1023,22 @@ export default function MarketingSubpages({
                   />
                 </div>
               </div>
+
+              {(() => {
+                const servicesHubBridge = getKeywordBridgeConfig('/services');
+                if (!servicesHubBridge) return null;
+                return (
+                  <div className="pt-4">
+                    <SeoKeywordBridgeSection
+                      config={servicesHubBridge}
+                      onNavigate={onNavigate}
+                      onRequestTopic={() => onNavigate('get-a-quote')}
+                      injectFaqSchema
+                      variant="embedded"
+                    />
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             /* ==================== MODULAR SHIELD OF DEDICATED CHILD SERVICES ==================== */
@@ -1324,8 +1392,17 @@ export default function MarketingSubpages({
                   <h1 className="text-3xl md:text-4.5xl font-bold text-gray-950 font-sans tracking-tight">
                     University Survivals &amp; Academic Guidelines
                   </h1>
-                  <p className="text-xs md:text-sm text-gray-600 mt-1">
-                    Written and screened by platform administrators and vetted mentors.
+                  <p className="text-xs md:text-sm text-gray-600 mt-1.5 leading-relaxed">
+                    Peer-reviewed guides covering{' '}
+                    <a href="/styles-of-writing" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">styles of writing</strong></a>, the{' '}
+                    <a href="/peel-paragraph" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">PEEL paragraph method</strong></a>,{' '}
+                    <a href="/descriptive-writing" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">descriptive</strong></a> &amp;{' '}
+                    <a href="/persuasive-writing-techniques" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">persuasive writing</strong></a>,{' '}
+                    <a href="/reflection-paper" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">reflection</strong></a> &amp;{' '}
+                    <a href="/reaction-paper-format" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">reaction papers</strong></a>,{' '}
+                    <a href="/methodology-qualitative" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">qualitative research methodology</strong></a>,{' '}
+                    <a href="/turnitin-plagiarism-checker-free" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">Turnitin similarity reports</strong></a>, and{' '}
+                    <a href="/research-and-dissertation-help" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-650 transition-colors"><strong className="font-semibold">undergraduate dissertation roadmaps</strong></a>.
                   </p>
                 </div>
 
@@ -1581,6 +1658,21 @@ export default function MarketingSubpages({
                     })}
                 </div>
               )}
+              {(() => {
+                const blogHubBridge = getKeywordBridgeConfig('/blog');
+                if (!blogHubBridge) return null;
+                return (
+                  <div className="pt-8">
+                    <SeoKeywordBridgeSection
+                      config={blogHubBridge}
+                      onNavigate={onNavigate}
+                      onRequestTopic={() => onNavigate('service-essay')}
+                      injectFaqSchema
+                      variant="embedded"
+                    />
+                  </div>
+                );
+              })()}
             </>
           ) : (
             /* Dedicated Separate Individual Blog Post Page View */
@@ -1737,11 +1829,40 @@ export default function MarketingSubpages({
                   </div>
 
                   {/* Article Body */}
-                  <div className="bg-white rounded-3xl border border-gray-150 p-6 md:p-8 shadow-xs leading-relaxed text-gray-800">
+                  <div className="bg-white rounded-3xl border border-gray-150 p-6 md:p-8 shadow-xs leading-relaxed text-gray-800 space-y-5">
+                    {(() => {
+                      const leadBridge = getKeywordBridgeConfig(getBlogCanonicalPath(selectedBlog));
+                      if (!leadBridge) return null;
+                      return (
+                        <div className="rounded-2xl bg-orange-50/50 border border-orange-200/70 px-4 py-3.5 text-xs md:text-sm text-slate-700 leading-relaxed">
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-orange-700 block mb-1">
+                            Key Focus of This Academic Guide
+                          </span>
+                          <p>
+                            {renderEditorialKeywordBold(leadBridge.sectionIntro, leadBridge.metaKeywords)}
+                          </p>
+                        </div>
+                      );
+                    })()}
                     <div className="prose max-w-none text-xs md:text-sm font-sans space-y-4">
                       {renderBlogContent(selectedBlog.content)}
                     </div>
                   </div>
+
+                  {/* Topic Bridge Cards & Student FAQs for Core Pillar Guides */}
+                  {(() => {
+                    const postBridge = getKeywordBridgeConfig(getBlogCanonicalPath(selectedBlog));
+                    if (!postBridge) return null;
+                    return (
+                      <SeoKeywordBridgeSection
+                        config={postBridge}
+                        onNavigate={onNavigate}
+                        onRequestTopic={() => onNavigate('service-essay')}
+                        injectFaqSchema
+                        variant="embedded"
+                      />
+                    );
+                  })()}
 
                   {/* Bottom SEO Topic & Keyword Architecture (Short-Tail, Long-Tail, LSI, NLP Entities) */}
                   {hasSeoKeywordArchitecture && (

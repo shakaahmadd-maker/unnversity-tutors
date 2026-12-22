@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronRight, Globe2 } from 'lucide-react';
 import { User } from '../types';
 import {
@@ -12,6 +12,8 @@ import {
   COUNTRY_ONLINE_TUTORING_PAGES,
 } from '../data/countryOnlineTutoringData';
 import { getDedicatedServiceEditorialConfig } from '../data/editorialServiceContent';
+import { getKeywordBridgeConfig } from '../data/seoKeywordBridgeRegistry';
+import SeoKeywordBridgeSection from './SeoKeywordBridgeSection';
 import ServiceEditorialTemplate from './ServiceEditorialTemplate';
 
 interface DedicatedServicePagesProps {
@@ -42,6 +44,17 @@ export default function DedicatedServicePages({
     () => getDedicatedServiceEditorialConfig(serviceId),
     [serviceId]
   );
+
+  const keywordBridgeConfig = useMemo(
+    () => getKeywordBridgeConfig(currentRoute.path),
+    [currentRoute.path]
+  );
+
+  const [enquiryPrefill, setEnquiryPrefill] = useState<{ topic: string; nonce: number } | null>(null);
+
+  const handleRequestTopic = useCallback((prefillSubject: string) => {
+    setEnquiryPrefill({ topic: prefillSubject, nonce: Date.now() });
+  }, []);
 
   const regionalSubServicePrefix =
     serviceId === 'assignment'
@@ -109,8 +122,19 @@ export default function DedicatedServicePages({
   );
 
   const afterContentSlot = (
-    <section className="py-16 bg-slate-50 border-t border-slate-200/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+    <>
+      {keywordBridgeConfig && (
+        <SeoKeywordBridgeSection
+          config={keywordBridgeConfig}
+          onNavigate={onNavigate}
+          onRequestTopic={handleRequestTopic}
+          hideFaqs
+          injectFaqSchema
+          variant="full"
+        />
+      )}
+      <section className="py-16 bg-slate-50 border-t border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         {/* Explore Related Dedicated Services */}
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
@@ -211,6 +235,7 @@ export default function DedicatedServicePages({
         </div>
       </div>
     </section>
+    </>
   );
 
   return (
@@ -220,6 +245,9 @@ export default function DedicatedServicePages({
       onNavigate={onNavigate}
       topBarSlot={topBarSlot}
       afterContentSlot={afterContentSlot}
+      extraFaqs={keywordBridgeConfig?.faqs}
+      externalEnquiryPrefill={enquiryPrefill}
+      highlightKeywords={keywordBridgeConfig?.metaKeywords}
     />
   );
 }

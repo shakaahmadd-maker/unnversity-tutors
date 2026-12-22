@@ -1,5 +1,6 @@
 import React from 'react';
 import { resolveMediaUrl } from '../lib/apiClient';
+import { resolveKeywordToUrl } from '../data/keywordUrlLinker';
 
 function sanitizeUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -295,11 +296,25 @@ function parseInlineMarkdown(text: string, depth = 0): React.ReactNode {
       (token.startsWith('**') && token.endsWith('**')) ||
       (token.startsWith('__') && token.endsWith('__'))
     ) {
-      nodes.push(
-        <strong key={key} className="font-semibold text-slate-900">
-          {parseInlineMarkdown(token.slice(2, -2), depth + 1)}
-        </strong>
-      );
+      const innerRaw = token.slice(2, -2);
+      const linkedKeywordUrl = depth === 0 ? resolveKeywordToUrl(innerRaw) : null;
+      if (linkedKeywordUrl) {
+        nodes.push(
+          <a
+            key={key}
+            href={linkedKeywordUrl}
+            className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-orange-600 hover:decoration-orange-600 transition-colors"
+          >
+            <strong className="font-semibold">{parseInlineMarkdown(innerRaw, depth + 1)}</strong>
+          </a>
+        );
+      } else {
+        nodes.push(
+          <strong key={key} className="font-semibold text-slate-900">
+            {parseInlineMarkdown(innerRaw, depth + 1)}
+          </strong>
+        );
+      }
     } else if (token.startsWith('~~') && token.endsWith('~~')) {
       nodes.push(
         <s key={key} className="line-through text-slate-500">

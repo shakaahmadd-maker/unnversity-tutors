@@ -36,9 +36,9 @@ export const DEDICATED_SERVICE_ROUTES: DedicatedServiceRoute[] = [
     label: '1-on-1 Live Tutoring',
     shortDesc: 'Interactive webcam & digital whiteboard coaching',
     breadcrumbTitle: '1-on-1 Online Tutoring',
-    seoTitle: '1-on-1 Live Online Tutoring - University Tutors',
+    seoTitle: 'Homework Help & 1-on-1 Live Online Tutoring | University Tutors',
     seoDescription:
-      'Personalized 1-on-1 live online tutoring with interactive whiteboards, HD video, and verified university faculty across STEM, humanities, and test prep.',
+      'Need help with homework? Book ethical 1-on-1 live online tutoring in Python, accounting, economics, math software, statistics, and engineering with vetted university tutors.',
   },
   {
     id: 'assignment',
@@ -53,9 +53,9 @@ export const DEDICATED_SERVICE_ROUTES: DedicatedServiceRoute[] = [
     label: 'Assignment Guidance',
     shortDesc: 'Rubric analysis, logic maps & reference outlines',
     breadcrumbTitle: 'Assignment Guidance',
-    seoTitle: 'Assignment Guidance & Reference Outlines - University Tutors',
+    seoTitle: 'University Assignment Helper & 1-on-1 Assignment Guidance',
     seoDescription:
-      'Ethical 1-on-1 assignment guidance, rubric analysis, formula derivation blueprints, and structural academic outlines aligned with university honor codes.',
+      'Get ethical university assignment help, rubric analysis, and structured outlines across coding, accounting, MBA, law, nursing, statistics, and lab reports with vetted mentors.',
   },
   {
     id: 'coursework',
@@ -72,9 +72,9 @@ export const DEDICATED_SERVICE_ROUTES: DedicatedServiceRoute[] = [
     label: 'Coursework Track',
     shortDesc: '14-week syllabus-mapped semester mentoring',
     breadcrumbTitle: 'Semester Coursework Tracks',
-    seoTitle: 'Semester-Long Coursework Track - University Tutors',
+    seoTitle: 'Online Class Helper & Weekly Coursework Support | University Tutors',
     seoDescription:
-      'Syllabus-mapped 14-week semester coursework tracks with weekly milestone coaching, continuous assessment preparation, and exam readiness.',
+      'Stay ahead in fast-paced online classes with weekly coursework coaching, LMS milestone planning, discussion prep, and structured exam readiness from vetted university tutors.',
   },
   {
     id: 'essay',
@@ -92,9 +92,9 @@ export const DEDICATED_SERVICE_ROUTES: DedicatedServiceRoute[] = [
     label: 'Essay & Reference Checks',
     shortDesc: 'Thesis rhetoric, APA/MLA/Harvard citation checks',
     breadcrumbTitle: 'Essay Rhetoric & Citations',
-    seoTitle: 'Essay Rhetoric, Citations & Reference Checks - University Tutors',
+    seoTitle: 'Academic Essay Editing, Rhetoric & Citation Review | University Tutors',
     seoDescription:
-      'Master academic thesis formulation, logical prose structure, and accurate APA, MLA, Harvard, and Chicago citation verification with vetted writing mentors.',
+      'Polish 500 to 3,000-word university essays with 1-on-1 thesis coaching, literary & argumentative structure reviews, and strict APA 7th, MLA 9th, Harvard, and Chicago citation checks.',
   },
 ];
 

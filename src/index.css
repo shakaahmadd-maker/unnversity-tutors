@@ -203,6 +203,7 @@
 .animate-marquee {
   display: flex;
   width: max-content;
+  direction: ltr;
   animation: autoScrollLeft 16s linear infinite;
 }
 
@@ -210,27 +211,44 @@
   animation-play-state: paused;
 }
 
-/* Editorial Serif Font & Seamless RTL Tutor Profile Marquee (/services/assignment-guidance) */
+/* Editorial Serif Font & Seamless Tutor Profile Marquee (LTR-locked geometry so RTL Arabic pages slide smoothly) */
 .font-editorial-serif {
   font-family: "Playfair Display", Georgia, serif;
 }
 
 @keyframes marqueeRTL {
   0% {
-    transform: translateX(0%);
+    transform: translate3d(0%, 0, 0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
+}
+
+.tutor-marquee-wrapper,
+.tutor-marquee-track {
+  direction: ltr;
 }
 
 .animate-marquee-rtl {
-  animation: marqueeRTL 34s linear infinite;
+  animation: marqueeRTL var(--marquee-duration, 48s) linear infinite;
+  will-change: transform;
 }
 
 .tutor-marquee-wrapper:hover .tutor-marquee-track,
-.tutor-marquee-wrapper:active .tutor-marquee-track {
+.tutor-marquee-wrapper:active .tutor-marquee-track,
+.tutor-marquee-wrapper:focus-within .tutor-marquee-track {
   animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-rtl {
+    animation: none;
+  }
+  .tutor-marquee-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* Mobile Viewport (360px–480px) Overflow Protection & 44px Touch Ergonomics */

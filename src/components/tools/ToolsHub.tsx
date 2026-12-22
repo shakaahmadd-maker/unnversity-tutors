@@ -14,6 +14,8 @@ import ToolPageLayout, { renderToolIcon } from './ToolPageLayout';
 import MeetOurExpertTutors from './MeetOurExpertTutors';
 import SiteFooter from './SiteFooter';
 import { MathCategoryIcon } from './math/MathHubVisuals';
+import { getKeywordBridgeConfig } from '../../data/seoKeywordBridgeRegistry';
+import SeoKeywordBridgeSection from '../SeoKeywordBridgeSection';
 
 // Route-level code splitting for every individual student tool
 const PdfToolkit = lazy(() => import('./PdfToolkit'));
@@ -217,9 +219,27 @@ export default function ToolsHub({
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Every utility runs locally inside your browser with zero sign-up walls—from merging PDF
-              chapters and compressing 100KB portal uploads to building lab charts, ATS resumes, and APA
-              7th bibliographies.
+              Every utility runs locally inside your browser with zero sign-up walls—from a{' '}
+              <a href="/grammar-checker-free" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                <strong className="font-semibold">free online grammar check</strong>
+              </a>{' '}
+              and{' '}
+              <a href="/tools/academic-paraphraser" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                <strong className="font-semibold">academic paraphraser</strong>
+              </a>{' '}
+              to{' '}
+              <a href="/free-math-software-for-students" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                <strong className="font-semibold">free math software for students</strong>
+              </a>
+              ,{' '}
+              <a href="/tools/citation-generator" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                <strong className="font-semibold">APA 7th, MLA 9th &amp; Harvard citation generator</strong>
+              </a>
+              ,{' '}
+              <a href="/tools/math" className="font-semibold text-slate-900 underline decoration-orange-400/90 decoration-2 underline-offset-2 hover:text-[#EA580C] transition-colors">
+                <strong className="font-semibold">PDF &amp; STEM calculators</strong>
+              </a>
+              , and ATS resumes.
             </p>
           </div>
 
@@ -434,6 +454,20 @@ export default function ToolsHub({
           </div>
         )}
       </section>
+
+      {(() => {
+        const toolsHubBridge = getKeywordBridgeConfig('/tools');
+        if (!toolsHubBridge) return null;
+        return (
+          <SeoKeywordBridgeSection
+            config={toolsHubBridge}
+            onNavigate={onNavigate}
+            onRequestTopic={() => onNavigate('get-a-quote')}
+            injectFaqSchema
+            variant="full"
+          />
+        );
+      })()}
 
       <MeetOurExpertTutors onNavigate={onNavigate} />
 

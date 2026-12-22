@@ -93,6 +93,31 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS "idx_blogs_status" ON "blogs" ("status");`,
     `CREATE INDEX IF NOT EXISTS "idx_blogs_language" ON "blogs" ("language");`,
     `CREATE INDEX IF NOT EXISTS "idx_blogs_translation_group_id" ON "blogs" ("translation_group_id");`,
+    `CREATE TABLE IF NOT EXISTS "blog_keyword_queue" (
+      "id" text PRIMARY KEY NOT NULL,
+      "focus_keyword" text NOT NULL,
+      "short_tail" text,
+      "long_tail" text,
+      "semantic_lsi" text,
+      "cluster_name" text,
+      "target_service_url" text,
+      "priority" integer NOT NULL DEFAULT 0,
+      "status" text NOT NULL DEFAULT 'PENDING',
+      "blog_post_id" text,
+      "image_prompt" text,
+      "error_log" text,
+      "created_at" text NOT NULL,
+      "updated_at" text NOT NULL
+    );`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS "idx_blog_keyword_queue_focus_keyword" ON "blog_keyword_queue" ("focus_keyword");`,
+    `CREATE INDEX IF NOT EXISTS "idx_blog_keyword_queue_status_priority" ON "blog_keyword_queue" ("status", "priority");`,
+    `CREATE INDEX IF NOT EXISTS "idx_blog_keyword_queue_created_at" ON "blog_keyword_queue" ("created_at");`,
+    `CREATE TABLE IF NOT EXISTS "auto_blog_settings" (
+      "id" text PRIMARY KEY NOT NULL,
+      "auto_blog_mode" text NOT NULL DEFAULT 'DRAFT',
+      "daily_post_limit" integer NOT NULL DEFAULT 3,
+      "updated_at" text NOT NULL
+    );`,
   ];
 
   for (const sql of statements) {

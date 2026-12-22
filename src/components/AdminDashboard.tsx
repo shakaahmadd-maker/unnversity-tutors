@@ -53,6 +53,7 @@ import OperationalChatDesk from './OperationalChatDesk';
 import AdminSubAdminsPanel from './AdminSubAdminsPanel';
 import AdminFormSubmissionsPanel from './AdminFormSubmissionsPanel';
 import AdminBlogStudio, { BlogStudioSavePayload } from './AdminBlogStudio';
+import AdminAutoBlogPanel from './AdminAutoBlogPanel';
 import {
   ADMIN_MODULE_DEFINITIONS,
   ADMIN_TAB_TO_ROUTE_PATH,
@@ -196,6 +197,7 @@ type AdminTab =
   | 'disputes'
   | 'faqs'
   | 'blogs'
+  | 'auto_blog'
   | 'subjects'
   | 'assignments'
   | 'form_submissions'
@@ -508,7 +510,7 @@ export default function AdminDashboard({
   useEffect(() => {
     if (deniedRouteAttempt) return;
     if (!canAccessAdminTab(currentUser, activeTab)) return;
-    if (onLoadTab && activeTab !== 'subadmins' && activeTab !== 'form_submissions') {
+    if (onLoadTab && activeTab !== 'subadmins' && activeTab !== 'form_submissions' && activeTab !== 'auto_blog') {
       onLoadTab(activeTab);
     }
     if (activeTab === 'activity_log' && hasModulePermission(currentUser, 'settings')) {
@@ -917,6 +919,7 @@ export default function AdminDashboard({
     { id: 'sops', group: 'Reference & Platform', label: 'Standard SOPs Matrix' },
     { id: 'activity_log', group: 'Reference & Platform', label: 'Live Audit Log Tracker' },
     { id: 'blogs', group: 'Reference & Platform', label: 'Blog Manager' },
+    { id: 'auto_blog', group: 'Reference & Platform', label: 'Auto-Blog Queue' },
     { id: 'faqs', group: 'Reference & Platform', label: 'QA Helpdesk Center' },
     { id: 'subjects', group: 'Reference & Platform', label: 'Syllabus Subjects' },
   ];
@@ -1201,6 +1204,7 @@ export default function AdminDashboard({
                 { id: 'sops' as AdminTab, label: 'Standard SOPs Matrix', icon: <Settings className="w-4 h-4" /> },
                 { id: 'activity_log' as AdminTab, label: 'Live Audit Log Tracker', icon: <TrendingDown className="w-4 h-4" /> },
                 { id: 'blogs' as AdminTab, label: 'Blog Manager', icon: <BookOpen className="w-4 h-4" /> },
+                { id: 'auto_blog' as AdminTab, label: 'Auto-Blog Queue', icon: <Sparkles className="w-4 h-4" /> },
                 { id: 'faqs' as AdminTab, label: 'QA Helpdesk Center', icon: <HelpCircle className="w-4 h-4" /> },
                 { id: 'subjects' as AdminTab, label: 'Syllabus Subjects', icon: <Settings className="w-4 h-4" /> },
               ].filter((tab) => canAccessAdminTab(currentUser, tab.id));
@@ -3718,6 +3722,16 @@ export default function AdminDashboard({
             </div>
           )}
 
+          {/* AUTO-BLOGGING & KEYWORD QUEUE (/admin/auto-blog) */}
+          {activeTab === 'auto_blog' && (
+            <AdminAutoBlogPanel
+              onBlogCreated={() => {
+                onLoadTab?.('blogs', true);
+                onRefreshData?.();
+              }}
+            />
+          )}
+
           {/* CONTENT MANAGER (BLOGS / BLOG STUDIO) */}
           {activeTab === 'blogs' && (
             editingStudioBlog !== null ? (
@@ -3740,6 +3754,14 @@ export default function AdminDashboard({
                   
                   {/* Action Controls Panel */}
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('auto_blog')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1B2432] hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
+                      <span>Auto-Blog Queue</span>
+                    </button>
                     <button
                       onClick={() => setEditingStudioBlog('new')}
                       id="admin-create-blog-modal-btn"

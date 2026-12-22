@@ -213,8 +213,8 @@ const ASSIGNMENT_GUIDANCE_CONFIG: EditorialServicePageConfig = {
     titleStart: 'Expert Assignment Guidance & ',
     titleAccent: 'Academic Support',
     paragraphs: [
-      'Navigating complex university coursework, overlapping submission deadlines, and rigorous academic grading standards can feel overwhelming—especially when a single assignment carries a significant percentage of your final module grade. Whether you are staring at a blank document unsure how to structure a 4,000-word research paper, struggling to decode an intricate marking rubric, or trying to synthesize dozens of peer-reviewed journal articles into a coherent literature review, our Assignment Guidance service is designed to bridge the gap between confusion and clarity.',
-      'We provide personalized, one-on-one academic mentorship that empowers you to understand your coursework deeply, organize your arguments with logical precision, and produce high-caliber scholarly work with complete confidence. Rather than offering short-sighted shortcuts that compromise your education, we equip you with the critical thinking frameworks, research methodologies, structural blueprints, and academic writing techniques needed to succeed independently across any university discipline.',
+      'Navigating complex university coursework, overlapping submission deadlines, and rigorous grading rubrics can feel overwhelming—especially when one task carries a major share of your module grade. Whether you need an ethical university assignment helper for a 4,000-word research paper, coding assignment helper guidance on a Python or Java project, finance assignment helper modeling, MBA case analysis, law brief, or lab report writing help, our Assignment Guidance service bridges the gap between confusion and clarity.',
+      'We provide personalized, 1-on-1 online assignment helper mentorship and assignment editing service support that empowers you to understand university assignment format standards, organize arguments with precision, and complete accounting assignment solution worksheets or nursing reflections independently with complete confidence.',
     ],
     primaryCta: 'Book Your Assignment Guidance Session',
     secondaryCta: 'Browse Mentors by Subject',
@@ -574,8 +574,8 @@ const LIVE_1ON1_TUTORING_CONFIG: EditorialServicePageConfig = {
     titleStart: '1-on-1 Live Online Tutoring & ',
     titleAccent: 'Virtual Coaching',
     paragraphs: [
-      'Large lecture halls and pre-recorded video playlists move at one fixed pace—leaving critical conceptual gaps unaddressed until midterm week arrives. Whether you are working through multivariable calculus derivations, organic chemistry reaction mechanisms, econometrics proofs, or Python algorithms, our 1-on-1 Live Online Tutoring connects you directly with a verified postgraduate specialist in real time.',
-      'Every live session takes place inside an interactive HD video and digital whiteboard workspace tailored to your exact module syllabus, lecture slides, and upcoming exams. Instead of passive memorization, you collaborate step-by-step with a subject-matter mentor who adapts explanations to your learning style, tests your understanding actively, and records key derivations so you can review them confidently before exams.',
+      'Large lecture halls and pre-recorded playlists move at one fixed pace—leaving critical conceptual gaps unaddressed until midterm week arrives. When you think "help me with my homework," our 1-on-1 live online tutoring connects you in real time with verified postgraduate mentors for Python homework help, Java homework help, accounting homework help, finance homework help, economics homework help, business statistics homework help, and mechanical or civil engineering homework help.',
+      'Every live homework online help session runs inside an interactive HD video and digital whiteboard workspace matched to your syllabus, lecture slides, and university math software for students. Instead of passive memorization, our homework help services guide you step-by-step through derivations, debugging, and psychology or STEM problem sets so you walk into exams prepared.',
     ],
     primaryCta: 'Book Your 1-on-1 Live Tutoring Session',
     secondaryCta: 'Browse Tutors by Subject',
@@ -934,8 +934,8 @@ const COURSEWORK_TRACK_CONFIG: EditorialServicePageConfig = {
     titleStart: 'Semester-Long Coursework Track & ',
     titleAccent: 'Milestone Mentorship',
     paragraphs: [
-      'A university semester is a marathon of overlapping labs, seminar readings, graded coursework checkpoints, and cumulative exams—not a series of isolated overnight sprints. When continuous assessment accounts for 40% to 70% of your final module mark, falling behind in Week 4 quietly erodes your entire GPA before finals even begin.',
-      'Our Semester-Long Coursework Track pairs you with a dedicated subject-matter mentor from syllabus release through final assessment. Together, we map your entire 10-to-14-week term into calm, predictable weekly milestones—combining proactive lecture debriefs, early coursework outlining, continuous rubric audits, and steady exam revision so you stay consistently ahead of every deadline.',
+      'A university semester or accelerated 5-week online term is a marathon of overlapping labs, discussion boards, graded coursework checkpoints, and cumulative exams. When continuous assessment accounts for 40% to 70% of your module mark, reliable online coursework help and weekly coursework mentoring keep your GPA steady long before finals week.',
+      'Our Semester-Long Coursework Track pairs you with a dedicated online class helper and subject specialist from syllabus release through online exam preparation. Whether you need accounting coursework help, finance coursework help, Java coursework help, or full-term university coursework help, our professional coursework help service maps every milestone across Canvas, Blackboard, or Moodle.',
     ],
     primaryCta: 'Start Your Semester Coursework Track',
     secondaryCta: 'Browse Mentors by Subject',
@@ -1292,8 +1292,8 @@ const ESSAY_RHETORIC_CONFIG: EditorialServicePageConfig = {
     titleStart: 'Essay Rhetoric, Structure & ',
     titleAccent: 'Reference Checks',
     paragraphs: [
-      'Even brilliant research loses a full grade band when buried under vague thesis claims, uneven paragraph transitions, informal phrasing, or inconsistent referencing. University markers evaluate not only what you know, but how persuasively, rigorously, and accurately you communicate scholarly arguments on the page.',
-      'Our Essay Rhetoric & Reference Checks mentorship pairs you with experienced academic editors and subject specialists who diagnose structural weaknesses, sharpen your argumentative logic, and verify mechanical precision across APA (7th ed.), Harvard, MLA (9th ed.), Chicago/Turabian, IEEE, Vancouver, and OSCOLA—teaching you how to elevate every draft into crisp, publication-grade academic prose.',
+      'Even brilliant research loses a full grade band when buried under vague thesis claims, uneven paragraph transitions, or inconsistent citations. Whether you need an ethical essay helper online for a tight 500 word essay structure, a 1000 word essay structure, a 1500 word essay structure, literary analysis essay help, argumentative writing essay review, or reflective essay review, markers judge how rigorously you communicate ideas on the page.',
+      'Our academic essay coaching and essay editing and proofreading mentors diagnose comparative analysis essay structure gaps, sharpen rhetoric, and perform line-by-line APA 7th citation check, Harvard reference check, MLA (9th ed.), Chicago, IEEE, and OSCOLA audits so every draft reaches publication-grade clarity.',
     ],
     primaryCta: 'Book Your Essay & Reference Check',
     secondaryCta: 'Browse Writing Mentors',
@@ -2049,6 +2049,35 @@ const COUNTRY_ACADEMIC_PROFILES: Record<string, CountryAcademicProfile> = {
   },
 };
 
+export function getCountryOnlineTutoringHighlightKeywords(countryKey: string): string[] {
+  const data: CountryTutoringPageData =
+    COUNTRY_ONLINE_TUTORING_PAGES[countryKey] || COUNTRY_ONLINE_TUTORING_PAGES.usa;
+  const profile = COUNTRY_ACADEMIC_PROFILES[data.countryKey] || COUNTRY_ACADEMIC_PROFILES.usa;
+  const c = data.countryName;
+  const full = profile.fullName;
+  return [
+    `online tutoring in ${c}`,
+    `online tutoring ${c}`,
+    `${c} online tutoring`,
+    `online tutoring in ${full}`,
+    `1-on-1 homework help in ${c}`,
+    `1-on-1 homework help`,
+    `help with homework`,
+    `online university tutor`,
+    `university tutor ${c}`,
+    `Python, calculus, accounting, economics & STEM`,
+    `online exam preparation`,
+    `assignment guidance ${c}`,
+    `assignment help ${c}`,
+    `coursework tutoring ${c}`,
+    `coursework help ${c}`,
+    `essay editing and proofreading`,
+    `essay helper ${c}`,
+    `Turnitin-safe`,
+    `1-on-1 live online tutoring`,
+  ];
+}
+
 export function getCountryOnlineTutoringEditorialConfig(
   countryKey: string
 ): EditorialServicePageConfig {
@@ -2070,6 +2099,9 @@ export function getCountryOnlineTutoringEditorialConfig(
     'Business, Finance & Economics',
     'Engineering & Technical Modules',
   ];
+  const leadParagraph = data.paragraphs[0]
+    ? `${data.paragraphs[0]} Get dedicated online tutoring in ${data.countryName} and 1-on-1 homework help in ${data.countryName} across Python, calculus, accounting, economics & STEM with a vetted online university tutor.`
+    : `Get personalized online tutoring in ${data.countryName} and 1-on-1 homework help in ${data.countryName} across Python, calculus, accounting, economics & STEM with a vetted online university tutor.`;
 
   return {
     id: `country-${data.slug}`,
@@ -2080,9 +2112,9 @@ export function getCountryOnlineTutoringEditorialConfig(
         ? `the ${data.countryName}`
         : data.countryName,
       paragraphs: [
-        ...data.paragraphs,
-        `Designed specifically around ${profile.gradingLanguage}, our verified postgraduate tutors connect with students across ${topCities} and nationwide in ${profile.timezoneNote}. Whether you are preparing for national examinations, mastering demanding university modules at institutions like ${profile.universities}, or refining high-stakes coursework, we provide structured 1-on-1 coaching that delivers lasting academic clarity.`,
-      ].slice(0, 2),
+        leadParagraph,
+        `Designed specifically around ${profile.gradingLanguage}, our verified postgraduate mentors deliver online tutoring ${data.countryName} students rely on across ${topCities} and nationwide in ${profile.timezoneNote}. Whether you need help with homework, structured online exam preparation, or ethical assignment guidance ${data.countryName} at institutions like ${profile.universities}, our 1-on-1 live online tutoring builds lasting academic mastery.`,
+      ],
       primaryCta: `Book Your ${data.countryName} Tutoring Session`,
       secondaryCta: `Browse ${data.countryName} Mentors`,
       illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
@@ -2093,30 +2125,30 @@ export function getCountryOnlineTutoringEditorialConfig(
     challenges: {
       badge: `${data.countryName} Academic Standards`,
       title: `Why Students in ${profile.fullName} Seek Structured 1-on-1 Mentorship`,
-      intro: `Academic curricula across ${profile.fullName} place intense emphasis on independent critical analysis, rigorous examination technique, and strict disciplinary referencing (${profile.referencingStyles}). Even strong students frequently hit avoidable bottlenecks:`,
+      intro: `Academic curricula across ${profile.fullName} place intense emphasis on independent critical analysis, rigorous online exam preparation, and strict disciplinary referencing (${profile.referencingStyles}). That is why university and high-school learners search for reliable online tutoring in ${data.countryName} and 1-on-1 homework help when they hit avoidable bottlenecks:`,
       bullets: [
         {
           title: `Strict ${profile.demonym} Grading Rubrics:`,
-          body: `Moving from solid pass marks to top-band results under ${profile.gradingLanguage} requires mastering nuanced analytical expectations rarely unpacked in large classes.`,
+          body: `Moving from solid pass marks to top-band results under ${profile.gradingLanguage} requires targeted assignment guidance ${data.countryName} specialists unpack step by step.`,
         },
         {
           title: 'Overlapping Exams & Continuous Coursework:',
-          body: `Balancing weekly tutorials, graded labs, research essays, and high-stakes exams across ${pathways.slice(0, 3).join(', ')} leaves little margin for falling behind.`,
+          body: `Balancing weekly tutorials, graded labs, research essays, and online exam preparation across ${pathways.slice(0, 3).join(', ')} makes structured coursework tutoring ${data.countryName} invaluable.`,
         },
         {
           title: 'Local Referencing & Academic Conventions:',
-          body: `University markers across ${profile.fullName} penalize inconsistent ${profile.referencingStyles} citations and descriptive summaries that lack critical synthesis.`,
+          body: `University markers across ${profile.fullName} penalize inconsistent ${profile.referencingStyles} citations and descriptive summaries—making ethical essay editing and proofreading essential.`,
         },
         {
           title: 'Limited Individual Instructor Access:',
-          body: 'Large lecture theatres and brief office hours make it difficult to receive line-by-line feedback on problem sets, statistical outputs, or thesis structure.',
+          body: 'Large lecture theatres and brief office hours make it hard to get help with homework across Python, calculus, accounting, economics & STEM or line-by-line feedback on thesis structure.',
         },
         {
           title: 'Geographical & Scheduling Barriers:',
-          body: `Finding an authentic subject-matter PhD or Master’s tutor locally in ${topCities}—or regional towns—often means long commutes or settling for generalist tutors.`,
+          body: `Finding an authentic online university tutor locally in ${topCities}—or regional towns—often means long commutes or settling for generalist tutors.`,
         },
       ],
-      summaryHighlight: `Our ${data.countryName} online tutoring platform removes geographical limits—connecting you directly with verified subject specialists aligned to ${profile.demonym} syllabi in your exact time zone.`,
+      summaryHighlight: `Our ${data.countryName} online tutoring platform removes geographical limits—connecting you directly with a verified online university tutor for 1-on-1 homework help in ${data.countryName}, coursework help ${data.countryName}, and Turnitin-safe academic coaching in your exact time zone.`,
       illustrationSrc: CHALLENGES_CUTOUT,
       illustrationAlt: `Academic Challenges for Students in ${data.countryName}`,
       illustrationFallback: CHALLENGES_MEDIA.fallbackSrc,
@@ -2125,23 +2157,23 @@ export function getCountryOnlineTutoringEditorialConfig(
     process: {
       badge: `${data.countryName} Mentorship Workflow`,
       title: `How Online Tutoring in ${profile.fullName} Works`,
-      intro: `Start learning with a curriculum-aligned ${profile.demonym} academic specialist in five clear steps—with zero commute and flexible ${profile.timezoneNote} scheduling:`,
+      intro: `Start 1-on-1 live online tutoring with a curriculum-aligned ${profile.demonym} online university tutor in five clear steps—with zero commute and flexible ${profile.timezoneNote} scheduling:`,
       steps: [
         {
           title: 'Share Your Course, Curriculum & Target Grade',
-          body: `Submit your ${profile.demonym} syllabus, school or university module outline, assignment rubric, or exam dates through our quick enquiry form or booking portal.`,
+          body: `Submit your ${profile.demonym} syllabus, school or university module outline, assignment rubric, or online exam preparation dates through our quick enquiry form.`,
         },
         {
           title: `Precision Match With a ${data.countryName}-Aligned Specialist`,
-          body: `We pair you with a vetted Master’s, PhD, or faculty-experienced tutor knowledgeable in ${profile.gradingLanguage} and your exact academic discipline.`,
+          body: `We pair you with a vetted Master’s, PhD, or faculty-experienced tutor knowledgeable in ${profile.gradingLanguage} for ethical assignment help ${data.countryName} and concept mastery.`,
         },
         {
           title: 'Interactive Live Whiteboard & Strategy Session',
-          body: 'Meet online via HD video and collaborative whiteboard—unpacking difficult concepts, solving exam-style problems, or building structured assignment outlines together.',
+          body: 'Meet online via HD video and collaborative whiteboard for 1-on-1 homework help—unpacking difficult concepts, solving exam-style problems, or building structured outlines together.',
         },
         {
           title: 'Coursework, Exam & Referencing Coaching',
-          body: `Receive targeted guidance across ${profile.referencingStyles} conventions, lab analysis, quantitative derivations, and mark-scheme exam technique.`,
+          body: `Receive targeted coursework tutoring ${data.countryName} across ${profile.referencingStyles} conventions, lab analysis, quantitative derivations, and essay editing and proofreading.`,
         },
         {
           title: 'Ongoing Progress Reviews & Flexible Scheduling',
@@ -2156,25 +2188,24 @@ export function getCountryOnlineTutoringEditorialConfig(
     formats: {
       badge: `${data.countryName} Pathways & Subjects`,
       title: `Academic Pathways & Coursework Covered Across ${profile.fullName}`,
-      intro: `${data.pathwaysTitle || `Our ${data.countryName} tutors support every major educational pathway and university discipline:`} Every program is tailored directly to local assessment frameworks:`,
+      intro: `${data.pathwaysTitle || `Our ${data.countryName} online tutoring covers every major educational pathway and university discipline:`} From 1-on-1 homework help and online exam preparation to Turnitin-safe assignment guidance ${data.countryName}, every session aligns with local assessment frameworks:`,
       items: [
         ...pathways.map((pathway) => ({
           title: pathway,
-          body: `Structured 1-on-1 coaching, past-paper exam technique, and concept mastery specifically calibrated to ${pathway} grading standards across ${profile.fullName}.`,
+          body: `Structured 1-on-1 live online tutoring, past-paper online exam preparation, and concept mastery specifically calibrated to ${pathway} grading standards across ${profile.fullName}.`,
         })),
         {
           title: `University Assignment & Coursework Guidance (${data.countryName})`,
-          body: `Ethical rubric deconstruction, thesis blueprinting, literature synthesis, and pre-submission developmental feedback for students at ${profile.universities}.`,
+          body: `Ethical assignment help ${data.countryName} and coursework help ${data.countryName}—including rubric deconstruction, thesis blueprinting, and literature synthesis for students at ${profile.universities}.`,
         },
         {
           title: `Academic Writing & ${profile.referencingStyles.split(',')[0]} Referencing`,
-          body: `Sharpen analytical register, paragraph cohesion, and citation accuracy across ${profile.referencingStyles} without compromising authentic student authorship.`,
+          body: `Sharpen analytical register, paragraph cohesion, and essay editing and proofreading across ${profile.referencingStyles} without compromising authentic student authorship.`,
         },
       ].slice(0, 8),
       disciplinesTitle: `Core Subjects Supported in ${data.countryName}`,
       disciplinesIntro:
-        data.subjectsTitle ||
-        `Connect with vetted ${data.countryName} subject specialists covering ${subjects.join(', ')} and all major university faculties:`,
+        `Connect with vetted ${data.countryName} online tutoring specialists for help with homework across Python, calculus, accounting, economics & STEM, ${subjects.slice(0, 4).join(', ')}, and all major university faculties:`,
       disciplines: STANDARD_DISCIPLINES,
     },
     comparison: {
@@ -2398,6 +2429,91 @@ export function getCountryOnlineTutoringEditorialConfig(
 //    (/assignment-guidance-*, /coursework-tutoring-*, /writing-tutoring-*)
 // ============================================================================
 
+export function getSpecializedServiceHighlightKeywords(
+  data: SpecializedServicePageData
+): string[] {
+  const countryInfo = data.countrySlug ? COUNTRIES_CONFIG[data.countrySlug] : undefined;
+  const countryDisplay = countryInfo?.name || data.countryName;
+  const isGlobal = !data.countrySlug;
+
+  if (data.category === 'coursework-tutoring') {
+    return isGlobal
+      ? [
+          'coursework help service',
+          'university coursework help',
+          'online class helper',
+          'online coursework tutoring',
+          'semester-long coursework support',
+          'lab reports & quantitative problem sets',
+          'online exam preparation',
+          'weekly quiz & exam prep',
+          '1-on-1 coursework coaching',
+        ]
+      : [
+          `coursework help ${countryDisplay}`,
+          `coursework tutoring ${countryDisplay}`,
+          `coursework tutoring in ${countryDisplay}`,
+          `online class helper in ${countryDisplay}`,
+          `online class helper`,
+          `university coursework help`,
+          `semester-long coursework support`,
+          `lab reports & quantitative problem sets`,
+          `online exam preparation`,
+          `weekly quiz & exam prep`,
+          `Turnitin-safe`,
+        ];
+  }
+
+  if (data.category === 'writing-tutoring') {
+    return isGlobal
+      ? [
+          'essay helper online',
+          'essay editing and proofreading',
+          'university essay coaching',
+          'academic writing tutoring',
+          'PEEL paragraph & thesis development',
+          'dissertation & literature review coaching',
+          'APA 7th, Harvard, MLA & Chicago citations',
+          'Turnitin-safe',
+        ]
+      : [
+          `essay helper ${countryDisplay}`,
+          `writing tutoring ${countryDisplay}`,
+          `academic writing tutoring in ${countryDisplay}`,
+          `essay editing and proofreading in ${countryDisplay}`,
+          `essay editing and proofreading`,
+          `university essay coaching`,
+          `PEEL paragraph & thesis development`,
+          `dissertation & literature review coaching`,
+          `citation checks`,
+          `Turnitin-safe`,
+        ];
+  }
+
+  // Default: assignment-guidance
+  return isGlobal
+    ? [
+        'university assignment help',
+        'online assignment helper',
+        'assignment guidance',
+        'Python, Java, accounting, finance, nursing, law & MBA',
+        'rubric analysis & reference outlines',
+        'Turnitin-safe assignment support',
+        '1-on-1 assignment mentorship',
+      ]
+    : [
+        `assignment help ${countryDisplay}`,
+        `assignment guidance ${countryDisplay}`,
+        `university assignment helper in ${countryDisplay}`,
+        `university assignment help`,
+        `online assignment helper`,
+        `Python, Java, accounting, finance, nursing, law & MBA`,
+        `rubric analysis & reference outlines`,
+        `Turnitin-safe assignment support`,
+        `Turnitin-safe`,
+      ];
+}
+
 export function getSpecializedServiceEditorialConfig(
   data: SpecializedServicePageData
 ): EditorialServicePageConfig {
@@ -2434,6 +2550,52 @@ export function getSpecializedServiceEditorialConfig(
       : data.category === 'writing-tutoring'
         ? 'Academic Writing & Citation Tutoring'
         : 'Assignment Guidance';
+  const institutions = countryInfo?.keyInstitutions || countryProfile.universities;
+  const educationSystem = countryInfo?.educationSystem || countryProfile.gradingLanguage;
+
+  const localizedHeroParagraphs: string[] =
+    data.category === 'coursework-tutoring'
+      ? [
+          `${data.summary} Get structured coursework help ${countryDisplay} and partner with a verified online class helper in ${countryDisplay} for weekly lab reports & quantitative problem sets, modular reviews, and online exam preparation.`,
+          `Tailored specifically to ${educationSystem}, our postgraduate mentors deliver university coursework help across ${institutions} in ${countryProfile.timezoneNote}. Enjoy semester-long coursework support, weekly quiz & exam prep, and Turnitin-safe ${countryProfile.referencingStyles} mastery with complete academic integrity.`,
+        ]
+      : data.category === 'writing-tutoring'
+        ? [
+            `${data.summary} Work with a trusted essay helper ${countryDisplay} for ethical essay editing and proofreading in ${countryDisplay}, PEEL paragraph & thesis development, and dissertation & literature review coaching.`,
+            `Tailored specifically to ${educationSystem}, our postgraduate mentors provide university essay coaching across ${institutions} in ${countryProfile.timezoneNote}. Strengthen critical argumentation, structure high-band drafts, and verify ${countryProfile.referencingStyles} citation checks with 100% Turnitin-safe authorship.`,
+          ]
+        : [
+            `${data.summary} Get ethical assignment help ${countryDisplay} from a vetted university assignment helper in ${countryDisplay} covering Python, Java, accounting, finance, nursing, law & MBA rubrics.`,
+            `Tailored specifically to ${educationSystem}, our postgraduate mentors act as your dedicated online assignment helper across ${institutions} in ${countryProfile.timezoneNote}. Receive rubric analysis & reference outlines, ${countryProfile.referencingStyles} coaching, and Turnitin-safe assignment support built for top-band results.`,
+          ];
+
+  const localizedChallengesIntro =
+    data.category === 'coursework-tutoring'
+      ? `Universities across ${countryProfile.fullName}—including ${institutions}—demand steady performance across weekly labs, seminars, and exams (${countryProfile.referencingStyles}). Here is why students seek reliable coursework help ${countryDisplay} and an ethical online class helper in ${countryDisplay}:`
+      : data.category === 'writing-tutoring'
+        ? `Universities across ${countryProfile.fullName}—including ${institutions}—grade essays and theses on sharp argumentation and exact citation conventions (${countryProfile.referencingStyles}). Here is why students seek an ethical essay helper ${countryDisplay} and essay editing and proofreading in ${countryDisplay}:`
+        : `Universities across ${countryProfile.fullName}—including ${institutions}—hold coursework to strict analytical criteria (${countryProfile.referencingStyles}). Here is why students turn to verified assignment help ${countryDisplay} and a trusted online assignment helper to resolve five recurring bottlenecks:`;
+
+  const localizedChallengesHighlight =
+    data.category === 'coursework-tutoring'
+      ? `Our coursework tutoring ${countryDisplay} program resolves every bottleneck through semester-long coursework support, online exam preparation, and 1-on-1 coaching calibrated to ${countryProfile.gradingLanguage}.`
+      : data.category === 'writing-tutoring'
+        ? `Our academic writing tutoring in ${countryDisplay} resolves every writing hurdle through university essay coaching, PEEL paragraph & thesis development, and Turnitin-safe citation checks calibrated to ${countryProfile.gradingLanguage}.`
+        : `Our assignment guidance ${countryDisplay} service resolves every hurdle through Turnitin-safe assignment support, rubric analysis & reference outlines, and 1-on-1 mentorship calibrated to ${countryProfile.gradingLanguage}.`;
+
+  const localizedProcessIntro =
+    data.category === 'coursework-tutoring'
+      ? `Built around ${educationSystem}, our structured coursework tutoring in ${countryDisplay} guides you from weekly lab reports & quantitative problem sets to confident online exam preparation:`
+      : data.category === 'writing-tutoring'
+        ? `Built around ${educationSystem}, our essay editing and proofreading in ${countryDisplay} takes your draft from outline to polished, Turnitin-safe submission:`
+        : `Built around ${educationSystem}, our university assignment help workflow pairs you with an online assignment helper to move from rubric to confident submission:`;
+
+  const localizedFormatsIntro =
+    data.category === 'coursework-tutoring'
+      ? `Aligned to ${educationSystem}, our coursework help ${countryDisplay} mentors provide semester-long coursework support across lab reports & quantitative problem sets, weekly quiz & exam prep, and modular projects:`
+      : data.category === 'writing-tutoring'
+        ? `Aligned to ${educationSystem}, our writing tutoring ${countryDisplay} specialists deliver university essay coaching, dissertation & literature review coaching, and ${countryProfile.referencingStyles} citation checks across all key formats:`
+        : `Aligned to ${educationSystem}, our university assignment helper in ${countryDisplay} provides rubric analysis & reference outlines across Python, Java, accounting, finance, nursing, law & MBA deliverables:`;
 
   return {
     ...baseConfig,
@@ -2445,10 +2607,7 @@ export function getSpecializedServiceEditorialConfig(
         data.countrySlug === 'usa' || data.countrySlug === 'uk' || data.countrySlug === 'uae' || data.countrySlug === 'netherlands'
           ? `the ${countryDisplay}`
           : countryDisplay,
-      paragraphs: [
-        data.summary,
-        `Tailored specifically to ${countryInfo?.educationSystem || countryProfile.gradingLanguage}, our verified postgraduate mentors support students across ${countryInfo?.keyInstitutions || countryProfile.universities}. Working in ${countryProfile.timezoneNote}, we help you decode local marking rubrics, structure high-caliber arguments, and master ${countryProfile.referencingStyles} with complete academic integrity.`,
-      ],
+      paragraphs: localizedHeroParagraphs,
       primaryCta: `Book ${countryDisplay} ${serviceDisplayName}`,
       secondaryCta: `Browse ${countryDisplay} Mentors`,
       illustrationSrc: ASSIGNMENT_HERO_CUTOUT,
@@ -2460,14 +2619,14 @@ export function getSpecializedServiceEditorialConfig(
       ...baseConfig.challenges,
       badge: `${countryDisplay} Academic Expectations`,
       title: `Why ${serviceDisplayName} Matters for Students in ${countryProfile.fullName}`,
-      intro: `Universities across ${countryProfile.fullName}—including ${countryInfo?.keyInstitutions || countryProfile.universities}—hold coursework to rigorous analytical and citation criteria (${countryProfile.referencingStyles}). Here are the five most common hurdles our ${countryDisplay} mentors help students resolve:`,
-      summaryHighlight: `Our ${countryDisplay} ${serviceDisplayName} service resolves each of these bottlenecks through structured, 1-on-1 mentorship calibrated to ${countryProfile.gradingLanguage}.`,
+      intro: localizedChallengesIntro,
+      summaryHighlight: localizedChallengesHighlight,
     },
     process: {
       ...baseConfig.process,
       badge: `${countryDisplay} Mentorship Process`,
       title: `How Our ${countryDisplay} ${serviceDisplayName} Works`,
-      intro: `Built around ${countryInfo?.educationSystem || countryProfile.gradingLanguage}, our structured workflow takes you from brief to confident submission:`,
+      intro: localizedProcessIntro,
       steps:
         data.learningMethodology.length >= 4
           ? [
@@ -2477,7 +2636,7 @@ export function getSpecializedServiceEditorialConfig(
               })),
               {
                 title: `Final ${countryDisplay} Rubric & Referencing Verification`,
-                body: `Confirm complete alignment with ${countryProfile.referencingStyles}, institutional grading criteria, and academic integrity standards prior to submission.`,
+                body: `Confirm complete alignment with ${countryProfile.referencingStyles}, institutional grading criteria, and Turnitin-safe academic integrity standards prior to submission.`,
               },
             ]
           : baseConfig.process.steps,
@@ -2486,7 +2645,7 @@ export function getSpecializedServiceEditorialConfig(
       ...baseConfig.formats,
       badge: `${countryDisplay} Formats & Curricula`,
       title: `${serviceDisplayName} Formats Covered Across ${countryProfile.fullName}`,
-      intro: `Aligned to ${countryInfo?.educationSystem || countryProfile.gradingLanguage}, our ${countryDisplay} specialists coach students across all key deliverables:`,
+      intro: localizedFormatsIntro,
       items: [
         ...data.features.map((f) => ({
           title: f.title,
@@ -2495,7 +2654,12 @@ export function getSpecializedServiceEditorialConfig(
         ...baseConfig.formats.items,
       ].slice(0, 8),
       disciplinesTitle: `Subject Disciplines Supported in ${countryDisplay}`,
-      disciplinesIntro: `Specialist postgraduate mentors familiar with ${countryInfo?.keyInstitutions || countryProfile.universities} across:`,
+      disciplinesIntro:
+        data.category === 'coursework-tutoring'
+          ? `Connect with an online class helper in ${countryDisplay} familiar with ${institutions} across:`
+          : data.category === 'writing-tutoring'
+            ? `Connect with an essay helper ${countryDisplay} specialist familiar with ${institutions} across:`
+            : `Connect with a university assignment helper in ${countryDisplay} familiar with ${institutions} across Python, Java, accounting, finance, nursing, law & MBA faculties:`,
     },
     comparison: {
       ...baseConfig.comparison,
@@ -2508,7 +2672,7 @@ export function getSpecializedServiceEditorialConfig(
       badge: `100% ${countryDisplay} Honor-Code Compliant`,
       title: `Ethical ${serviceDisplayName} Built for ${countryProfile.fullName}`,
       intro: data.ethicalGuidanceNotice || baseConfig.integrity.intro,
-      closingBox: `Every submission you hand in across ${countryInfo?.keyInstitutions || countryProfile.universities} remains 100% conceived, written, and cited by you—ensuring full compliance with ${countryProfile.demonym} university honor codes.`,
+      closingBox: `Every submission you hand in across ${institutions} remains 100% conceived, written, and cited by you—ensuring Turnitin-safe compliance with ${countryProfile.demonym} university honor codes.`,
     },
     audience: {
       ...baseConfig.audience,

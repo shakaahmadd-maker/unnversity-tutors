@@ -51,6 +51,17 @@ import {
   syncDiscoveredPagesWithIndexNow,
 } from './src/server/indexNow';
 import {
+  deleteKeywordQueueRow,
+  getAutoBlogSettings,
+  importKeywordQueueRows,
+  listKeywordQueue,
+  parseBulkKeywordText,
+  runAutoBlogJob,
+  updateAutoBlogSettings,
+  updateKeywordQueueRow,
+  verifyCronSecretHeader,
+} from './src/server/autoBlogService';
+import {
   assignUniqueTutorSlugs,
   getTutorCanonicalSlug,
   matchesTutorSlugOrId,
@@ -10518,6 +10529,189 @@ How would you like to begin working through this?`;
       });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ==========================================
+  // RANKYAK-STYLE AUTO-BLOGGING & KEYWORD QUEUE API
+  // ==========================================
+
+  // POST /api/cron/auto-blog (External Dokploy / n8n / Crontab trigger secured with Bearer CRON_SECRET)
+  app.post('/api/cron/auto-blog', async (req, res) => {
+    const authCheck = verifyCronSecretHeader(req.headers.authorization);
+    if (!authCheck.ok) {
+      return res.status(authCheck.statusCode).json({ success: false, error: authCheck.error });
+    }
+    try {
+      const result = await runAutoBlogJob(
+        {
+          uploadsDir: UPLOADS_DIR,
+          invalidateSitemapCache,
+          logAudit: async (action, details) => {
+            await logAudit(action, details, 'system_cron', 'Auto-Blog Cron', 'system', req);
+          },
+        },
+        {
+          bypassDailyLimit: false,
+          triggeredBy: 'system_cron',
+        }
+      );
+      return res.status(result.success ? 200 : 500).json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Cron execution failed.' });
+    }
+  });
+
+  // GET /api/admin/auto-blog/queue - List queue items + counts + global settings
+  app.get('/api/admin/auto-blog/queue', requirePermission('blog'), async (req, res) => {
+    try {
+      const status = typeof req.query.status === 'string' ? req.query.status : 'ALL';
+      const [allRows, settings] = await Promise.all([
+        listKeywordQueue(UPLOADS_DIR, 'ALL'),
+        getAutoBlogSettings(UPLOADS_DIR),
+      ]);
+      const counts = {
+        ALL: allRows.length,
+        PENDING: allRows.filter((r) => r.status === 'PENDING').length,
+        GENERATING: allRows.filter((r) => r.status === 'GENERATING').length,
+        PUBLISHED: allRows.filter((r) => r.status === 'PUBLISHED').length,
+        DRAFT_READY: allRows.filter((r) => r.status === 'DRAFT_READY').length,
+        FAILED: allRows.filter((r) => r.status === 'FAILED').length,
+      };
+      const filteredRows =
+        status && status.toUpperCase() !== 'ALL'
+          ? allRows.filter((r) => r.status === status.toUpperCase())
+          : allRows;
+
+      return res.status(200).json({
+        success: true,
+        items: filteredRows,
+        counts,
+        settings,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to load keyword queue.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/queue/import - Bulk CSV / textarea keyword import with deduplication
+  app.post('/api/admin/auto-blog/queue/import', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { csvText, rows } = req.body || {};
+      const parsedRows = Array.isArray(rows)
+        ? rows
+        : typeof csvText === 'string'
+          ? parseBulkKeywordText(csvText)
+          : [];
+
+      if (parsedRows.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'No valid keyword rows found. Paste CSV lines or upload a CSV file with at least a focusKeyword column.',
+        });
+      }
+
+      const result = await importKeywordQueueRows(UPLOADS_DIR, parsedRows);
+      await logAudit(
+        'AUTO_BLOG_IMPORT',
+        `Imported ${result.insertedCount} keyword(s) into auto-blog queue (${result.skippedCount} duplicate(s) skipped)`,
+        user.id,
+        user.name,
+        user.role,
+        req
+      );
+      return res.status(201).json({ success: true, ...result });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to import keywords.' });
+    }
+  });
+
+  // PATCH /api/admin/auto-blog/queue/:id - Edit row, bump priority, or reset FAILED to PENDING
+  app.patch('/api/admin/auto-blog/queue/:id', requirePermission('blog'), async (req, res) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      if (!id) {
+        return res.status(400).json({ success: false, error: 'Missing queue item ID.' });
+      }
+      const updated = await updateKeywordQueueRow(UPLOADS_DIR, id, req.body || {});
+      if (!updated) {
+        return res.status(404).json({ success: false, error: 'Queue item not found.' });
+      }
+      return res.status(200).json({ success: true, item: updated });
+    } catch (err: any) {
+      return res.status(400).json({ success: false, error: err?.message || 'Failed to update queue row.' });
+    }
+  });
+
+  // DELETE /api/admin/auto-blog/queue/:id - Delete a queue row
+  app.delete('/api/admin/auto-blog/queue/:id', requirePermission('blog'), async (req, res) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      const deleted = await deleteKeywordQueueRow(UPLOADS_DIR, id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: 'Queue item not found.' });
+      }
+      return res.status(200).json({ success: true, deletedId: id });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to delete queue row.' });
+    }
+  });
+
+  // GET /api/admin/auto-blog/settings - Fetch current auto-blog mode & daily limit
+  app.get('/api/admin/auto-blog/settings', requirePermission('blog'), async (_req, res) => {
+    try {
+      const settings = await getAutoBlogSettings(UPLOADS_DIR);
+      return res.status(200).json({ success: true, settings });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to load settings.' });
+    }
+  });
+
+  // PATCH /api/admin/auto-blog/settings - Toggle DRAFT vs PUBLISHED & update DAILY_POST_LIMIT
+  app.patch('/api/admin/auto-blog/settings', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { autoBlogMode, dailyPostLimit } = req.body || {};
+      const settings = await updateAutoBlogSettings(UPLOADS_DIR, { autoBlogMode, dailyPostLimit });
+      await logAudit(
+        'AUTO_BLOG_SETTINGS',
+        `Updated Auto-Blog settings: mode=${settings.autoBlogMode}, dailyPostLimit=${settings.dailyPostLimit}`,
+        user.id,
+        user.name,
+        user.role,
+        req
+      );
+      return res.status(200).json({ success: true, settings });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to save settings.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/generate-now - Manual "Generate Now (Test 1)" trigger from Admin UI
+  app.post('/api/admin/auto-blog/generate-now', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const queueId = typeof req.body?.queueId === 'string' && req.body.queueId.trim()
+        ? req.body.queueId.trim()
+        : undefined;
+      const result = await runAutoBlogJob(
+        {
+          uploadsDir: UPLOADS_DIR,
+          invalidateSitemapCache,
+          logAudit: async (action, details) => {
+            await logAudit(action, details, user.id, user.name, user.role, req);
+          },
+        },
+        {
+          queueId,
+          bypassDailyLimit: true,
+          triggeredBy: user.id || 'admin_autoblog',
+        }
+      );
+      return res.status(result.success ? 200 : 500).json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Manual generation failed.' });
     }
   });
 

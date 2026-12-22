@@ -351,4 +351,32 @@ export const serviceSectionAssets = pgTable('service_section_assets', {
   uniqueIndex('idx_service_section_assets_section_key').on(table.sectionKey),
 ]);
 
+// 15. Blog Keyword Queue Table (RankYak-Style Auto-Blogging Pipeline)
+export const blogKeywordQueue = pgTable('blog_keyword_queue', {
+  id: text('id').primaryKey(),
+  focusKeyword: text('focus_keyword').notNull(),
+  shortTail: text('short_tail'),
+  longTail: text('long_tail'), // comma-separated long-tail keywords
+  semanticLsi: text('semantic_lsi'), // NLP / LSI semantic terms
+  clusterName: text('cluster_name'), // e.g. "University of Phoenix", "Working Students"
+  targetServiceUrl: text('target_service_url'), // e.g. "/myuniversity" or service/tool page
+  priority: integer('priority').notNull().default(0),
+  status: text('status').notNull().default('PENDING'), // 'PENDING' | 'GENERATING' | 'PUBLISHED' | 'DRAFT_READY' | 'FAILED'
+  blogPostId: text('blog_post_id'),
+  imagePrompt: text('image_prompt'),
+  errorLog: text('error_log'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('idx_blog_keyword_queue_focus_keyword').on(table.focusKeyword),
+  index('idx_blog_keyword_queue_status_priority').on(table.status, table.priority),
+  index('idx_blog_keyword_queue_created_at').on(table.createdAt),
+]);
 
+// 16. Auto-Blog Settings Table (Global Mode & Daily Post Limit)
+export const autoBlogSettings = pgTable('auto_blog_settings', {
+  id: text('id').primaryKey(), // singleton row 'default'
+  autoBlogMode: text('auto_blog_mode').notNull().default('DRAFT'), // 'DRAFT' | 'PUBLISHED'
+  dailyPostLimit: integer('daily_post_limit').notNull().default(3),
+  updatedAt: text('updated_at').notNull(),
+});
