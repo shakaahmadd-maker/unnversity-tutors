@@ -131,6 +131,15 @@ export default defineConfig(({ command }) => {
               if (id.includes('motion')) {
                 return 'vendor-motion';
               }
+              if (id.includes('recharts')) {
+                return 'vendor-recharts';
+              }
+              if (id.includes('jspdf') || id.includes('pdf-lib')) {
+                return 'vendor-pdf';
+              }
+              if (id.includes('katex') || id.includes('qrcode.react')) {
+                return 'vendor-tools';
+              }
             }
           },
         },

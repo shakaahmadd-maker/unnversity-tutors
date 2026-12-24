@@ -380,6 +380,42 @@
     </script>
 
     <script type="module" src="/src/main.tsx"></script>
-    <script src="https://sara.university-tutors.com/widget.js" data-studio-url="https://sara.university-tutors.com" data-brand="University Tutors" data-agent="Sara" async defer></script>
+    <script>
+      (function(w, d) {
+        var saraLoaded = false;
+        function loadSaraWidget() {
+          if (saraLoaded || d.getElementById('sara-widget-js')) return;
+          saraLoaded = true;
+          var js = d.createElement('script');
+          js.id = 'sara-widget-js';
+          js.src = 'https://sara.university-tutors.com/widget.js';
+          js.setAttribute('data-studio-url', 'https://sara.university-tutors.com');
+          js.setAttribute('data-brand', 'University Tutors');
+          js.setAttribute('data-agent', 'Sara');
+          js.async = true;
+          js.defer = true;
+          (d.body || d.head).appendChild(js);
+        }
+        var events = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+        function onInteract() {
+          events.forEach(function(evt) {
+            w.removeEventListener(evt, onInteract);
+          });
+          loadSaraWidget();
+        }
+        events.forEach(function(evt) {
+          w.addEventListener(evt, onInteract, { once: true, passive: true });
+        });
+        w.addEventListener('load', function() {
+          w.setTimeout(function() {
+            if (typeof w.requestIdleCallback === 'function') {
+              w.requestIdleCallback(loadSaraWidget, { timeout: 6000 });
+            } else {
+              loadSaraWidget();
+            }
+          }, 8000);
+        }, { once: true });
+      })(window, document);
+    </script>
   </body>
 </html>
