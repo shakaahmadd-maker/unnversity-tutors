@@ -132,6 +132,7 @@ export const ROBOTS_TXT_CONTENT = [
   'Disallow: /admin',
   'Disallow: /admin/',
   'Disallow: /admin-login',
+  'Disallow: /auto-blog',
   'Disallow: /dashboard',
   'Disallow: /dashboard/',
   'Disallow: /student',

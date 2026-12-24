@@ -8,6 +8,11 @@ import { db, isDbConnected, withDbTimeout } from '../db';
 import { autoBlogSettings, blogKeywordQueue, blogs } from '../db/schema';
 import { memoryStore } from '../db/memoryStore';
 import { CSV_KEYWORD_PAGES } from '../data/csvKeywordPagesData';
+import { DEDICATED_SERVICE_ROUTES } from '../data/dedicatedServiceRoutes';
+import { SPECIALIZED_SERVICE_PAGES_MAP } from '../data/specializedTutoringServicesData';
+import { TOOLS_SEO_META_LIST } from '../data/toolsSeoMeta';
+import { UNIVERSITIES_DATA } from '../data/universities54';
+import { COUNTRY_ONLINE_TUTORING_PAGES } from '../data/countryOnlineTutoringData';
 import { getBlogCanonicalPath } from '../utils/blogSlug';
 import { queueIndexNowSubmission } from './indexNow';
 
@@ -39,11 +44,43 @@ export interface BlogKeywordQueueItem {
   updatedAt: string;
   blogSlug?: string | null;
   blogTitle?: string | null;
+  blogStatus?: AutoBlogMode | null;
 }
+
+export interface AutoBlogEditorialRules {
+  minInternalLinks: number;
+  maxInternalLinks: number;
+  targetWordCount: number;
+  useBlogStudioCallouts: boolean;
+  includeStepChecklist: boolean;
+  includeFaqSection: boolean;
+  linkServicePages: boolean;
+  linkToolPages: boolean;
+  linkUniversityPages: boolean;
+  linkCountryPages: boolean;
+  linkRelatedBlogs: boolean;
+  customInstructions: string;
+}
+
+export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
+  minInternalLinks: 5,
+  maxInternalLinks: 8,
+  targetWordCount: 1300,
+  useBlogStudioCallouts: true,
+  includeStepChecklist: true,
+  includeFaqSection: true,
+  linkServicePages: true,
+  linkToolPages: true,
+  linkUniversityPages: true,
+  linkCountryPages: true,
+  linkRelatedBlogs: true,
+  customInstructions: '',
+};
 
 export interface AutoBlogSettingsRecord {
   autoBlogMode: AutoBlogMode;
   dailyPostLimit: number;
+  editorialRules: AutoBlogEditorialRules;
   updatedAt: string;
   generatedToday: number;
   cronConfigured: boolean;
@@ -100,6 +137,7 @@ interface GeneratedArticlePayload {
 interface VerifiedInternalLink {
   url: string;
   label: string;
+  type: 'target' | 'service' | 'tool' | 'university' | 'guide' | 'country' | 'blog';
 }
 
 const SETTINGS_ROW_ID = 'default';
@@ -107,18 +145,91 @@ const STALE_GENERATING_MS = 15 * 60 * 1000;
 const AUTO_BLOG_MODEL = 'gemini-3.5-flash-lite';
 
 let cachedGeminiClient: GoogleGenAI | null = null;
+let cachedGeminiApiKey = '';
 function getGeminiClient(): GoogleGenAI {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
+    throw new Error('GEMINI_API_KEY is not configured. Please add a valid Gemini API key in Settings > Secrets (or your server environment).');
   }
-  if (!cachedGeminiClient) {
+  if (!cachedGeminiClient || cachedGeminiApiKey !== apiKey) {
     cachedGeminiClient = new GoogleGenAI({
       apiKey,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
+    cachedGeminiApiKey = apiKey;
   }
   return cachedGeminiClient;
+}
+
+function formatGeminiErrorMessage(err: any): string {
+  const raw = String(err?.message || err || 'Unknown Gemini API error');
+  const status = err?.status || err?.statusCode;
+  if (/API_KEY_INVALID|API key not valid/i.test(raw) || status === 401) {
+    return 'Gemini API key is invalid. Please select or update a valid GEMINI_API_KEY in Settings > Secrets (or your server environment variables).';
+  }
+  if (/PERMISSION_DENIED/i.test(raw) || status === 403) {
+    return 'Gemini API permission denied (403). Please verify your GEMINI_API_KEY in Settings > Secrets.';
+  }
+  if (/RESOURCE_EXHAUSTED|quota|rate limit/i.test(raw) || status === 429) {
+    return 'Gemini API quota or rate limit reached (429). Please retry shortly or connect a billing-enabled API key in Settings > Secrets.';
+  }
+  if (/NOT_FOUND/i.test(raw) || status === 404) {
+    return `Gemini model "${AUTO_BLOG_MODEL}" returned 404 NOT_FOUND. Verify model availability for your API key.`;
+  }
+  return raw.slice(0, 600);
+}
+
+export function normalizeEditorialRules(raw?: unknown): AutoBlogEditorialRules {
+  let obj: Record<string, any> = {};
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') obj = parsed;
+    } catch {
+      obj = {};
+    }
+  } else if (raw && typeof raw === 'object') {
+    obj = raw as Record<string, any>;
+  }
+
+  const parseIntClamped = (val: unknown, fallback: number, min: number, max: number) => {
+    const n = typeof val === 'number' ? val : parseInt(String(val ?? ''), 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  };
+  const parseBool = (val: unknown, fallback: boolean) =>
+    typeof val === 'boolean' ? val : fallback;
+
+  const minLinks = parseIntClamped(obj.minInternalLinks, DEFAULT_EDITORIAL_RULES.minInternalLinks, 2, 10);
+  const maxLinks = Math.max(
+    minLinks,
+    parseIntClamped(obj.maxInternalLinks, DEFAULT_EDITORIAL_RULES.maxInternalLinks, 3, 12)
+  );
+  const targetWordCount = parseIntClamped(
+    obj.targetWordCount,
+    DEFAULT_EDITORIAL_RULES.targetWordCount,
+    800,
+    2500
+  );
+  const customInstructions =
+    typeof obj.customInstructions === 'string'
+      ? obj.customInstructions.trim().slice(0, 1200)
+      : DEFAULT_EDITORIAL_RULES.customInstructions;
+
+  return {
+    minInternalLinks: minLinks,
+    maxInternalLinks: maxLinks,
+    targetWordCount,
+    useBlogStudioCallouts: parseBool(obj.useBlogStudioCallouts, DEFAULT_EDITORIAL_RULES.useBlogStudioCallouts),
+    includeStepChecklist: parseBool(obj.includeStepChecklist, DEFAULT_EDITORIAL_RULES.includeStepChecklist),
+    includeFaqSection: parseBool(obj.includeFaqSection, DEFAULT_EDITORIAL_RULES.includeFaqSection),
+    linkServicePages: parseBool(obj.linkServicePages, DEFAULT_EDITORIAL_RULES.linkServicePages),
+    linkToolPages: parseBool(obj.linkToolPages, DEFAULT_EDITORIAL_RULES.linkToolPages),
+    linkUniversityPages: parseBool(obj.linkUniversityPages, DEFAULT_EDITORIAL_RULES.linkUniversityPages),
+    linkCountryPages: parseBool(obj.linkCountryPages, DEFAULT_EDITORIAL_RULES.linkCountryPages),
+    linkRelatedBlogs: parseBool(obj.linkRelatedBlogs, DEFAULT_EDITORIAL_RULES.linkRelatedBlogs),
+    customInstructions,
+  };
 }
 
 // Resilient file-backed fallback store (used only when PostgreSQL is unreachable in local preview)
@@ -127,6 +238,7 @@ interface FallbackStoreData {
   settings: {
     autoBlogMode: AutoBlogMode;
     dailyPostLimit: number;
+    editorialRules: AutoBlogEditorialRules;
     updatedAt: string;
   };
 }
@@ -163,11 +275,16 @@ function readFallbackStore(uploadsDir: string): FallbackStoreData {
           queue: parsed.queue,
           settings: {
             autoBlogMode:
-              parsed.settings?.autoBlogMode === 'PUBLISHED' ? 'PUBLISHED' : getEnvDefaultMode(),
+              parsed.settings?.autoBlogMode === 'PUBLISHED'
+                ? 'PUBLISHED'
+                : parsed.settings?.autoBlogMode === 'DRAFT'
+                  ? 'DRAFT'
+                  : getEnvDefaultMode(),
             dailyPostLimit:
               typeof parsed.settings?.dailyPostLimit === 'number' && parsed.settings.dailyPostLimit >= 1
                 ? Math.min(50, parsed.settings.dailyPostLimit)
                 : getEnvDefaultDailyLimit(),
+            editorialRules: normalizeEditorialRules(parsed.settings?.editorialRules),
             updatedAt: parsed.settings?.updatedAt || new Date().toISOString(),
           },
         };
@@ -181,6 +298,7 @@ function readFallbackStore(uploadsDir: string): FallbackStoreData {
     settings: {
       autoBlogMode: getEnvDefaultMode(),
       dailyPostLimit: getEnvDefaultDailyLimit(),
+      editorialRules: { ...DEFAULT_EDITORIAL_RULES },
       updatedAt: new Date().toISOString(),
     },
   };
@@ -221,6 +339,10 @@ export function sanitizeInternalPath(rawUrl?: string | null): string | null {
   }
   if (/javascript:|data:|vbscript:/i.test(trimmed)) {
     return null;
+  }
+  // Normalize trailing slash (keep root '/' intact) so verified internal link checks match cleanly
+  if (trimmed.length > 1) {
+    trimmed = trimmed.replace(/\/+$/, '');
   }
   return trimmed.slice(0, 220);
 }
@@ -286,7 +408,10 @@ function parseCsvLine(line: string, delimiter: string): string[] {
 }
 
 export function parseBulkKeywordText(rawText: string): KeywordImportInputRow[] {
-  const normalized = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const normalized = String(rawText || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
   const lines = normalized
     .split('\n')
     .map((l) => l.trim())
@@ -396,6 +521,7 @@ async function countGeneratedToday(uploadsDir: string): Promise<number> {
         db
           .select({
             status: blogKeywordQueue.status,
+            blogPostId: blogKeywordQueue.blogPostId,
             updatedAt: blogKeywordQueue.updatedAt,
           })
           .from(blogKeywordQueue),
@@ -404,6 +530,7 @@ async function countGeneratedToday(uploadsDir: string): Promise<number> {
       );
       return rows.filter(
         (r) =>
+          Boolean(r.blogPostId) &&
           (r.status === 'PUBLISHED' || r.status === 'DRAFT_READY') &&
           String(r.updatedAt || '').startsWith(todayPrefix)
       ).length;
@@ -414,6 +541,7 @@ async function countGeneratedToday(uploadsDir: string): Promise<number> {
   const fallback = readFallbackStore(uploadsDir);
   return fallback.queue.filter(
     (r) =>
+      Boolean(r.blogPostId) &&
       (r.status === 'PUBLISHED' || r.status === 'DRAFT_READY') &&
       String(r.updatedAt || '').startsWith(todayPrefix)
   ).length;
@@ -437,6 +565,7 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
         return {
           autoBlogMode: rows[0].autoBlogMode === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
           dailyPostLimit: Math.max(1, Math.min(50, rows[0].dailyPostLimit || 3)),
+          editorialRules: normalizeEditorialRules(rows[0].editorialRules),
           updatedAt: rows[0].updatedAt,
           generatedToday,
           cronConfigured,
@@ -448,12 +577,14 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
         id: SETTINGS_ROW_ID,
         autoBlogMode: getEnvDefaultMode(),
         dailyPostLimit: getEnvDefaultDailyLimit(),
+        editorialRules: JSON.stringify(DEFAULT_EDITORIAL_RULES),
         updatedAt: now,
       };
       await db.insert(autoBlogSettings).values(defaults).onConflictDoNothing();
       return {
         autoBlogMode: defaults.autoBlogMode,
         dailyPostLimit: defaults.dailyPostLimit,
+        editorialRules: { ...DEFAULT_EDITORIAL_RULES },
         updatedAt: defaults.updatedAt,
         generatedToday,
         cronConfigured,
@@ -468,6 +599,7 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
   return {
     autoBlogMode: fallback.settings.autoBlogMode,
     dailyPostLimit: fallback.settings.dailyPostLimit,
+    editorialRules: normalizeEditorialRules(fallback.settings.editorialRules),
     updatedAt: fallback.settings.updatedAt,
     generatedToday,
     cronConfigured,
@@ -477,7 +609,11 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
 
 export async function updateAutoBlogSettings(
   uploadsDir: string,
-  updates: { autoBlogMode?: string; dailyPostLimit?: number | string }
+  updates: {
+    autoBlogMode?: string;
+    dailyPostLimit?: number | string;
+    editorialRules?: Partial<AutoBlogEditorialRules>;
+  }
 ): Promise<AutoBlogSettingsRecord> {
   const current = await getAutoBlogSettings(uploadsDir);
   const nextMode: AutoBlogMode =
@@ -493,6 +629,10 @@ export async function updateAutoBlogSettings(
   const nextLimit = Number.isFinite(parsedLimit)
     ? Math.max(1, Math.min(50, parsedLimit))
     : current.dailyPostLimit;
+  const nextRules: AutoBlogEditorialRules =
+    updates.editorialRules !== undefined
+      ? normalizeEditorialRules({ ...current.editorialRules, ...updates.editorialRules })
+      : current.editorialRules;
   const now = new Date().toISOString();
 
   if (isDbConnected() && db) {
@@ -504,6 +644,7 @@ export async function updateAutoBlogSettings(
             id: SETTINGS_ROW_ID,
             autoBlogMode: nextMode,
             dailyPostLimit: nextLimit,
+            editorialRules: JSON.stringify(nextRules),
             updatedAt: now,
           })
           .onConflictDoUpdate({
@@ -511,6 +652,7 @@ export async function updateAutoBlogSettings(
             set: {
               autoBlogMode: nextMode,
               dailyPostLimit: nextLimit,
+              editorialRules: JSON.stringify(nextRules),
               updatedAt: now,
             },
           }),
@@ -526,6 +668,7 @@ export async function updateAutoBlogSettings(
   fallback.settings = {
     autoBlogMode: nextMode,
     dailyPostLimit: nextLimit,
+    editorialRules: nextRules,
     updatedAt: now,
   };
   writeFallbackStore(uploadsDir, fallback);
@@ -539,13 +682,14 @@ async function attachBlogMetadata(items: BlogKeywordQueueItem[]): Promise<BlogKe
     .filter((id): id is string => Boolean(id));
   if (linkedIds.length === 0) return items;
 
-  const blogLookup = new Map<string, { slug: string; title: string }>();
+  const blogLookup = new Map<string, { slug: string; title: string; status: AutoBlogMode }>();
 
   for (const b of memoryStore.getBlogs()) {
     if (b?.id) {
       blogLookup.set(String(b.id), {
         slug: b.slug || getBlogCanonicalPath(b).replace(/^\/blog\//, ''),
         title: b.title || '',
+        status: String(b.status || '').toUpperCase() === 'DRAFT' ? 'DRAFT' : 'PUBLISHED',
       });
     }
   }
@@ -554,7 +698,7 @@ async function attachBlogMetadata(items: BlogKeywordQueueItem[]): Promise<BlogKe
     try {
       const dbBlogs = await withDbTimeout(
         db
-          .select({ id: blogs.id, slug: blogs.slug, title: blogs.title })
+          .select({ id: blogs.id, slug: blogs.slug, title: blogs.title, status: blogs.status })
           .from(blogs),
         8000,
         'Load blog slugs for queue metadata'
@@ -563,6 +707,7 @@ async function attachBlogMetadata(items: BlogKeywordQueueItem[]): Promise<BlogKe
         blogLookup.set(String(b.id), {
           slug: b.slug || getBlogCanonicalPath(b).replace(/^\/blog\//, ''),
           title: b.title || '',
+          status: String(b.status || '').toUpperCase() === 'DRAFT' ? 'DRAFT' : 'PUBLISHED',
         });
       }
     } catch {
@@ -576,6 +721,7 @@ async function attachBlogMetadata(items: BlogKeywordQueueItem[]): Promise<BlogKe
       ...item,
       blogSlug: linked?.slug || null,
       blogTitle: linked?.title || null,
+      blogStatus: linked?.status || null,
     };
   });
 }
@@ -880,128 +1026,316 @@ export async function deleteKeywordQueueRow(uploadsDir: string, id: string): Pro
 }
 
 const CORE_VERIFIED_SITE_LINKS: VerifiedInternalLink[] = [
-  { url: '/services/1-on-1-live-tutoring', label: '1-on-1 Live University Tutoring' },
-  { url: '/services/assignment-guidance', label: 'Ethical Assignment Guidance & Rubric Coaching' },
-  { url: '/services/coursework-track', label: 'Semester Coursework Track Mentorship' },
-  { url: '/services/essay-reference-checks', label: 'Essay & Reference Checks (APA/Harvard)' },
-  { url: '/myuniversity', label: 'MyUniversity Course & Campus Hub' },
-  { url: '/tutors', label: 'Browse Verified Subject-Matter Tutors' },
-  { url: '/tools', label: 'Free Student Academic Tools Hub' },
-  { url: '/tools/academic-paraphraser', label: 'Academic Paraphraser & Clarity Tool' },
-  { url: '/get-a-quote', label: 'Request a Personalized Tutoring Match' },
+  ...DEDICATED_SERVICE_ROUTES.map((svc) => ({
+    url: svc.path,
+    label: `${svc.label} — ${svc.shortDesc}`,
+    type: 'service' as const,
+  })),
+  { url: '/myuniversity', label: 'MyUniversity Online Campus & Course Support Hub', type: 'university' },
+  { url: '/tutors', label: 'Browse Verified 1-on-1 Subject-Matter Tutors', type: 'service' },
+  { url: '/services', label: 'All University Tutoring & Academic Support Services', type: 'service' },
+  { url: '/tools', label: 'Free Student Academic Tools & Study Calculators Hub', type: 'tool' },
+  { url: '/tools/academic-paraphraser', label: 'Free Academic Paraphraser & Grammar Clarity Checker', type: 'tool' },
+  { url: '/get-a-quote', label: 'Request a Personalized 1-on-1 Tutor Match', type: 'service' },
 ];
 
-async function getVerifiedInternalLinks(item: BlogKeywordQueueItem): Promise<VerifiedInternalLink[]> {
-  const selected: VerifiedInternalLink[] = [];
-  const seen = new Set<string>();
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'how', 'what', 'why', 'your', 'from', 'that', 'this',
+  'into', 'about', 'guide', 'tips', 'best', 'help', 'online', 'student', 'students',
+]);
 
-  const pushLink = (url: string | null | undefined, label: string) => {
-    const clean = sanitizeInternalPath(url);
-    if (!clean || seen.has(clean)) return;
-    seen.add(clean);
-    selected.push({ url: clean, label: label.trim() || clean });
-  };
-
-  // 1. Always prioritize row's explicit targetServiceUrl first
-  if (item.targetServiceUrl) {
-    const matchedCore = CORE_VERIFIED_SITE_LINKS.find((l) => l.url === item.targetServiceUrl);
-    pushLink(
-      item.targetServiceUrl,
-      matchedCore?.label || `${item.clusterName || item.focusKeyword} Academic Support`
-    );
-  }
-
-  // 2. Query real published blogs from PostgreSQL (or memoryStore fallback)
-  let liveBlogs: Array<{ id: string; title: string; slug?: string | null; category?: string | null; status?: string | null }> = [];
-  if (isDbConnected() && db) {
-    try {
-      const dbRows = await withDbTimeout(
-        db
-          .select({
-            id: blogs.id,
-            title: blogs.title,
-            slug: blogs.slug,
-            category: blogs.category,
-            status: blogs.status,
-          })
-          .from(blogs)
-          .where(eq(blogs.status, 'PUBLISHED'))
-          .orderBy(desc(blogs.publishedAt))
-          .limit(40),
-        8000,
-        'Query verified published blog URLs'
-      );
-      liveBlogs = dbRows;
-    } catch {
-      liveBlogs = [];
-    }
-  }
-  if (liveBlogs.length === 0) {
-    liveBlogs = memoryStore
-      .getBlogs()
-      .filter((b: any) => !b.status || String(b.status).toUpperCase() === 'PUBLISHED');
-  }
-
-  // Score published blogs by relevance to focusKeyword & clusterName
-  const tokens = `${item.focusKeyword} ${item.clusterName || ''} ${item.shortTail || ''}`
+function buildTopicTokens(item: BlogKeywordQueueItem): string[] {
+  const raw = `${item.focusKeyword} ${item.clusterName || ''} ${item.shortTail || ''} ${item.longTail || ''} ${item.semanticLsi || ''}`
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  return Array.from(new Set(raw)).slice(0, 24);
+}
 
-  const rankedBlogs = [...liveBlogs].sort((a, b) => {
-    const score = (post: typeof a) => {
-      const hay = `${post.title} ${post.category || ''}`.toLowerCase();
-      return tokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
-    };
-    return score(b) - score(a);
-  });
+function scoreTextRelevance(haystack: string, tokens: string[], phraseBoost?: string): number {
+  const lower = haystack.toLowerCase();
+  let score = 0;
+  for (const tok of tokens) {
+    if (lower.includes(tok)) score += tok.length >= 6 ? 2 : 1;
+  }
+  if (phraseBoost && phraseBoost.length >= 4 && lower.includes(phraseBoost.toLowerCase())) {
+    score += 5;
+  }
+  return score;
+}
 
-  // Add up to 3 real published blog URLs
-  for (const post of rankedBlogs.slice(0, 3)) {
-    const canonical = getBlogCanonicalPath(post as any);
-    pushLink(canonical, post.title);
+async function getVerifiedInternalLinks(
+  item: BlogKeywordQueueItem,
+  rules: AutoBlogEditorialRules
+): Promise<VerifiedInternalLink[]> {
+  const selected: VerifiedInternalLink[] = [];
+  const seen = new Set<string>();
+
+  const pushLink = (
+    url: string | null | undefined,
+    label: string,
+    type: VerifiedInternalLink['type']
+  ) => {
+    const clean = sanitizeInternalPath(url);
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    selected.push({ url: clean, label: label.trim() || clean, type });
+  };
+
+  const tokens = buildTopicTokens(item);
+  const clusterPhrase = (item.clusterName || '').trim();
+
+  // 1. Always prioritize row's explicit targetServiceUrl first
+  if (item.targetServiceUrl) {
+    const cleanTarget = sanitizeInternalPath(item.targetServiceUrl);
+    const matchedCore = CORE_VERIFIED_SITE_LINKS.find((l) => l.url === cleanTarget);
+    pushLink(
+      cleanTarget,
+      matchedCore?.label || `${item.clusterName || item.focusKeyword} — Dedicated Academic Support`,
+      'target'
+    );
   }
 
-  // Add up to 2 most relevant live keyword landing pages (from verified 52-page catalog)
-  const rankedKeywordPages = [...CSV_KEYWORD_PAGES]
-    .map((kp) => {
-      const hay = `${kp.primaryKeyword} ${kp.h1} ${kp.secondaryKeywords.join(' ')}`.toLowerCase();
-      const score = tokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
+  // 2. Match University Hubs & Courses (/myuniversity/:uniSlug and popular courses)
+  if (rules.linkUniversityPages) {
+    const rankedUnis = UNIVERSITIES_DATA.map((uni) => {
+      const courseText = (uni.popularCourses || []).map((c) => `${c.code} ${c.title}`).join(' ');
+      const hay = `${uni.name} ${uni.shortName} ${uni.country} ${uni.schoolDivision} ${courseText}`;
+      const score = scoreTextRelevance(hay, tokens, clusterPhrase);
+      return { uni, score };
+    })
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    for (const entry of rankedUnis.slice(0, 2)) {
+      pushLink(
+        `/myuniversity/${entry.uni.slug}`,
+        `${entry.uni.name} Online Tutoring & Course Guidance`,
+        'university'
+      );
+    }
+    if (rankedUnis.length === 0 && /university|campus|degree|course|working|online/i.test(`${item.focusKeyword} ${item.clusterName || ''}`)) {
+      pushLink('/myuniversity', 'MyUniversity Online Campus & Course Support Hub', 'university');
+    }
+  }
+
+  // 3. Match Free Student Tools (/tools/* — Paraphraser, Math, Biology, Chemistry, CS, GPA, CV)
+  if (rules.linkToolPages) {
+    const rankedTools = TOOLS_SEO_META_LIST.map((tool) => {
+      const hay = `${tool.title} ${tool.h1 || ''} ${tool.category} ${tool.summary} ${(tool.keywords || []).join(' ')}`;
+      const score = scoreTextRelevance(hay, tokens, item.shortTail || undefined);
+      return { tool, score };
+    })
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    for (const entry of rankedTools.slice(0, 2)) {
+      pushLink(entry.tool.path, entry.tool.title, 'tool');
+    }
+    if (rankedTools.length === 0) {
+      pushLink('/tools/academic-paraphraser', 'Free Academic Paraphraser & Grammar Clarity Tool', 'tool');
+    }
+  }
+
+  // 4. Match Dedicated Service Pages, Specialized Services & 52 CSV Keyword Guides
+  if (rules.linkServicePages) {
+    const rankedKeywordPages = CSV_KEYWORD_PAGES.map((kp) => {
+      const hay = `${kp.primaryKeyword} ${kp.h1} ${kp.categoryLabel} ${kp.secondaryKeywords.join(' ')}`;
+      const score = scoreTextRelevance(hay, tokens, item.focusKeyword);
       return { kp, score };
     })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score);
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score);
 
-  for (const entry of rankedKeywordPages.slice(0, 2)) {
-    pushLink(entry.kp.path || `/${entry.kp.slug}`, entry.kp.h1);
+    for (const entry of rankedKeywordPages.slice(0, 2)) {
+      pushLink(entry.kp.path || `/${entry.kp.slug}`, entry.kp.h1, 'guide');
+    }
+
+    const rankedSpecServices = Object.values(SPECIALIZED_SERVICE_PAGES_MAP)
+      .map((sp) => {
+        const hay = `${sp.h1} ${sp.countryName} ${sp.summary} ${(sp.targetKeywords || []).join(' ')} ${(sp.curriculumDisciplines || []).join(' ')}`;
+        const score = scoreTextRelevance(hay, tokens, clusterPhrase);
+        return { sp, score };
+      })
+      .filter((entry) => entry.score >= 2)
+      .sort((a, b) => b.score - a.score);
+
+    for (const entry of rankedSpecServices.slice(0, 1)) {
+      pushLink(entry.sp.path, entry.sp.h1, 'service');
+    }
+
+    // Score core dedicated service routes so the most relevant service page is always included
+    const rankedCoreServices = DEDICATED_SERVICE_ROUTES.map((svc) => ({
+      svc,
+      score: scoreTextRelevance(`${svc.label} ${svc.shortDesc} ${svc.seoTitle} ${svc.seoDescription}`, tokens),
+    })).sort((a, b) => b.score - a.score);
+
+    for (const entry of rankedCoreServices.slice(0, 2)) {
+      pushLink(entry.svc.path, `${entry.svc.label} — ${entry.svc.shortDesc}`, 'service');
+    }
   }
 
-  // Fill remaining slots up to 8 total verified URLs from real site service/tool/university pages
+  // 5. Match Country Online Tutoring Page when geo-relevant
+  if (rules.linkCountryPages) {
+    const rankedCountries = Object.values(COUNTRY_ONLINE_TUTORING_PAGES)
+      .map((country) => {
+        const hay = `${country.countryName} ${country.slug} ${(country.citiesList || []).join(' ')}`;
+        const score = scoreTextRelevance(hay, tokens);
+        return { country, score };
+      })
+      .filter((entry) => entry.score >= 2)
+      .sort((a, b) => b.score - a.score);
+
+    for (const entry of rankedCountries.slice(0, 1)) {
+      pushLink(
+        entry.country.path || `/online-tutoring-${entry.country.slug}`,
+        `Online University Tutoring in ${entry.country.countryName}`,
+        'country'
+      );
+    }
+  }
+
+  // 6. Query real published blogs from PostgreSQL (or memoryStore fallback)
+  if (rules.linkRelatedBlogs) {
+    let liveBlogs: Array<{ id: string; title: string; slug?: string | null; category?: string | null; status?: string | null }> = [];
+    if (isDbConnected() && db) {
+      try {
+        const dbRows = await withDbTimeout(
+          db
+            .select({
+              id: blogs.id,
+              title: blogs.title,
+              slug: blogs.slug,
+              category: blogs.category,
+              status: blogs.status,
+            })
+            .from(blogs)
+            .where(eq(blogs.status, 'PUBLISHED'))
+            .orderBy(desc(blogs.publishedAt))
+            .limit(50),
+          8000,
+          'Query verified published blog URLs'
+        );
+        liveBlogs = dbRows;
+      } catch {
+        liveBlogs = [];
+      }
+    }
+    if (liveBlogs.length === 0) {
+      liveBlogs = memoryStore
+        .getBlogs()
+        .filter((b: any) => !b.status || String(b.status).toUpperCase() === 'PUBLISHED');
+    }
+
+    const rankedBlogs = [...liveBlogs].sort((a, b) => {
+      const scoreA = scoreTextRelevance(`${a.title} ${a.category || ''}`, tokens, clusterPhrase);
+      const scoreB = scoreTextRelevance(`${b.title} ${b.category || ''}`, tokens, clusterPhrase);
+      return scoreB - scoreA;
+    });
+
+    for (const post of rankedBlogs.slice(0, 3)) {
+      const canonical = getBlogCanonicalPath(post as any);
+      pushLink(canonical, post.title, 'blog');
+    }
+  }
+
+  // 7. Fill remaining slots up to 12 diverse verified site pages
   for (const core of CORE_VERIFIED_SITE_LINKS) {
-    if (selected.length >= 8) break;
-    pushLink(core.url, core.label);
+    if (selected.length >= 12) break;
+    if (core.type === 'tool' && !rules.linkToolPages) continue;
+    if (core.type === 'university' && !rules.linkUniversityPages) continue;
+    if (core.type === 'service' && !rules.linkServicePages) continue;
+    pushLink(core.url, core.label, core.type);
   }
 
-  return selected.slice(0, 8);
+  return selected.slice(0, 12);
 }
 
 /**
- * Ensures any markdown links inside generated content point exclusively to verified internal URLs.
- * Unverified links are stripped to plain anchor text so hallucinated URLs can never be published.
+ * 1. Removes any duplicate top-level `# H1` heading (since BlogDetail renders `title` as the sole <h1>).
+ * 2. Verifies every Markdown and HTML link strictly against the verified live site URL allowlist.
+ * 3. Guarantees the article links to the row's targetServiceUrl and meets `rules.minInternalLinks`
+ *    by inserting a clean Blog Studio callout box before the FAQ section if Gemini under-linked.
  */
 function enforceVerifiedInternalLinks(
   markdown: string,
-  allowedLinks: VerifiedInternalLink[]
+  allowedLinks: VerifiedInternalLink[],
+  rules: AutoBlogEditorialRules,
+  targetServiceUrl?: string | null
 ): string {
   const allowedSet = new Set(allowedLinks.map((l) => l.url));
-  return markdown.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (full, text, rawHref) => {
+
+  // Strip accidental leading single-# H1 duplicate
+  let sanitized = markdown.replace(/^\s*#\s+[^\n]+\n+/, '').trim();
+
+  // 1. Verify Markdown links while leaving Markdown image syntax ![alt](url) untouched
+  sanitized = sanitized.replace(/(?<!!)\[([^\]]+)\]\(([^)]+)\)/g, (_full, text, rawHref) => {
     const clean = sanitizeInternalPath(rawHref);
     if (clean && allowedSet.has(clean)) {
       return `[${text}](${clean})`;
     }
     return text;
   });
+
+  // 2. Normalize/strip any raw HTML anchor tags pointing outside verified internal URLs
+  sanitized = sanitized.replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_full, rawHref, innerText) => {
+    const clean = sanitizeInternalPath(rawHref);
+    const plain = String(innerText).replace(/<[^>]+>/g, '').trim();
+    if (clean && allowedSet.has(clean)) {
+      return `[${plain}](${clean})`;
+    }
+    return plain;
+  });
+
+  // 3. Count unique verified internal URLs already woven into the body
+  const usedUrls = new Set<string>();
+  const linkScanRegex = /(?<!!)\[[^\]]+\]\((\/[^)\s]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = linkScanRegex.exec(sanitized)) !== null) {
+    const normalized = sanitizeInternalPath(m[1]);
+    if (normalized && allowedSet.has(normalized)) {
+      usedUrls.add(normalized);
+    }
+  }
+
+  const cleanTargetUrl = sanitizeInternalPath(targetServiceUrl);
+  const missingTarget = Boolean(cleanTargetUrl && allowedSet.has(cleanTargetUrl) && !usedUrls.has(cleanTargetUrl));
+  const neededExtra = Math.max(missingTarget ? 1 : 0, rules.minInternalLinks - usedUrls.size);
+
+  if (neededExtra > 0 && allowedLinks.length > 0) {
+    const supplemental: VerifiedInternalLink[] = [];
+    if (missingTarget && cleanTargetUrl) {
+      const targetEntry = allowedLinks.find((l) => l.url === cleanTargetUrl);
+      if (targetEntry) supplemental.push(targetEntry);
+    }
+    for (const candidate of allowedLinks) {
+      if (supplemental.length >= Math.min(4, neededExtra)) break;
+      if (usedUrls.has(candidate.url) || supplemental.some((s) => s.url === candidate.url)) continue;
+      supplemental.push(candidate);
+    }
+
+    if (supplemental.length > 0) {
+      const linksSentence = supplemental
+        .map((l) => `[${l.label}](${l.url})`)
+        .join(' • ');
+      const resourceBlock = rules.useBlogStudioCallouts
+        ? `> [!TIP] Recommended University Tutors Resources\n> Explore verified guides, tools, and 1-on-1 academic support tailored to this topic: ${linksSentence}.`
+        : `### Recommended University Tutors Resources\n\n${supplemental.map((l) => `- [${l.label}](${l.url})`).join('\n')}`;
+
+      const faqMatch = sanitized.match(/\n##\s+Frequently Asked Questions\b/i);
+      if (faqMatch && typeof faqMatch.index === 'number') {
+        sanitized =
+          `${sanitized.slice(0, faqMatch.index).trimEnd()}\n\n---\n\n${resourceBlock}\n\n${sanitized
+            .slice(faqMatch.index)
+            .trimStart()}`;
+      } else {
+        sanitized = `${sanitized.trimEnd()}\n\n---\n\n${resourceBlock}`;
+      }
+    }
+  }
+
+  return sanitized;
 }
 
 /**
@@ -1136,40 +1470,98 @@ async function generateCoverImageForBlog(
 
 async function generateArticleWithGemini(
   item: BlogKeywordQueueItem,
-  verifiedLinks: VerifiedInternalLink[]
+  verifiedLinks: VerifiedInternalLink[],
+  rules: AutoBlogEditorialRules
 ): Promise<GeneratedArticlePayload> {
   const ai = getGeminiClient();
 
+  const typeLabelMap: Record<VerifiedInternalLink['type'], string> = {
+    target: 'PRIMARY TARGET PAGE',
+    service: 'SERVICE PAGE',
+    tool: 'FREE STUDENT TOOL',
+    university: 'UNIVERSITY HUB',
+    guide: 'ACADEMIC GUIDE PAGE',
+    country: 'REGIONAL TUTORING PAGE',
+    blog: 'RELATED BLOG ARTICLE',
+  };
+
   const linksListText = verifiedLinks
-    .map((l, idx) => `${idx + 1}. "${l.label}" -> ${l.url}`)
+    .map((l, idx) => `${idx + 1}. [${typeLabelMap[l.type]}] "${l.label}" -> ${l.url}`)
     .join('\n');
+
+  const calloutInstructions = rules.useBlogStudioCallouts
+    ? [
+        '- Use our native Blog Studio editorial callout syntax (do NOT use raw HTML):',
+        '  * Place one `> [!IMPORTANT] Key Takeaway` callout right after the opening introduction summarizing 2–3 core student takeaways.',
+        '  * Include at least one `> [!TIP] Study Tip` or `> [!NOTE] Academic Note` callout inside the middle sections with actionable advice and a contextual internal link.',
+        '  * Include one concise academic blockquote (`> "..."`) highlighting a core scholarly principle.',
+      ]
+    : ['- Keep the article cleanly formatted with clear headings, short paragraphs, and bullet lists.'];
+
+  const checklistInstructions = rules.includeStepChecklist
+    ? [
+        '- Include at least one numbered step-by-step workflow (`1. **Step Name:** ...`, `2. ...`, `3. ...`) and a concrete Practical Example / Rubric Checklist subsection (`### Example: ...`).',
+        '- Separate major article phases with clean horizontal dividers (`---`) just like our Blog Studio templates.',
+      ]
+    : [];
+
+  const faqInstructions = rules.includeFaqSection
+    ? [
+        '- End the article with a dedicated `## Frequently Asked Questions` section containing exactly 4 high-intent student questions formatted as `### Question?` followed by a crisp 2–4 sentence answer.',
+      ]
+    : [];
+
+  const wordMin = Math.max(700, rules.targetWordCount - 200);
+  const wordMax = rules.targetWordCount + 250;
 
   const systemInstruction = [
     'You are a senior academic SEO content strategist and university writing editor for University-Tutors.com.',
-    'Write authoritative, original, practical, student-focused educational guides that strictly uphold academic integrity (1-on-1 tutoring, rubric analysis, study strategy, writing skill mentorship — NEVER ghostwriting or cheating).',
+    'Write authoritative, original, practical, student-focused educational guides that strictly uphold academic integrity (1-on-1 tutoring, rubric analysis, study strategy, writing mentorship — NEVER ghostwriting or cheating).',
     'Output MUST strictly match the requested JSON schema.',
-    'Formatting rules:',
+    '',
+    'EXACT BLOG STUDIO STRUCTURE & FORMATTING RULES (must match University-Tutors.com blog posts):',
+    '- Do NOT start `content` with a `#` H1 heading (the article `title` is already rendered as the sole page H1).',
+    '- Opening Hook (2 crisp paragraphs): Introduce the focus keyword naturally in the first 100 words, state the concrete student pain point, and weave in 1 natural early internal link.',
+    '- Organize the body into 4 to 6 well-structured numbered H2 sections (`## 1. ...`, `## 2. ...`, `## 3. ...`) with clear `###` subheadings and short, scannable paragraphs (2–4 sentences max per paragraph).',
+    '- Use bold lead-in bullet points (`- **Concept Name:** clear practical explanation`) for rules, criteria, and checklists.',
+    ...calloutInstructions,
+    ...checklistInstructions,
+    ...faqInstructions,
+    '',
+    'SITE-WIDE INTERNAL LINKING RULES (CRITICAL):',
+    `- Weave ${rules.minInternalLinks} to ${rules.maxInternalLinks} natural Markdown internal links \`[Descriptive Anchor Text](/exact-path)\` distributed evenly across different sections (intro, middle how-to sections, tool/university recommendation, and closing CTA).`,
+    '- Use EXCLUSIVELY exact URLs from the VERIFIED SITE PAGES list below. NEVER invent, shorten, modify, or guess any other URL.',
+    '- Use natural, descriptive anchor text matching the sentence flow (NEVER generic "click here" or bare URLs).',
+    '- Link a balanced mix of site page types when provided (primary target service page, relevant free student tool, university hub/guide, and related published blog article).',
+    '- Never stack multiple links in one sentence or dump all links in a single list unless adding a brief resource callout.',
+    '',
+    'SEO METADATA & IMAGE RULES:',
     '- seoTitle MUST be strictly 60 characters or fewer and include the focus keyword naturally.',
-    '- metaDescription MUST be between 140 and 160 characters and include a clear benefit + CTA.',
+    '- metaDescription MUST be between 140 and 160 characters with a clear student benefit and soft CTA.',
     '- slug MUST be clean lowercase hyphenated English (no slashes, no punctuation).',
-    '- content MUST be well-structured Markdown with clear H2 (##) and H3 (###) headings, scannable bullet lists, practical examples, and a dedicated "## Frequently Asked Questions" section with exactly 4 Q&A items (each question as ### Question? followed by a concise, helpful answer).',
-    '- Internal linking rule: Inject 4 to 6 natural Markdown internal links [Anchor Text](/path) using EXCLUSIVELY the exact URLs provided in the VERIFIED INTERNAL LINKS list. NEVER invent, modify, or guess any other URL.',
-    '- imagePrompt MUST describe a clean 2D flat editorial vector graphic suitable for a university blog hero banner with zero text overlay.',
-  ].join('\n');
+    '- imagePrompt MUST describe a clean 2D flat editorial vector graphic suitable for a university blog hero banner with strictly zero text overlay.',
+    rules.customInstructions
+      ? `\nADDITIONAL EDITORIAL RULES FROM SITE ADMIN:\n${rules.customInstructions}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const userPrompt = [
-    `Generate a complete, high-ranking university study & tutoring blog post targeting the keyword profile below:`,
+    'Generate a complete, well-organized University-Tutors.com blog article following our Blog Studio format for this keyword profile:',
     `- Focus Keyword: ${item.focusKeyword}`,
     item.shortTail ? `- Short-Tail Keywords: ${item.shortTail}` : null,
-    item.longTail ? `- Long-Tail Keywords (weave naturally into subheadings & body): ${item.longTail}` : null,
+    item.longTail ? `- Long-Tail Keywords (weave naturally into H2/H3 subheadings & body): ${item.longTail}` : null,
     item.semanticLsi ? `- Semantic / NLP LSI Terms: ${item.semanticLsi}` : null,
     item.clusterName ? `- Content Cluster / Pillar: ${item.clusterName}` : null,
-    item.targetServiceUrl ? `- Primary Conversion URL (MUST link naturally at least once): ${item.targetServiceUrl}` : null,
+    item.targetServiceUrl
+      ? `- Primary Conversion URL (MUST be linked naturally in the body or conclusion CTA): ${item.targetServiceUrl}`
+      : null,
     '',
-    'VERIFIED INTERNAL LINKS (ONLY use URLs from this exact list):',
+    'VERIFIED SITE PAGES FOR INTERNAL LINKING (ONLY use exact URLs from this list):',
     linksListText,
     '',
-    'Target length: 1,100 to 1,500 words of crisp, helpful, non-fluffy academic guidance.',
+    `Target length: ${wordMin.toLocaleString()} to ${wordMax.toLocaleString()} words of well-organized, practical university guidance.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -1182,8 +1574,8 @@ async function generateArticleWithGemini(
       metaDescription: { type: 'string', description: 'Compelling SEO meta description between 140 and 160 characters.' },
       slug: { type: 'string', description: 'Clean lowercase hyphenated URL slug.' },
       excerpt: { type: 'string', description: '2-sentence summary excerpt for blog cards.' },
-      category: { type: 'string', description: 'Concise academic blog category (e.g. Study Guides, Academic Writing, University Success, STEM Tutoring).' },
-      readTime: { type: 'string', description: 'Estimated read time e.g. "6 min read".' },
+      category: { type: 'string', description: 'Concise academic blog category (e.g. University Survival, Academic Writing, APA Guidelines, Methodology, Exam Preparation, STEM Tutoring).' },
+      readTime: { type: 'string', description: 'Estimated read time e.g. "7 min read".' },
       tags: {
         type: 'array',
         items: { type: 'string' },
@@ -1191,7 +1583,7 @@ async function generateArticleWithGemini(
       },
       content: {
         type: 'string',
-        description: 'Full structured Markdown article with H2/H3 sections, bullet lists, natural verified internal links, and a 4-question FAQ section.',
+        description: 'Full Blog Studio formatted Markdown article (no duplicate # H1) with numbered H2/H3 sections, bold lead-in lists, [!IMPORTANT]/[!TIP] callout boxes, horizontal dividers, distributed verified internal links, and a 4-question FAQ section.',
       },
       imagePrompt: {
         type: 'string',
@@ -1254,7 +1646,12 @@ async function generateArticleWithGemini(
       const tags = Array.isArray(parsed.tags)
         ? parsed.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
         : [category, item.focusKeyword];
-      const sanitizedContent = enforceVerifiedInternalLinks(String(parsed.content).trim(), verifiedLinks);
+      const sanitizedContent = enforceVerifiedInternalLinks(
+        String(parsed.content).trim(),
+        verifiedLinks,
+        rules,
+        item.targetServiceUrl
+      );
       const imagePrompt = String(
         parsed.imagePrompt ||
           `2D flat editorial vector illustration representing ${item.focusKeyword} in warm orange and deep navy tones, minimalist geometric academic composition, no text`
@@ -1519,8 +1916,9 @@ export async function runAutoBlogJob(
   }
 
   try {
-    const verifiedLinks = await getVerifiedInternalLinks(lockedItem);
-    const article = await generateArticleWithGemini(lockedItem, verifiedLinks);
+    const rules = settings.editorialRules;
+    const verifiedLinks = await getVerifiedInternalLinks(lockedItem, rules);
+    const article = await generateArticleWithGemini(lockedItem, verifiedLinks, rules);
     const uniqueSlug = await ensureUniqueBlogSlug(article.slug);
 
     // Generate cover PNG directly into /uploads/blogs/ (uses configured AI image model if set, else crisp 2D flat editorial PNG)
@@ -1571,8 +1969,7 @@ export async function runAutoBlogJob(
       updatedAt: now,
     };
 
-    // Save into memoryStore + PostgreSQL blogs table
-    memoryStore.setBlog(newBlog);
+    // Save into PostgreSQL first (when connected), then hydrate memoryStore so failed DB writes never leave ghost posts
     if (isDbConnected() && db) {
       await withDbTimeout(
         db.insert(blogs).values({
@@ -1607,6 +2004,7 @@ export async function runAutoBlogJob(
         'Insert auto-generated blog post'
       );
     }
+    memoryStore.setBlog(newBlog);
 
     const updatedQueueItem = await finalizeQueueItem(hooks.uploadsDir, lockedItem.id, {
       status: queueFinalStatus,
@@ -1657,7 +2055,7 @@ export async function runAutoBlogJob(
       indexNowQueued,
     };
   } catch (err: any) {
-    const errMsg = String(err?.message || err || 'Unknown auto-blog generation error').slice(0, 1000);
+    const errMsg = formatGeminiErrorMessage(err);
     console.error(`[AutoBlog] Generation failed for "${lockedItem.focusKeyword}":`, errMsg);
     const failedItem = await finalizeQueueItem(hooks.uploadsDir, lockedItem.id, {
       status: 'FAILED',

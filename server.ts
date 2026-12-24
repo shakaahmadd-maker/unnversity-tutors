@@ -10668,15 +10668,19 @@ How would you like to begin working through this?`;
     }
   });
 
-  // PATCH /api/admin/auto-blog/settings - Toggle DRAFT vs PUBLISHED & update DAILY_POST_LIMIT
+  // PATCH /api/admin/auto-blog/settings - Toggle DRAFT vs PUBLISHED, update DAILY_POST_LIMIT & editorial/linking rules
   app.patch('/api/admin/auto-blog/settings', requirePermission('blog'), async (req, res) => {
     try {
       const user = (req as any).user;
-      const { autoBlogMode, dailyPostLimit } = req.body || {};
-      const settings = await updateAutoBlogSettings(UPLOADS_DIR, { autoBlogMode, dailyPostLimit });
+      const { autoBlogMode, dailyPostLimit, editorialRules } = req.body || {};
+      const settings = await updateAutoBlogSettings(UPLOADS_DIR, {
+        autoBlogMode,
+        dailyPostLimit,
+        editorialRules,
+      });
       await logAudit(
         'AUTO_BLOG_SETTINGS',
-        `Updated Auto-Blog settings: mode=${settings.autoBlogMode}, dailyPostLimit=${settings.dailyPostLimit}`,
+        `Updated Auto-Blog settings: mode=${settings.autoBlogMode}, dailyPostLimit=${settings.dailyPostLimit}, links=${settings.editorialRules.minInternalLinks}-${settings.editorialRules.maxInternalLinks}`,
         user.id,
         user.name,
         user.role,

@@ -131,6 +131,7 @@ const PRIVATE_NOINDEX_EXACT_PATHS = new Set([
   '/register',
   '/admin',
   '/admin-login',
+  '/auto-blog',
   '/student',
   '/tutor/dashboard',
   '/chat',

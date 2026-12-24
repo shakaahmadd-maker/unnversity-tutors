@@ -3,18 +3,21 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  BookOpen,
   CheckCircle2,
   Clock,
   Copy,
   Edit3,
   ExternalLink,
   FileUp,
+  Link2,
   Loader2,
   Play,
   RefreshCw,
   RotateCcw,
   Save,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Terminal,
   Trash2,
@@ -43,11 +46,43 @@ interface QueueItem {
   updatedAt: string;
   blogSlug?: string | null;
   blogTitle?: string | null;
+  blogStatus?: AutoBlogMode | null;
 }
+
+interface AutoBlogEditorialRules {
+  minInternalLinks: number;
+  maxInternalLinks: number;
+  targetWordCount: number;
+  useBlogStudioCallouts: boolean;
+  includeStepChecklist: boolean;
+  includeFaqSection: boolean;
+  linkServicePages: boolean;
+  linkToolPages: boolean;
+  linkUniversityPages: boolean;
+  linkCountryPages: boolean;
+  linkRelatedBlogs: boolean;
+  customInstructions: string;
+}
+
+const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
+  minInternalLinks: 5,
+  maxInternalLinks: 8,
+  targetWordCount: 1300,
+  useBlogStudioCallouts: true,
+  includeStepChecklist: true,
+  includeFaqSection: true,
+  linkServicePages: true,
+  linkToolPages: true,
+  linkUniversityPages: true,
+  linkCountryPages: true,
+  linkRelatedBlogs: true,
+  customInstructions: '',
+};
 
 interface AutoBlogSettings {
   autoBlogMode: AutoBlogMode;
   dailyPostLimit: number;
+  editorialRules?: AutoBlogEditorialRules;
   updatedAt: string;
   generatedToday: number;
   cronConfigured: boolean;
@@ -65,6 +100,7 @@ interface QueueCounts {
 
 interface AdminAutoBlogPanelProps {
   onBlogCreated?: () => void;
+  onOpenBlogInStudio?: (blogId: string) => void;
 }
 
 const SAMPLE_CSV = `focusKeyword,shortTail,longTail,semanticLsi,clusterName,targetServiceUrl,priority
@@ -80,7 +116,10 @@ const STATUS_BADGE_STYLES: Record<QueueStatus, string> = {
   FAILED: 'bg-red-50 text-red-800 border-red-200',
 };
 
-export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanelProps) {
+export default function AdminAutoBlogPanel({
+  onBlogCreated,
+  onOpenBlogInStudio,
+}: AdminAutoBlogPanelProps) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [counts, setCounts] = useState<QueueCounts>({
     ALL: 0,
@@ -93,6 +132,7 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
   const [settings, setSettings] = useState<AutoBlogSettings>({
     autoBlogMode: 'DRAFT',
     dailyPostLimit: 3,
+    editorialRules: DEFAULT_EDITORIAL_RULES,
     updatedAt: '',
     generatedToday: 0,
     cronConfigured: false,
@@ -107,6 +147,8 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
   const [generatingRowId, setGeneratingRowId] = useState<string | null>(null);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [dailyLimitDraft, setDailyLimitDraft] = useState('3');
+  const [rulesDraft, setRulesDraft] = useState<AutoBlogEditorialRules>(DEFAULT_EDITORIAL_RULES);
+  const [showRulesPanel, setShowRulesPanel] = useState(false);
 
   const [csvText, setCsvText] = useState('');
   const [showImporter, setShowImporter] = useState(true);
@@ -117,6 +159,8 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
     type: 'success' | 'error' | 'info';
     text: string;
     blogUrl?: string;
+    blogId?: string;
+    blogStatus?: AutoBlogMode;
   } | null>(null);
 
   const [editingRow, setEditingRow] = useState<QueueItem | null>(null);
@@ -149,6 +193,10 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
       if (data.settings) {
         setSettings(data.settings);
         setDailyLimitDraft(String(data.settings.dailyPostLimit ?? 3));
+        setRulesDraft({
+          ...DEFAULT_EDITORIAL_RULES,
+          ...(data.settings.editorialRules || {}),
+        });
       }
     } catch (err: any) {
       setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
@@ -279,6 +327,51 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
     }
   };
 
+  const handleSaveRules = async (overrideRules?: AutoBlogEditorialRules) => {
+    const candidate = overrideRules || rulesDraft;
+    const minLinks = Math.max(2, Math.min(10, Math.round(Number(candidate.minInternalLinks) || 5)));
+    const maxLinks = Math.max(minLinks, Math.min(12, Math.round(Number(candidate.maxInternalLinks) || 8)));
+    const targetWordCount = Math.max(
+      900,
+      Math.min(2500, Math.round(Number(candidate.targetWordCount) || 1300))
+    );
+
+    const payload: AutoBlogEditorialRules = {
+      ...candidate,
+      minInternalLinks: minLinks,
+      maxInternalLinks: maxLinks,
+      targetWordCount,
+      customInstructions: candidate.customInstructions.trim().slice(0, 1200),
+    };
+
+    setIsSavingSettings(true);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/settings', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ editorialRules: payload }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to save editorial rules');
+      if (data.settings) {
+        setSettings(data.settings);
+        setRulesDraft({
+          ...DEFAULT_EDITORIAL_RULES,
+          ...(data.settings.editorialRules || payload),
+        });
+      }
+      setBanner({
+        type: 'success',
+        text: `Editorial & internal linking rules saved (${minLinks}–${maxLinks} verified site links, ~${targetWordCount} words, Blog Studio formatting).`,
+      });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
   const handleGenerateNow = async (queueId?: string) => {
     if (isGenerating) return;
     setIsGenerating(true);
@@ -296,6 +389,7 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(queueId ? { queueId } : {}),
+        timeoutMs: 120_000,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
@@ -310,7 +404,9 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
           text: `${data.blog.status === 'PUBLISHED' ? 'Published' : 'Saved Draft'}: "${data.blog.title}"${
             data.indexNowQueued ? ' • IndexNow pinged' : ''
           }`,
-          blogUrl: data.blog.canonicalPath,
+          blogUrl: data.blog.status === 'PUBLISHED' ? data.blog.canonicalPath : undefined,
+          blogId: data.blog.id,
+          blogStatus: data.blog.status,
         });
         onBlogCreated?.();
       }
@@ -471,6 +567,19 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
 
             <button
               type="button"
+              onClick={() => setShowRulesPanel((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                showRulesPanel
+                  ? 'bg-[#F97316]/20 border-[#F97316] text-orange-200'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#F97316]" />
+              <span>Writing &amp; Link Rules</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowCronHelper((prev) => !prev)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors cursor-pointer"
             >
@@ -554,9 +663,6 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
               <Clock className="w-3.5 h-3.5 text-[#F97316]" />
               Today: {settings.generatedToday} / {settings.dailyPostLimit}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200 font-semibold">
-              Cover Mode: {settings.aiImageModelConfigured ? 'Gemini AI Image' : '2D Editorial Vector PNG'}
-            </span>
           </div>
         </div>
       </div>
@@ -572,7 +678,7 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
                 : 'bg-orange-50 border-orange-200 text-orange-900'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {banner.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             ) : (
@@ -586,8 +692,18 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1"
               >
-                Open Post <ExternalLink className="w-3 h-3" />
+                Open Live Post <ExternalLink className="w-3 h-3" />
               </a>
+            )}
+            {banner.blogId && onOpenBlogInStudio && (
+              <button
+                type="button"
+                onClick={() => onOpenBlogInStudio(banner.blogId!)}
+                className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1 cursor-pointer"
+              >
+                {banner.blogStatus === 'DRAFT' ? 'Open Draft in Blog Studio' : 'Edit in Blog Studio'}
+                <Edit3 className="w-3 h-3" />
+              </button>
             )}
           </div>
           <button
@@ -628,6 +744,299 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
           </pre>
         </div>
       )}
+
+      {/* Active Blog Studio Format & Site-Wide Internal Linking Rules */}
+      {(() => {
+        const activeRules = settings.editorialRules || DEFAULT_EDITORIAL_RULES;
+        const enabledSources = [
+          activeRules.linkServicePages && 'Services & Guides',
+          activeRules.linkToolPages && 'Free Tools',
+          activeRules.linkUniversityPages && 'Universities & Courses',
+          activeRules.linkCountryPages && 'Country Pages',
+          activeRules.linkRelatedBlogs && 'Related Blogs',
+        ].filter(Boolean) as string[];
+
+        return (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#F97316] shrink-0" />
+                  <h3 className="text-sm font-bold text-[#1B2432]">
+                    Blog Studio Format &amp; Internal Linking Rules
+                  </h3>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-[11px] font-bold text-orange-800">
+                    <Link2 className="w-3 h-3" />
+                    {activeRules.minInternalLinks}–{activeRules.maxInternalLinks} verified site links
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[11px] font-semibold text-slate-700">
+                    ~{activeRules.targetWordCount.toLocaleString()} words
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Matches Blog Studio layout (lead hook, numbered H2/H3 sections, bold lead-in bullets
+                  {activeRules.useBlogStudioCallouts ? ', [!IMPORTANT]/[!TIP]/[!NOTE] callouts' : ''}
+                  {activeRules.includeStepChecklist ? ', checklist & worked example' : ''}
+                  {activeRules.includeFaqSection ? ', 4-question FAQ' : ''})
+                  {' • '}
+                  <span className="font-semibold text-slate-700">Link pool:</span>{' '}
+                  {enabledSources.length > 0 ? enabledSources.join(', ') : 'Target service URL only'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRulesPanel((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-[#F97316] text-xs font-semibold text-[#1B2432] cursor-pointer shrink-0"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#F97316]" />
+                <span>{showRulesPanel ? 'Hide Rules' : 'Customize Rules'}</span>
+              </button>
+            </div>
+
+            {showRulesPanel && (
+              <div className="p-4 sm:p-5 space-y-5 text-xs">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  {/* Link Density & Length */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
+                    <h4 className="font-bold text-[#1B2432] uppercase tracking-wider text-[11px]">
+                      Length &amp; Internal Link Density
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label htmlFor="autoblog-min-links" className="block font-semibold text-slate-700 mb-1">
+                          Min Links
+                        </label>
+                        <input
+                          id="autoblog-min-links"
+                          type="number"
+                          min={2}
+                          max={10}
+                          value={rulesDraft.minInternalLinks}
+                          onChange={(e) => {
+                            const val = Math.max(2, Math.min(10, parseInt(e.target.value, 10) || 2));
+                            setRulesDraft((prev) => ({
+                              ...prev,
+                              minInternalLinks: val,
+                              maxInternalLinks: Math.max(prev.maxInternalLinks, val),
+                            }));
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="autoblog-max-links" className="block font-semibold text-slate-700 mb-1">
+                          Max Links
+                        </label>
+                        <input
+                          id="autoblog-max-links"
+                          type="number"
+                          min={3}
+                          max={12}
+                          value={rulesDraft.maxInternalLinks}
+                          onChange={(e) => {
+                            const val = Math.max(3, Math.min(12, parseInt(e.target.value, 10) || 8));
+                            setRulesDraft((prev) => ({
+                              ...prev,
+                              maxInternalLinks: Math.max(val, prev.minInternalLinks),
+                            }));
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="autoblog-word-count" className="block font-semibold text-slate-700 mb-1">
+                        Target Article Length
+                      </label>
+                      <select
+                        id="autoblog-word-count"
+                        value={rulesDraft.targetWordCount}
+                        onChange={(e) =>
+                          setRulesDraft((prev) => ({
+                            ...prev,
+                            targetWordCount: parseInt(e.target.value, 10) || 1300,
+                          }))
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                      >
+                        <option value={1000}>Concise Guide (~1,000 words)</option>
+                        <option value={1300}>Standard Blog Studio (~1,300 words)</option>
+                        <option value={1600}>In-Depth Authority (~1,600 words)</option>
+                        <option value={2000}>Pillar Study Guide (~2,000 words)</option>
+                      </select>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Every link is validated against live site routes before saving. Hallucinated URLs are stripped and under-linked drafts automatically get verified site recommendations.
+                    </p>
+                  </div>
+
+                  {/* Blog Studio Structure Rules */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
+                    <h4 className="font-bold text-[#1B2432] uppercase tracking-wider text-[11px]">
+                      Blog Studio Structure Rules
+                    </h4>
+                    <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={rulesDraft.useBlogStudioCallouts}
+                        onChange={(e) =>
+                          setRulesDraft((prev) => ({ ...prev, useBlogStudioCallouts: e.target.checked }))
+                        }
+                        className="mt-0.5 accent-[#F97316] rounded"
+                      />
+                      <span>
+                        <strong className="text-[#1B2432] block">Blog Studio Callout Boxes</strong>
+                        Include <code className="text-[10px]">[!IMPORTANT]</code> Key Takeaway &amp; <code className="text-[10px]">[!TIP]</code> / <code className="text-[10px]">[!NOTE]</code> callout cards + blockquote.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={rulesDraft.includeStepChecklist}
+                        onChange={(e) =>
+                          setRulesDraft((prev) => ({ ...prev, includeStepChecklist: e.target.checked }))
+                        }
+                        className="mt-0.5 accent-[#F97316] rounded"
+                      />
+                      <span>
+                        <strong className="text-[#1B2432] block">Step-by-Step Checklist &amp; Example</strong>
+                        Include a numbered action framework and a concrete student worked example with bold lead-in bullets.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={rulesDraft.includeFaqSection}
+                        onChange={(e) =>
+                          setRulesDraft((prev) => ({ ...prev, includeFaqSection: e.target.checked }))
+                        }
+                        className="mt-0.5 accent-[#F97316] rounded"
+                      />
+                      <span>
+                        <strong className="text-[#1B2432] block">4-Question FAQ Section</strong>
+                        End every post with a structured <code className="text-[10px]">## Frequently Asked Questions</code> block using <code className="text-[10px]">###</code> Q&amp;As.
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Verified Site Page Pools for Internal Linking */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2">
+                    <h4 className="font-bold text-[#1B2432] uppercase tracking-wider text-[11px]">
+                      Auto-Link Site Page Sources
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Choose which live University Tutors pages Gemini can link naturally inside generated articles:
+                    </p>
+                    <div className="space-y-1.5 pt-1">
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={rulesDraft.linkServicePages}
+                          onChange={(e) =>
+                            setRulesDraft((prev) => ({ ...prev, linkServicePages: e.target.checked }))
+                          }
+                          className="accent-[#F97316] rounded"
+                        />
+                        <span>Service Pages &amp; 52 SEO Guides (<code className="text-[10px]">/services/*</code>)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={rulesDraft.linkToolPages}
+                          onChange={(e) =>
+                            setRulesDraft((prev) => ({ ...prev, linkToolPages: e.target.checked }))
+                          }
+                          className="accent-[#F97316] rounded"
+                        />
+                        <span>Free Student Tools (<code className="text-[10px]">/tools/*</code>)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={rulesDraft.linkUniversityPages}
+                          onChange={(e) =>
+                            setRulesDraft((prev) => ({ ...prev, linkUniversityPages: e.target.checked }))
+                          }
+                          className="accent-[#F97316] rounded"
+                        />
+                        <span>University Hubs &amp; Course Pages (<code className="text-[10px]">/myuniversity</code>)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={rulesDraft.linkCountryPages}
+                          onChange={(e) =>
+                            setRulesDraft((prev) => ({ ...prev, linkCountryPages: e.target.checked }))
+                          }
+                          className="accent-[#F97316] rounded"
+                        />
+                        <span>Country Tutoring Pages (<code className="text-[10px]">/usa-online-tutoring</code>, etc.)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={rulesDraft.linkRelatedBlogs}
+                          onChange={(e) =>
+                            setRulesDraft((prev) => ({ ...prev, linkRelatedBlogs: e.target.checked }))
+                          }
+                          className="accent-[#F97316] rounded"
+                        />
+                        <span>Related Published Blog Posts (<code className="text-[10px]">/blog/*</code>)</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Optional Custom Writing & Linking Directives */}
+                <div className="space-y-1.5">
+                  <label htmlFor="autoblog-custom-rules" className="block font-bold text-[#1B2432]">
+                    Custom Editorial / Brand Rules (Optional)
+                  </label>
+                  <textarea
+                    id="autoblog-custom-rules"
+                    rows={2}
+                    maxLength={1200}
+                    value={rulesDraft.customInstructions}
+                    onChange={(e) =>
+                      setRulesDraft((prev) => ({ ...prev, customInstructions: e.target.value }))
+                    }
+                    placeholder="e.g., Always mention APA 7th edition formatting standards for nursing and business papers, keep paragraphs under 3 sentences, and include a clear call-to-action linking to 1-on-1 tutoring before the FAQ."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-800 focus:outline-none focus:border-[#F97316] focus:bg-white"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => {
+                      setRulesDraft(DEFAULT_EDITORIAL_RULES);
+                      void handleSaveRules(DEFAULT_EDITORIAL_RULES);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Defaults</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleSaveRules()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {isSavingSettings ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                    <span>Save Writing &amp; Link Rules</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Bulk Keyword Importer Card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
@@ -849,16 +1258,36 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
                           {isRowGenerating && <Loader2 className="w-3 h-3 animate-spin" />}
                           {item.status.replace('_', ' ')}
                         </span>
-                        {blogHref && (
-                          <a
-                            href={blogHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#F97316] hover:underline block"
-                          >
-                            View Post <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
+                        {(() => {
+                          const isPubliclyLive =
+                            Boolean(blogHref) &&
+                            (item.blogStatus === 'PUBLISHED' ||
+                              (item.status === 'PUBLISHED' && item.blogStatus !== 'DRAFT'));
+                          return (
+                            <div className="mt-1.5 flex flex-col items-start gap-1">
+                              {isPubliclyLive && blogHref && (
+                                <a
+                                  href={blogHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F97316] hover:underline"
+                                >
+                                  View Live Post <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                              {item.blogPostId && onOpenBlogInStudio && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenBlogInStudio(item.blogPostId!)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:underline cursor-pointer"
+                                >
+                                  {isPubliclyLive ? 'Edit in Studio' : 'Edit Draft in Studio'}
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className="py-3 px-4 text-right">
@@ -1008,6 +1437,11 @@ export default function AdminAutoBlogPanel({ onBlogCreated }: AdminAutoBlogPanel
                     className="w-full px-2 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
                   >
                     <option value="PENDING">PENDING</option>
+                    {editForm.status === 'GENERATING' && (
+                      <option value="GENERATING" disabled>
+                        GENERATING
+                      </option>
+                    )}
                     <option value="DRAFT_READY">DRAFT READY</option>
                     <option value="PUBLISHED">PUBLISHED</option>
                     <option value="FAILED">FAILED</option>

@@ -315,8 +315,10 @@ function resolveInitialViewFromWindow(): string {
   if (
     decodedPath === '/admin' ||
     decodedPath.startsWith('/admin/') ||
+    decodedPath === '/auto-blog' ||
     hash === '#admin' ||
-    hash.startsWith('#admin/')
+    hash.startsWith('#admin/') ||
+    hash === '#auto-blog'
   ) {
     const searchParams = new URLSearchParams(window.location.search || '');
     if (searchParams.get('reset_token') || searchParams.get('token')) {
@@ -399,9 +401,12 @@ export default function App() {
   const [activeView, setActiveView] = useState<string>(() => resolveInitialViewFromWindow());
   const [adminRoutePath, setAdminRoutePath] = useState<string>(() => {
     if (typeof window === 'undefined') return '/admin';
-    const raw = window.location.pathname;
-    if (raw.toLowerCase().startsWith('/admin')) return raw;
-    if (window.location.hash.toLowerCase().startsWith('#admin')) return window.location.hash.replace(/^#/, '/');
+    const raw = window.location.pathname.replace(/\/+$/, '');
+    const lowerRaw = raw.toLowerCase();
+    const lowerHash = window.location.hash.toLowerCase().replace(/\/+$/, '');
+    if (lowerRaw === '/auto-blog' || lowerHash === '#auto-blog') return '/admin/auto-blog';
+    if (lowerRaw.startsWith('/admin')) return raw || '/admin';
+    if (lowerHash.startsWith('#admin')) return window.location.hash.replace(/^#/, '/').replace(/\/+$/, '') || '/admin';
     return '/admin';
   });
   const [activeCountryTutoringSlug, setActiveCountryTutoringSlug] = useState<string>(() => {
@@ -2226,13 +2231,21 @@ export default function App() {
       } else {
         view = 'dashboard';
       }
-    } else if (view === 'admin' || view.startsWith('admin/') || view.startsWith('/admin')) {
+    } else if (
+      view === 'admin' ||
+      view.startsWith('admin/') ||
+      view.startsWith('/admin') ||
+      view === 'auto-blog' ||
+      view === '/auto-blog'
+    ) {
       const normalizedAdminPath =
-        view === 'admin' || view === '/admin'
-          ? '/admin'
-          : view.startsWith('/')
-            ? view
-            : `/${view}`;
+        view === 'auto-blog' || view === '/auto-blog'
+          ? '/admin/auto-blog'
+          : view === 'admin' || view === '/admin'
+            ? '/admin'
+            : view.startsWith('/')
+              ? view
+              : `/${view}`;
       path = normalizedAdminPath;
       if (!activeUser) {
         view = 'admin-login';
@@ -2424,8 +2437,10 @@ export default function App() {
       } else if (
         decodedPath === '/admin' ||
         decodedPath.startsWith('/admin/') ||
+        decodedPath === '/auto-blog' ||
         hash === '#admin' ||
-        hash.startsWith('#admin/')
+        hash.startsWith('#admin/') ||
+        hash === '#auto-blog'
       ) {
         const searchParams = new URLSearchParams(window.location.search || '');
         if (searchParams.get('reset_token') || searchParams.get('token')) {
@@ -2436,12 +2451,18 @@ export default function App() {
         if (!store.isSessionInitialized) {
           await store.sessionReadyPromise;
         }
-        const targetAdminPath = decodedPath.startsWith('/admin')
-          ? rawPath.replace(/\/+$/, '') || '/admin'
-          : hash.replace(/^#/, '/').replace(/\/+$/, '') || '/admin';
+        const isAutoBlogShortcut = decodedPath === '/auto-blog' || hash === '#auto-blog';
+        const targetAdminPath = isAutoBlogShortcut
+          ? '/admin/auto-blog'
+          : decodedPath.startsWith('/admin')
+            ? rawPath.replace(/\/+$/, '') || '/admin'
+            : hash.replace(/^#/, '/').replace(/\/+$/, '') || '/admin';
         if (isStaffUser(store.currentUser)) {
           setAdminRoutePath(targetAdminPath);
           setActiveView('dashboard');
+          if (isAutoBlogShortcut && window.location.pathname !== '/admin/auto-blog') {
+            window.history.replaceState(null, '', '/admin/auto-blog');
+          }
         } else if (store.currentUser && store.currentUser.role === UserRole.STUDENT) {
           setActiveView('dashboard');
           window.history.replaceState(null, '', '/student/dashboard');
@@ -3102,13 +3123,24 @@ export default function App() {
         } else if (href === '/home' || href === '/' || href === '#home') {
           e.preventDefault();
           handleNavigate('home');
-        } else if (href === '/admin' || href === '#admin') {
+        } else if (
+          href === '/admin' ||
+          href === '#admin' ||
+          href === '/auto-blog' ||
+          href === '#auto-blog' ||
+          href === '/admin/auto-blog'
+        ) {
           e.preventDefault();
-          if (store.currentUser && store.currentUser.role === UserRole.ADMIN) {
-            window.history.pushState(null, '', '/admin');
+          const targetPath =
+            href === '/auto-blog' || href === '#auto-blog' || href === '/admin/auto-blog'
+              ? '/admin/auto-blog'
+              : '/admin';
+          setAdminRoutePath(targetPath);
+          if (isStaffUser(store.currentUser)) {
+            window.history.pushState(null, '', targetPath);
             setActiveView('dashboard');
           } else {
-            window.history.pushState(null, '', '/admin');
+            window.history.pushState(null, '', targetPath);
             setActiveView('admin-login');
           }
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3162,11 +3194,17 @@ export default function App() {
     if (success) {
       const user = store.currentUser;
       setStoreState((prev) => ({ ...prev, currentUser: user, users: store.users }));
-      const currentPathname = typeof window !== 'undefined' ? window.location.pathname : '';
-      const preservedAdminPath =
-        isStaffUser(user) && currentPathname.toLowerCase().startsWith('/admin/')
-          ? currentPathname
-          : '/admin';
+      const currentPathname = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
+      const lowerCurrentPathname = currentPathname.toLowerCase();
+      const preservedAdminPath = isStaffUser(user)
+        ? lowerCurrentPathname === '/auto-blog'
+          ? '/admin/auto-blog'
+          : lowerCurrentPathname.startsWith('/admin/')
+            ? currentPathname
+            : adminRoutePath && adminRoutePath.toLowerCase().startsWith('/admin/')
+              ? adminRoutePath
+              : '/admin'
+        : '/admin';
       const rolePath =
         user?.role === UserRole.TUTOR
           ? '/tutor/dashboard'

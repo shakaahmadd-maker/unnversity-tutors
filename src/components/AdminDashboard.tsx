@@ -3729,6 +3729,30 @@ export default function AdminDashboard({
                 onLoadTab?.('blogs', true);
                 onRefreshData?.();
               }}
+              onOpenBlogInStudio={async (blogId) => {
+                const existing = blogs.find((b) => b.id === blogId);
+                if (existing) {
+                  setEditingStudioBlog(existing);
+                  setActiveTab('blogs');
+                  return;
+                }
+                try {
+                  const res = await apiFetch(`/api/blogs/${encodeURIComponent(blogId)}`, {
+                    credentials: 'include',
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (res.ok && data?.blog) {
+                    setEditingStudioBlog(data.blog);
+                    setActiveTab('blogs');
+                    onLoadTab?.('blogs', true);
+                    return;
+                  }
+                } catch {
+                  // fallback to blogs list tab
+                }
+                setActiveTab('blogs');
+                onLoadTab?.('blogs', true);
+              }}
             />
           )}
 

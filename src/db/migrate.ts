@@ -116,8 +116,10 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
       "id" text PRIMARY KEY NOT NULL,
       "auto_blog_mode" text NOT NULL DEFAULT 'DRAFT',
       "daily_post_limit" integer NOT NULL DEFAULT 3,
+      "editorial_rules" text,
       "updated_at" text NOT NULL
     );`,
+    `ALTER TABLE "auto_blog_settings" ADD COLUMN IF NOT EXISTS "editorial_rules" text;`,
   ];
 
   for (const sql of statements) {
