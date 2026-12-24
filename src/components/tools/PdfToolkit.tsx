@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { PDFDocument } from 'pdf-lib';
 import {
   Files,
   Scissors,
@@ -208,6 +207,7 @@ export default function PdfToolkit({ initialTab = 'merge', onNavigate }: PdfTool
   const handleAddMergeFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setMergeStatus(null);
+    const { PDFDocument } = await import('pdf-lib');
     const additions: QueuedPdfFile[] = [];
 
     for (const file of Array.from(files)) {
@@ -254,6 +254,7 @@ export default function PdfToolkit({ initialTab = 'merge', onNavigate }: PdfTool
     setIsMerging(true);
     setMergeStatus(null);
     try {
+      const { PDFDocument } = await import('pdf-lib');
       const mergedPdf = await PDFDocument.create();
       let totalPages = 0;
       for (const item of mergeQueue) {
@@ -285,6 +286,7 @@ export default function PdfToolkit({ initialTab = 'merge', onNavigate }: PdfTool
     setSplitStatus(null);
     const file = files[0];
     try {
+      const { PDFDocument } = await import('pdf-lib');
       const buf = await file.arrayBuffer();
       const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
       const count = doc.getPageCount();
@@ -332,6 +334,7 @@ export default function PdfToolkit({ initialTab = 'merge', onNavigate }: PdfTool
     setIsSplitting(true);
     setSplitStatus(null);
     try {
+      const { PDFDocument } = await import('pdf-lib');
       const srcBytes = await splitFile.file.arrayBuffer();
       const srcDoc = await PDFDocument.load(srcBytes, { ignoreEncryption: true });
       const outDoc = await PDFDocument.create();
@@ -414,6 +417,7 @@ export default function PdfToolkit({ initialTab = 'merge', onNavigate }: PdfTool
     setIsConvertingImages(true);
     setImageStatus(null);
     try {
+      const { PDFDocument } = await import('pdf-lib');
       const pdfDoc = await PDFDocument.create();
       const A4_WIDTH = 595.28;
       const A4_HEIGHT = 841.89;

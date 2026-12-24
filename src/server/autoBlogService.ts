@@ -253,9 +253,9 @@ function getFallbackFilePath(uploadsDir: string): string {
 }
 
 function getEnvDefaultMode(): AutoBlogMode {
-  return String(process.env.AUTO_BLOG_MODE || 'DRAFT').trim().toUpperCase() === 'PUBLISHED'
-    ? 'PUBLISHED'
-    : 'DRAFT';
+  return String(process.env.AUTO_BLOG_MODE || 'PUBLISHED').trim().toUpperCase() === 'DRAFT'
+    ? 'DRAFT'
+    : 'PUBLISHED';
 }
 
 function getEnvDefaultDailyLimit(): number {
@@ -1522,6 +1522,7 @@ async function generateArticleWithGemini(
     'EXACT BLOG STUDIO STRUCTURE & FORMATTING RULES (must match University-Tutors.com blog posts):',
     '- Do NOT start `content` with a `#` H1 heading (the article `title` is already rendered as the sole page H1).',
     '- Opening Hook (2 crisp paragraphs): Introduce the focus keyword naturally in the first 100 words, state the concrete student pain point, and weave in 1 natural early internal link.',
+    '- Include an `## Academic Topic & Search Reference` section (right after the introduction or as the second section) with a structured overview of Primary & Short-Tail Keywords, Long-Tail Student Queries, Semantic / LSI Concepts, and NLP Academic Entities (matching our professional academic reference card format).',
     '- Organize the body into 4 to 6 well-structured numbered H2 sections (`## 1. ...`, `## 2. ...`, `## 3. ...`) with clear `###` subheadings and short, scannable paragraphs (2–4 sentences max per paragraph).',
     '- Use bold lead-in bullet points (`- **Concept Name:** clear practical explanation`) for rules, criteria, and checklists.',
     ...calloutInstructions,

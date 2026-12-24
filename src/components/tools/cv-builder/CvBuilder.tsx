@@ -192,9 +192,9 @@ export default function CvBuilder({
   };
 
   // 5. Instant Vector A4 PDF Download (No Print Dialog Required)
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     try {
-      const generatedName = generateCvPdf(cvData);
+      const generatedName = await generateCvPdf(cvData);
       showBannerMessage(
         'success',
         `Downloaded selectable A4 PDF (${generatedName}) with your chosen color theme.`

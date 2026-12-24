@@ -1,0 +1,438 @@
+Report from Dec 24, 2026, 7:31:42 PM
+https://university-tutors.com/
+Enter a valid URL
+
+
+smartphone
+Mobile
+
+computer
+Desktop
+
+Discover what your real users are experiencing
+No Data
+
+Diagnose performance issues
+74
+Performance
+94
+Accessibility
+96
+Best Practices
+100
+SEO
+3/4
+Agentic Browsing
+74
+FCP
++10
+LCP
++2
+TBT
++30
+CLS
++22
+SI
++10
+Performance
+Values are estimated and may vary. The performance score is calculated directly from these metrics.See calculator.
+0–49
+50–89
+90–100
+Final Screenshot
+
+Metrics
+Expand view
+First Contentful Paint
+1.1 s
+Largest Contentful Paint
+6.5 s
+Total Blocking Time
+50 ms
+Cumulative Layout Shift
+0.106
+Speed Index
+2.6 s
+Captured at Dec 24, 2026, 7:31 PM GMT+5
+Emulated Moto G Power with Lighthouse 13.9.0
+Single page session
+Initial page load
+Slow 4G throttling
+Using HeadlessChromium 159.0.8154.58 with lr
+View Treemap
+Screenshot
+Screenshot
+Screenshot
+Screenshot
+Screenshot
+Screenshot
+Screenshot
+Screenshot
+Show audits relevant to:
+
+All
+
+FCP
+
+LCP
+
+TBT
+
+CLS
+Insights
+Render-blocking requests Est savings of 420 ms
+Requests are blocking the page’s initial render, which may delay LCP. Deferring or inlining can move these network requests out of the critical path.LCPFCPUnscored
+URL
+Transfer Size
+Duration
+university-tutors.com 1st party
+32.8 KiB	470 ms
+/assets/index-BxE9CsN1.css(university-tutors.com)
+32.1 KiB
+470 ms
+/registerSW.js(university-tutors.com)
+0.7 KiB
+Layout shift culprits
+Layout shifts occur when elements move absent any user interaction. Investigate the causes of layout shifts, such as elements being added, removed, or their fonts changing as the page loads.CLSUnscored
+Element
+Layout shift score
+Total
+0.106
+Expert Tutors for Every University Subject Online, On-Demand Get ethical 1-on-…
+<section class="relative overflow-hidden bg-gradient-to-b from-orange-50/50 via-white to-w…">
+0.106
+Network dependency tree
+Avoid chaining critical requests by reducing the length of chains, reducing the download size of resources, or deferring the download of unnecessary resources to improve page loadLCPUnscored
+Maximum critical path latency: 1,129 ms
+Initial Navigation
+https://university-tutors.com - 483 ms, 12.62 KiB
+/assets/index-CLTxE_Km.js(university-tutors.com) - 1,129 ms, 314.29 KiB
+/assets/index-BxE9CsN1.css(university-tutors.com) - 927 ms, 32.11 KiB
+/registerSW.js(university-tutors.com) - 744 ms, 0.71 KiB
+Preconnected origins
+preconnect hints help the browser establish a connection earlier in the page load, saving time when the first request for that origin is made. The following are the origins that the page preconnected to.
+Origin
+Source
+https://fonts.googleapis.com/
+head > link
+<link rel="preconnect" href="https://fonts.googleapis.com">
+https://fonts.gstatic.com/
+head > link
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+Preconnect candidates
+Add preconnect hints to your most important origins, but try to use no more than 4
+No additional origins are good candidates for preconnecting
+Use efficient cache lifetimes Est savings of 40 KiB
+A long cache lifetime can speed up repeat visits to your page. Learn more about caching.LCPFCPUnscored
+Request
+Cache TTL
+Transfer Size
+university-tutors.com 1st party
+42 KiB
+/widget.js(sara.university-tutors.com)
+5m
+42 KiB
+/registerSW.js(university-tutors.com)
+7d
+1 KiB
+Optimize DOM size
+LCP breakdown
+3rd parties
+These insights are also available in the Chrome DevTools Performance Panel - record a trace to view more detailed information.
+Diagnostics
+Reduce unused JavaScript Est savings of 285 KiB
+Reduce unused JavaScript and defer loading scripts until they are required to decrease bytes consumed by network activity. Learn how to reduce unused JavaScript.LCPFCPUnscored
+URL
+Transfer Size
+Est Savings
+university-tutors.com 1st party
+663.7 KiB	284.9 KiB
+/assets/vendor-pdf-DzvLepRW.js(university-tutors.com)
+295.3 KiB
+205.8 KiB
+/assets/index-CLTxE_Km.js(university-tutors.com)
+309.1 KiB
+58.2 KiB
+/assets/vendor-react-n5-xqmty.js(university-tutors.com)
+59.3 KiB
+20.9 KiB
+Minify JavaScript Est savings of 7 KiB
+Minifying JavaScript files can reduce payload sizes and script parse time. Learn how to minify JavaScript.LCPFCPUnscored
+URL
+Transfer Size
+Est Savings
+university-tutors.com 1st party
+41.5 KiB	7.4 KiB
+/widget.js(sara.university-tutors.com)
+41.5 KiB
+7.4 KiB
+Avoid long main-thread tasks 5 long tasks found
+More information about the performance of your application. These numbers don't directly affect the Performance score.
+Passed audits (18)
+Show
+94
+Accessibility
+These checks highlight opportunities to improve the accessibility of your web app. Automatic detection can only detect a subset of issues and does not guarantee the accessibility of your web app, so manual testing is also encouraged.
+Best practices
+Touch targets do not have sufficient size or spacing.
+Touch targets with sufficient size and spacing help users who may have difficulty targeting small controls to activate the targets. Learn more about touch targets.
+Failing Elements
+Dr. Clara Stirling — Quantitative Economics & Stats
+<a href="/tutor/dr-clara-stirling" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Liam Kennedy, M.Sc — Applied Calculus & Chemistry
+<a href="/tutor/liam-kennedy" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Liam Kennedy, M.Sc — Applied Calculus & Chemistry
+<a href="/tutor/liam-kennedy" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Dr. Clara Stirling — Quantitative Economics & Stats
+<a href="/tutor/dr-clara-stirling" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+5-Milestone Dissertation Roadmap
+<a href="/blog/mastering-the-undergraduate-dissertation-5-critical-roadmap-mileston…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Scientific Exam Prep & Active Recall
+<a href="/blog/scientific-exam-preparation-cognitive-intervals-and-active-recall-st…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Scientific Exam Prep & Active Recall
+<a href="/blog/scientific-exam-preparation-cognitive-intervals-and-active-recall-st…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+5-Milestone Dissertation Roadmap
+<a href="/blog/mastering-the-undergraduate-dissertation-5-critical-roadmap-mileston…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Turnitin Similarity & AI Ethics Guide
+<a href="/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guide…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Turnitin Similarity & AI Ethics Guide
+<a href="/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guide…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Scientific Exam Prep & Active Recall
+<a href="/blog/scientific-exam-preparation-cognitive-intervals-and-active-recall-st…" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+14 Biology & Genetics Calculators
+<a href="/tools/biology" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+16 Chemistry & Spectroscopy Tools
+<a href="/tools/chemistry" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+16 Chemistry & Spectroscopy Tools
+<a href="/tools/chemistry" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+14 Biology & Genetics Calculators
+<a href="/tools/biology" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Canada Tutoring
+<a href="/online-tutoring-canada" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Ireland Tutoring
+<a href="/online-tutoring-ireland" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Ireland Tutoring
+<a href="/online-tutoring-ireland" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+Canada Tutoring
+<a href="/online-tutoring-canada" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+NZ Tutoring
+<a href="/online-tutoring-new-zealand" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+UAE Tutoring
+<a href="/online-tutoring-uae" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+UAE Tutoring
+<a href="/online-tutoring-uae" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+NZ Tutoring
+<a href="/online-tutoring-new-zealand" class="touch-target-expand inline-block hover:text-orange-700 hover:underline fon…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/online-nachhilfe" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/online-nachhilfe" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/de/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/soutien-universitaire" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/soutien-universitaire" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/fr/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/online-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/online-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/ar/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/es/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/1-on-1-live-tutoring" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/assignment-guidance" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/essay-reference-checks" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+div.bg-[#fffaf5] > ul.space-y-1.5 > li > a.hover:text-terracotta-700
+<a href="/it/services/coursework-track" class="hover:text-terracotta-700 hover:underline transition-colors block cursor-p…">
+Identical links have the same purpose.
+These items highlight common accessibility best practices.
+Contrast
+Background and foreground colors do not have a sufficient contrast ratio.
+Low-contrast text is difficult or impossible for many users to read. Learn how to provide sufficient color contrast.
+Failing Elements
+Explore USA Hub
+<span>
+Explore USA Hub
+<a href="/online-tutoring-usa" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-orange-600 hover:…">
+All
+<button type="button" role="tab" aria-selected="true" class="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-…">
+VETTED UNIVERSITY FACULTY
+<p class="text-xs font-bold uppercase tracking-wider text-orange-600">
+VETTED UNIVERSITY FACULTY Meet Our Verified Subject-Matter Tutors Hover or ta…
+<section aria-label="Meet Our Verified Subject-Matter Tutors" class="py-12 sm:py-16 bg-orange-50/55 border-t border-b border-orange-100/90 over…">
+84 students online DE FR AR ES | My Account Earn $2000 🇺🇸 Studying in the Unite…
+<div class="flex flex-col min-h-screen bg-gray-50 text-gray-800 relative overflow-x-cl…" id="university-tutors-root">
+GENERAL
+<span class="text-[10px] font-bold uppercase tracking-wider text-orange-600 block trunc…">
+GENERAL Chloe Tremblay McGill University - M.A, Organizational Psychology Spec…
+<article aria-hidden="false" class="w-72 sm:w-80 shrink-0 bg-white rounded-2xl border border-orange-200/80 p-5…">
+Match →
+<a href="/get-a-quote" tabindex="0" class="text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors">
+GENERAL Chloe Tremblay McGill University - M.A, Organizational Psychology Spec…
+<article aria-hidden="false" class="w-72 sm:w-80 shrink-0 bg-white rounded-2xl border border-orange-200/80 p-5…">
+These are opportunities to improve the legibility of your content.
+Additional items to manually check (10)
+Show
+These items address areas which an automated testing tool cannot cover. Learn more in our guide on conducting an accessibility review.
+Passed audits (28)
+Show
+Not applicable (33)
+Show
+96
+Best Practices
+Browser Compatibility
+Baseline Features
+General
+Browser errors were logged to the console
+Missing source maps for large first-party JavaScript
+Trust and Safety
+Ensure CSP is effective against XSS attacks
+Use a strong HSTS policy
+Ensure proper origin isolation with COOP
+Mitigate clickjacking with XFO or CSP
+Mitigate DOM-based XSS with Trusted Types
+Passed audits (11)
+Show
+Not applicable (2)
+Show
+100
+SEO
+These checks ensure that your page is following basic search engine optimization advice. There are many additional factors Lighthouse does not score here that may affect your search ranking, including performance on Core Web Vitals. Learn more about Google Search Essentials.
+Additional items to manually check (1)
+Hide
+Structured data is valid
+Run these additional validators on your site to check additional SEO best practices.
+Passed audits (10)
+Show
+3/4
+Agentic Browsing
+These checks ensure high-quality, browsable websites for AI agents and validate the correctness of WebMCP integrations. This category is still under development and subject to change.
+Cumulative Layout Shift 0.106
+Cumulative Layout Shift measures the movement of visible elements within the viewport. Learn more about the Cumulative Layout Shift metric.

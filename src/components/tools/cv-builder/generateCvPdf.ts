@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import {
   CvCustomSection,
   CvDocumentData,
@@ -40,7 +39,8 @@ function splitBullets(multiline: string): string[] {
  * with exact Europass / custom accent colors, inline **bold** spans, optional photo,
  * and dynamic custom sections—triggering an immediate .pdf file download.
  */
-export function generateCvPdf(data: CvDocumentData): string {
+export async function generateCvPdf(data: CvDocumentData): Promise<string> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = 210;
   const pageHeight = 297;

@@ -426,7 +426,7 @@ export function renderBlogStudioMarkdown(markdownText: string, depth = 0): React
           <p
             key={`sp-${depth}-${i}`}
             style={safeStyle}
-            className="text-slate-700 leading-relaxed mb-4 text-[15px]"
+            className="text-slate-700 leading-relaxed mb-4 text-[15px] text-justify hyphens-auto"
           >
             {parseInlineMarkdown(innerContent)}
           </p>
@@ -469,7 +469,7 @@ export function renderBlogStudioMarkdown(markdownText: string, depth = 0): React
           <p
             key={`mp-${depth}-${i}`}
             style={safeStyle}
-            className="text-slate-700 leading-relaxed mb-4 text-[15px]"
+            className="text-slate-700 leading-relaxed mb-4 text-[15px] text-justify hyphens-auto"
           >
             {parseInlineMarkdown(innerText)}
           </p>
@@ -750,7 +750,7 @@ export function renderBlogStudioMarkdown(markdownText: string, depth = 0): React
       i++;
     }
     elements.push(
-      <p key={`p-${depth}-${i}`} className="text-slate-700 leading-relaxed mb-4 text-[15px]">
+      <p key={`p-${depth}-${i}`} className="text-slate-700 leading-relaxed mb-4 text-[15px] text-justify hyphens-auto">
         {parseInlineMarkdown(paraLines.join(' '))}
       </p>
     );
