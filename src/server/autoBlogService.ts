@@ -718,6 +718,19 @@ export async function updateAutoBlogSettings(
   };
   writeFallbackStore(uploadsDir, fallback);
 
+  // If the admin raised the daily limit above today's count (or re-enabled auto-schedule),
+  // clear any stale "Daily limit reached" status immediately so the UI & scheduler resume cleanly.
+  if (
+    nextRules.autoScheduleEnabled &&
+    !schedulerState.runningNow &&
+    current.generatedToday < nextLimit &&
+    (schedulerState.lastStatus === 'skipped' || /daily limit reached/i.test(schedulerState.lastMessage))
+  ) {
+    schedulerState.lastStatus = 'idle';
+    schedulerState.lastMessage = `Daily limit updated (${current.generatedToday}/${nextLimit}) — ready for next scheduled run.`;
+    schedulerState.nextPlannedAtMs = Date.now() + 60_000;
+  }
+
   return getAutoBlogSettings(uploadsDir);
 }
 

@@ -248,11 +248,13 @@ export default function AdminAutoBlogPanel({
       if (data.counts) setCounts(data.counts);
       if (data.settings) {
         setSettings(data.settings);
-        setDailyLimitDraft(String(data.settings.dailyPostLimit ?? 3));
-        setRulesDraft({
-          ...DEFAULT_EDITORIAL_RULES,
-          ...(data.settings.editorialRules || {}),
-        });
+        if (!silent) {
+          setDailyLimitDraft(String(data.settings.dailyPostLimit ?? 3));
+          setRulesDraft({
+            ...DEFAULT_EDITORIAL_RULES,
+            ...(data.settings.editorialRules || {}),
+          });
+        }
       }
     } catch (err: any) {
       setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
@@ -397,7 +399,7 @@ export default function AdminAutoBlogPanel({
     setIsSavingSettings(true);
     try {
       const res = await apiFetch('/api/admin/auto-blog/settings', {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ autoBlogMode: nextMode }),
@@ -427,7 +429,7 @@ export default function AdminAutoBlogPanel({
     setIsSavingSettings(true);
     try {
       const res = await apiFetch('/api/admin/auto-blog/settings', {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dailyPostLimit: parsed }),
@@ -460,7 +462,7 @@ export default function AdminAutoBlogPanel({
     setIsSavingSettings(true);
     try {
       const res = await apiFetch('/api/admin/auto-blog/settings', {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ editorialRules: baseRules }),
@@ -507,7 +509,7 @@ export default function AdminAutoBlogPanel({
     setIsSavingSettings(true);
     try {
       const res = await apiFetch('/api/admin/auto-blog/settings', {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ editorialRules: payload }),
@@ -584,7 +586,7 @@ export default function AdminAutoBlogPanel({
     try {
       const nextPriority = item.priority + delta;
       const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(item.id)}`, {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ priority: nextPriority }),
@@ -600,7 +602,7 @@ export default function AdminAutoBlogPanel({
   const handleRetryRow = async (item: QueueItem) => {
     try {
       const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(item.id)}`, {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'PENDING' }),
@@ -653,7 +655,7 @@ export default function AdminAutoBlogPanel({
     setIsSavingEdit(true);
     try {
       const res = await apiFetch(`/api/admin/auto-blog/queue/${encodeURIComponent(editingRow.id)}`, {
-        method: 'PATCH',
+        method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -875,15 +877,21 @@ export default function AdminAutoBlogPanel({
                   max={50}
                   value={dailyLimitDraft}
                   onChange={(e) => setDailyLimitDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveDailyLimit();
+                    }
+                  }}
                   className="w-16 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-[#F97316]"
                 />
                 <button
                   type="button"
                   disabled={isSavingSettings}
                   onClick={() => void handleSaveDailyLimit()}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-60 border border-slate-600 text-xs font-semibold text-white cursor-pointer"
                 >
-                  Save
+                  {isSavingSettings ? 'Saving...' : 'Save'}
                 </button>
               </div>
             </div>

@@ -1070,7 +1070,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
 
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
       'Content-Type, Authorization, X-Requested-With, X-Auth-Token, Cache-Control, Pragma, Expires'
@@ -10623,8 +10623,8 @@ How would you like to begin working through this?`;
     }
   });
 
-  // PATCH /api/admin/auto-blog/queue/:id - Edit row, bump priority, or reset FAILED to PENDING
-  app.patch('/api/admin/auto-blog/queue/:id', requirePermission('blog'), async (req, res) => {
+  // PATCH/PUT /api/admin/auto-blog/queue/:id - Edit row, bump priority, or reset FAILED to PENDING
+  const handleUpdateAutoBlogQueueRow = async (req: express.Request, res: express.Response) => {
     try {
       const id = String(req.params.id || '').trim();
       if (!id) {
@@ -10638,7 +10638,9 @@ How would you like to begin working through this?`;
     } catch (err: any) {
       return res.status(400).json({ success: false, error: err?.message || 'Failed to update queue row.' });
     }
-  });
+  };
+  app.patch('/api/admin/auto-blog/queue/:id', requirePermission('blog'), handleUpdateAutoBlogQueueRow);
+  app.put('/api/admin/auto-blog/queue/:id', requirePermission('blog'), handleUpdateAutoBlogQueueRow);
 
   // DELETE /api/admin/auto-blog/queue/:id - Delete a queue row
   app.delete('/api/admin/auto-blog/queue/:id', requirePermission('blog'), async (req, res) => {
@@ -10664,8 +10666,8 @@ How would you like to begin working through this?`;
     }
   });
 
-  // PATCH /api/admin/auto-blog/settings - Toggle DRAFT vs PUBLISHED, update DAILY_POST_LIMIT & editorial/linking rules
-  app.patch('/api/admin/auto-blog/settings', requirePermission('blog'), async (req, res) => {
+  // PATCH/PUT /api/admin/auto-blog/settings - Toggle DRAFT vs PUBLISHED, update DAILY_POST_LIMIT & editorial/linking rules
+  const handleUpdateAutoBlogSettings = async (req: express.Request, res: express.Response) => {
     try {
       const user = (req as any).user;
       const { autoBlogMode, dailyPostLimit, editorialRules } = req.body || {};
@@ -10686,7 +10688,9 @@ How would you like to begin working through this?`;
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Failed to save settings.' });
     }
-  });
+  };
+  app.patch('/api/admin/auto-blog/settings', requirePermission('blog'), handleUpdateAutoBlogSettings);
+  app.put('/api/admin/auto-blog/settings', requirePermission('blog'), handleUpdateAutoBlogSettings);
 
   // POST /api/admin/auto-blog/generate-now - Manual "Generate Now (Test 1)" trigger from Admin UI
   app.post('/api/admin/auto-blog/generate-now', requirePermission('blog'), async (req, res) => {
