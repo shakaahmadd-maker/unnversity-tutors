@@ -1465,10 +1465,53 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         4
       );
 
-      const shortTailKws = parseKeywordCsv(matchedBlog.shortTailKeywords);
-      const longTailKws = parseKeywordCsv(matchedBlog.longTailKeywords);
-      const lsiKws = parseKeywordCsv(matchedBlog.lsiKeywords);
-      const nlpEntitiesList = parseKeywordCsv(matchedBlog.nlpEntities);
+      const rawShortTailKws = parseKeywordCsv(matchedBlog.shortTailKeywords);
+      const rawLongTailKws = parseKeywordCsv(matchedBlog.longTailKeywords);
+      const rawLsiKws = parseKeywordCsv(matchedBlog.lsiKeywords);
+      const rawNlpEntitiesList = parseKeywordCsv(matchedBlog.nlpEntities);
+      const ssrTopic = String(matchedBlog.focusKeyword || matchedBlog.title || '').trim();
+      const ssrCat = String(matchedBlog.category || 'Academic Guides').trim();
+      const ssrTags = Array.isArray(matchedBlog.tags)
+        ? matchedBlog.tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+        : [];
+      const shortTailKws =
+        rawShortTailKws.length > 0
+          ? rawShortTailKws
+          : Array.from(new Set([...(ssrTopic ? [ssrTopic] : []), ...ssrTags, ssrCat, 'university study guide'])).slice(0, 5);
+      const longTailKws =
+        rawLongTailKws.length > 0
+          ? rawLongTailKws
+          : ssrTopic
+            ? [
+                `how to succeed in ${ssrTopic}`,
+                `${ssrTopic} step-by-step study guide`,
+                `${ssrTopic} rubric and exam preparation tips`,
+              ]
+            : [];
+      const lsiKws =
+        rawLsiKws.length > 0
+          ? rawLsiKws
+          : [
+              'grading rubric alignment',
+              'academic integrity standards',
+              'APA 7th citations',
+              'weekly coursework milestones',
+              'structured study workflow',
+              '1-on-1 academic tutoring',
+            ];
+      const nlpEntitiesList =
+        rawNlpEntitiesList.length > 0
+          ? rawNlpEntitiesList
+          : Array.from(
+              new Set([
+                ssrCat,
+                'Higher Education',
+                'Grading Rubric',
+                'Grade Point Average (GPA)',
+                'Academic Integrity',
+                'Distance Education',
+              ])
+            ).slice(0, 6);
       const allMetaKeywords = Array.from(
         new Set([
           ...(matchedBlog.focusKeyword ? [matchedBlog.focusKeyword] : []),

@@ -60,6 +60,8 @@ export interface AutoBlogEditorialRules {
   linkCountryPages: boolean;
   linkRelatedBlogs: boolean;
   customInstructions: string;
+  autoScheduleEnabled: boolean;
+  scheduleIntervalMinutes: number;
 }
 
 export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
@@ -75,7 +77,21 @@ export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
   linkCountryPages: true,
   linkRelatedBlogs: true,
   customInstructions: '',
+  autoScheduleEnabled: true,
+  scheduleIntervalMinutes: 60,
 };
+
+export interface AutoBlogSchedulerStatus {
+  started: boolean;
+  enabled: boolean;
+  intervalMinutes: number;
+  runningNow: boolean;
+  geminiKeyConfigured: boolean;
+  lastRunAt: string | null;
+  lastStatus: 'idle' | 'published' | 'drafted' | 'skipped' | 'error';
+  lastMessage: string;
+  nextRunAt: string | null;
+}
 
 export interface AutoBlogSettingsRecord {
   autoBlogMode: AutoBlogMode;
@@ -85,6 +101,7 @@ export interface AutoBlogSettingsRecord {
   generatedToday: number;
   cronConfigured: boolean;
   aiImageModelConfigured: boolean;
+  scheduler: AutoBlogSchedulerStatus;
 }
 
 export interface KeywordImportInputRow {
@@ -121,6 +138,16 @@ export interface AutoBlogGenerationResult {
   error?: string;
 }
 
+export interface GraphicalBlogCover {
+  id: string;
+  url: string;
+  label: string;
+  category: string;
+  tags: string[];
+  source: 'builtin' | 'custom';
+  createdAt?: string;
+}
+
 interface GeneratedArticlePayload {
   title: string;
   seoTitle: string;
@@ -130,8 +157,12 @@ interface GeneratedArticlePayload {
   category: string;
   readTime: string;
   tags: string[];
+  shortTailKeywords: string[];
+  longTailKeywords: string[];
+  lsiKeywords: string[];
+  nlpEntities: string[];
   content: string;
-  imagePrompt: string;
+  imagePrompt?: string;
 }
 
 interface VerifiedInternalLink {
@@ -216,6 +247,13 @@ export function normalizeEditorialRules(raw?: unknown): AutoBlogEditorialRules {
       ? obj.customInstructions.trim().slice(0, 1200)
       : DEFAULT_EDITORIAL_RULES.customInstructions;
 
+  const scheduleIntervalMinutes = parseIntClamped(
+    obj.scheduleIntervalMinutes,
+    DEFAULT_EDITORIAL_RULES.scheduleIntervalMinutes,
+    10,
+    1440
+  );
+
   return {
     minInternalLinks: minLinks,
     maxInternalLinks: maxLinks,
@@ -229,6 +267,8 @@ export function normalizeEditorialRules(raw?: unknown): AutoBlogEditorialRules {
     linkCountryPages: parseBool(obj.linkCountryPages, DEFAULT_EDITORIAL_RULES.linkCountryPages),
     linkRelatedBlogs: parseBool(obj.linkRelatedBlogs, DEFAULT_EDITORIAL_RULES.linkRelatedBlogs),
     customInstructions,
+    autoScheduleEnabled: parseBool(obj.autoScheduleEnabled, DEFAULT_EDITORIAL_RULES.autoScheduleEnabled),
+    scheduleIntervalMinutes,
   };
 }
 
@@ -550,9 +590,8 @@ async function countGeneratedToday(uploadsDir: string): Promise<number> {
 export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogSettingsRecord> {
   const generatedToday = await countGeneratedToday(uploadsDir);
   const cronConfigured = Boolean((process.env.CRON_SECRET || '').trim());
-  const aiImageModelConfigured = Boolean(
-    (process.env.AUTO_BLOG_IMAGE_MODEL || '').trim() && (process.env.GEMINI_API_KEY || '').trim()
-  );
+  // Paid AI cover image generation is disabled; auto-blog uses the $0 graphical cover library.
+  const aiImageModelConfigured = false;
 
   if (isDbConnected() && db) {
     try {
@@ -562,14 +601,16 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
         'Read auto-blog settings'
       );
       if (rows.length > 0) {
+        const rules = normalizeEditorialRules(rows[0].editorialRules);
         return {
           autoBlogMode: rows[0].autoBlogMode === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
           dailyPostLimit: Math.max(1, Math.min(50, rows[0].dailyPostLimit || 3)),
-          editorialRules: normalizeEditorialRules(rows[0].editorialRules),
+          editorialRules: rules,
           updatedAt: rows[0].updatedAt,
           generatedToday,
           cronConfigured,
           aiImageModelConfigured,
+          scheduler: buildSchedulerStatusSnapshot(rules),
         };
       }
       const now = new Date().toISOString();
@@ -581,14 +622,16 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
         updatedAt: now,
       };
       await db.insert(autoBlogSettings).values(defaults).onConflictDoNothing();
+      const defaultRules = { ...DEFAULT_EDITORIAL_RULES };
       return {
         autoBlogMode: defaults.autoBlogMode,
         dailyPostLimit: defaults.dailyPostLimit,
-        editorialRules: { ...DEFAULT_EDITORIAL_RULES },
+        editorialRules: defaultRules,
         updatedAt: defaults.updatedAt,
         generatedToday,
         cronConfigured,
         aiImageModelConfigured,
+        scheduler: buildSchedulerStatusSnapshot(defaultRules),
       };
     } catch (err: any) {
       console.warn('[AutoBlog] Notice reading settings from DB:', err?.message || err);
@@ -596,14 +639,16 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
   }
 
   const fallback = readFallbackStore(uploadsDir);
+  const fallbackRules = normalizeEditorialRules(fallback.settings.editorialRules);
   return {
     autoBlogMode: fallback.settings.autoBlogMode,
     dailyPostLimit: fallback.settings.dailyPostLimit,
-    editorialRules: normalizeEditorialRules(fallback.settings.editorialRules),
+    editorialRules: fallbackRules,
     updatedAt: fallback.settings.updatedAt,
     generatedToday,
     cronConfigured,
     aiImageModelConfigured,
+    scheduler: buildSchedulerStatusSnapshot(fallbackRules),
   };
 }
 
@@ -1338,134 +1383,540 @@ function enforceVerifiedInternalLinks(
   return sanitized;
 }
 
-/**
- * Generates a crisp 1200x630 2D flat editorial geometric vector PNG (no text overlay)
- * using brand colors (#F97316 orange, #1B2432 navy, warm cream) and writes it strictly
- * inside ${uploadsDir}/blogs/.
- */
-async function generateEditorialCoverPng(
-  uploadsDir: string,
-  slug: string,
-  seedText: string
-): Promise<string> {
-  const blogsDir = path.resolve(uploadsDir, 'blogs');
-  fs.mkdirSync(blogsDir, { recursive: true });
+export const BUILTIN_GRAPHICAL_COVERS: GraphicalBlogCover[] = [
+  // Core Homework, Coursework, Assignments & Exam Deliverables
+  {
+    id: 'builtin-homework-help',
+    url: '/images/blog-covers/homework-help.webp',
+    label: 'Homework Help & Problem Solving',
+    category: 'Homework Help',
+    tags: ['homework', 'homework help', 'daily homework', 'problem set', 'worksheet', 'exercises', 'practice problems', 'study desk', 'math homework', 'weekly homework', 'solutions'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-coursework-help',
+    url: '/images/blog-covers/coursework-help.webp',
+    label: 'Coursework Help & Weekly Modules',
+    category: 'Coursework Help',
+    tags: ['coursework', 'coursework help', 'module', 'weekly modules', 'curriculum', 'semester', 'term work', 'syllabus', 'roadmap', 'credit', 'coursework track'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-assignments-help',
+    url: '/images/blog-covers/assignments-help.webp',
+    label: 'Assignments & Rubric Breakdown',
+    category: 'Assignments',
+    tags: ['assignment', 'assignments', 'assignment help', 'rubric', 'grading rubric', 'submission', 'deliverable', 'checklist', 'brief', 'prompt', 'deadline'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-midterm-exams',
+    url: '/images/blog-covers/midterm-exams.webp',
+    label: 'Midterms & Mid-Semester Exams',
+    category: 'Midterm Exams',
+    tags: ['midterm', 'midterms', 'mid-term', 'mid term', 'mids', 'midterm exam', 'midterm exams', 'midterm exam preparation', 'midterm prep', 'midterm preparation', 'midterm review', 'midterm study', 'midterm tips', 'study guide', 'cramming', 'practice test'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-final-exams',
+    url: '/images/blog-covers/final-exams.webp',
+    label: 'Final Exams & Comprehensive Review',
+    category: 'Final Exams',
+    tags: ['final', 'finals', 'final exam', 'final exams', 'final exam preparation', 'final exam prep', 'comprehensive exam', 'end of term', 'semester exam', 'finals week', 'revision', 'past papers'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-quizzes-assessments',
+    url: '/images/blog-covers/quizzes-assessments.webp',
+    label: 'Quizzes & Online Assessments',
+    category: 'Quizzes & Tests',
+    tags: ['quiz', 'quizzes', 'quiziz', 'mcq', 'multiple choice', 'online quiz', 'timed quiz', 'weekly quiz', 'assessment', 'short test', 'blackboard quiz', 'canvas quiz'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-proctored-exams',
+    url: '/images/blog-covers/proctored-exams.webp',
+    label: 'Proctored Exams & Secure Testing',
+    category: 'Proctored Exams',
+    tags: ['proctored', 'proctored exam', 'proctored exams', 'proctored exam preparation', 'proctorio', 'proctoru', 'honorlock', 'examity', 'respondus', 'lockdown browser', 'webcam exam', 'online exam', 'remote proctoring'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-exam-prep-tutoring',
+    url: '/images/blog-covers/exam-prep-tutoring.webp',
+    label: 'Exam Prep & 1-on-1 Tutoring',
+    category: 'Exam Preparation',
+    tags: ['exam', 'exams', 'exam prep', 'tutor', 'tutoring', 'test prep', 'recall', 'flashcards', 'study', 'coaching', 'mentor', 'live', '1-on-1'],
+    source: 'builtin',
+  },
+  // Writing, Editing, Research & Academic Formats
+  {
+    id: 'builtin-essay-writing',
+    url: '/images/blog-covers/essay-writing.webp',
+    label: 'Essay Writing & Thesis Structure',
+    category: 'Essay Writing',
+    tags: ['essay', 'essays', 'essay writing', 'writing', 'argumentative essay', 'persuasive essay', 'analytical essay', 'thesis statement', 'outline', 'drafting', 'paragraph'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-academic-writing',
+    url: '/images/blog-covers/academic-writing.webp',
+    label: 'Academic Writing & Citations (APA/MLA)',
+    category: 'Academic Writing',
+    tags: ['apa', 'mla', 'harvard', 'chicago', 'citation', 'citations', 'reference', 'references', 'bibliography', 'academic writing', 'paper', 'term paper', 'formatting'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-proofreading-editing',
+    url: '/images/blog-covers/proofreading-editing.webp',
+    label: 'Proofreading, Editing & Plagiarism Checks',
+    category: 'Editing & Integrity',
+    tags: ['proofreading', 'editing', 'grammar', 'plagiarism', 'turnitin', 'originality', 'paraphrasing', 'revising', 'clarity', 'academic integrity', 'reference check'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-research-dissertation',
+    url: '/images/blog-covers/research-dissertation.webp',
+    label: 'Research Papers, Thesis & Dissertations',
+    category: 'Research & Methodology',
+    tags: ['dissertation', 'thesis', 'literature review', 'literature', 'methodology', 'research', 'research paper', 'qualitative', 'quantitative', 'hypothesis', 'journal', 'peer-reviewed', 'proposal'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-case-study-analysis',
+    url: '/images/blog-covers/case-study-analysis.webp',
+    label: 'Case Studies & Analytical Reports',
+    category: 'Case Studies',
+    tags: ['case study', 'case studies', 'swot', 'pestle', 'business report', 'analytical report', 'executive summary', 'recommendation', 'analysis', 'evaluation'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-lab-reports',
+    url: '/images/blog-covers/lab-reports.webp',
+    label: 'Lab Reports & Scientific Experiments',
+    category: 'Lab Reports',
+    tags: ['lab report', 'lab reports', 'laboratory', 'experiment', 'titration', 'microscopy', 'results section', 'discussion section', 'scientific method', 'abstract', 'chemistry lab', 'biology lab'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-presentations-slides',
+    url: '/images/blog-covers/presentations-slides.webp',
+    label: 'Presentations, Pitch Decks & Speeches',
+    category: 'Presentations',
+    tags: ['presentation', 'presentations', 'powerpoint', 'slides', 'pitch deck', 'speech', 'speaker notes', 'oral defense', 'poster presentation', 'visuals'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-discussion-boards',
+    url: '/images/blog-covers/discussion-boards.webp',
+    label: 'Discussion Boards & Weekly Forum Posts',
+    category: 'Discussion Boards',
+    tags: ['discussion', 'discussion board', 'discussion post', 'peer response', 'forum', 'weekly post', 'blackboard discussion', 'canvas discussion', 'participation'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-capstone-projects',
+    url: '/images/blog-covers/capstone-projects.webp',
+    label: 'Capstone Projects & Senior Portfolios',
+    category: 'Capstone Projects',
+    tags: ['capstone', 'capstone project', 'final project', 'senior project', 'portfolio', 'milestone', 'culminating', 'practicum', 'applied project'],
+    source: 'builtin',
+  },
+  // Online Classes, Universities & Working Students
+  {
+    id: 'builtin-online-class-support',
+    url: '/images/blog-covers/online-class-support.webp',
+    label: 'Online Class Support & Study Coaching',
+    category: 'Online Classes',
+    tags: ['online class', 'online classes', 'online course', 'virtual class', 'canvas', 'blackboard', 'brightspace', 'd2l', 'moodle', 'lms', 'class help', 'weekly class'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-working-students',
+    url: '/images/blog-covers/working-students.webp',
+    label: 'Working Students & Time Management',
+    category: 'Study Productivity',
+    tags: ['working', 'working student', 'schedule', 'time management', 'balance', 'full-time', 'planner', 'productivity', 'adult learner', 'burnout', 'asynchronous'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-university-campus',
+    url: '/images/blog-covers/university-campus.webp',
+    label: 'University Hubs & Campus Guides',
+    category: 'University Guides',
+    tags: ['university', 'phoenix', 'uopx', 'capella', 'wgu', 'snhu', 'massey', 'college', 'campus', 'degree', 'admission', 'portal', 'undergraduate', 'graduate'],
+    source: 'builtin',
+  },
+  // High-Demand Academic Subjects
+  {
+    id: 'builtin-stem-math-science',
+    url: '/images/blog-covers/stem-math-science.webp',
+    label: 'Math, Calculus, Physics & Sciences',
+    category: 'STEM & Science',
+    tags: ['math', 'mathematics', 'calculus', 'algebra', 'trigonometry', 'physics', 'chemistry', 'biology', 'genetics', 'stem', 'equation', 'science', 'biotechnology'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-statistics-data',
+    url: '/images/blog-covers/statistics-data.webp',
+    label: 'Statistics, SPSS & Data Analysis',
+    category: 'Statistics & Data',
+    tags: ['statistics', 'spss', 'r studio', 'stata', 'regression', 'anova', 't-test', 'probability', 'hypothesis testing', 'p-value', 'data analysis', 'excel', 'chi-square'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-coding-cs',
+    url: '/images/blog-covers/coding-cs.webp',
+    label: 'Coding, Python & Computer Science',
+    category: 'Computer Science',
+    tags: ['python', 'java', 'javascript', 'typescript', 'c++', 'coding', 'programming', 'computer science', 'algorithm', 'sql', 'database', 'software', 'machine learning', 'cybersecurity', 'debugging'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-nursing-healthcare',
+    url: '/images/blog-covers/nursing-healthcare.webp',
+    label: 'Nursing, Care Plans & Healthcare',
+    category: 'Nursing & Health',
+    tags: ['nursing', 'bsn', 'msn', 'dnp', 'nclex', 'soap note', 'care plan', 'clinical', 'pharmacology', 'anatomy', 'physiology', 'healthcare', 'public health', 'picot', 'shadow health'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-business-leadership',
+    url: '/images/blog-covers/business-leadership.webp',
+    label: 'Business, MBA & Leadership',
+    category: 'Business & Leadership',
+    tags: ['business', 'mba', 'leadership', 'ldr', 'marketing', 'management', 'strategy', 'corporate', 'organizational', 'executive', 'human resources', 'supply chain', 'entrepreneurship'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-accounting-finance',
+    url: '/images/blog-covers/accounting-finance.webp',
+    label: 'Accounting, Finance & Corporate Valuation',
+    category: 'Accounting & Finance',
+    tags: ['accounting', 'finance', 'financial', 'balance sheet', 'income statement', 'cash flow', 'gaap', 'ifrs', 'audit', 'taxation', 'cost accounting', 'corporate finance', 'npv', 'irr'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-economics-markets',
+    url: '/images/blog-covers/economics-markets.webp',
+    label: 'Economics, Micro & Macroeconomics',
+    category: 'Economics',
+    tags: ['economics', 'microeconomics', 'macroeconomics', 'supply and demand', 'gdp', 'inflation', 'monetary policy', 'fiscal policy', 'econometrics', 'elasticity', 'market'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-engineering-mechanics',
+    url: '/images/blog-covers/engineering-mechanics.webp',
+    label: 'Engineering, Mechanics & CAD',
+    category: 'Engineering',
+    tags: ['engineering', 'mechanical', 'civil', 'electrical', 'thermodynamics', 'statics', 'dynamics', 'fluid mechanics', 'matlab', 'cad', 'circuit', 'materials'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-law-legal-studies',
+    url: '/images/blog-covers/law-legal-studies.webp',
+    label: 'Law, IRAC Briefs & Legal Studies',
+    category: 'Law & Legal',
+    tags: ['law', 'legal', 'irac', 'case brief', 'contract law', 'tort', 'criminal justice', 'constitutional', 'oscola', 'jurisprudence', 'statute', 'compliance'],
+    source: 'builtin',
+  },
+  {
+    id: 'builtin-psychology-sociology',
+    url: '/images/blog-covers/psychology-sociology.webp',
+    label: 'Psychology, Sociology & Humanities',
+    category: 'Psychology & Social Sciences',
+    tags: ['psychology', 'sociology', 'behavioral', 'cognitive', 'counseling', 'mental health', 'social work', 'anthropology', 'history', 'philosophy', 'humanities', 'education'],
+    source: 'builtin',
+  },
+];
 
-  const safeSlug = sanitizeSlug(slug).slice(0, 60);
-  const fileName = `autoblog-${safeSlug}-${Date.now()}.png`;
-  const targetPath = path.resolve(blogsDir, fileName);
-  if (!targetPath.startsWith(blogsDir + path.sep)) {
-    throw new Error('Resolved cover image path escaped blogs directory.');
+interface CustomCoverManifestEntry {
+  id: string;
+  fileName: string;
+  label: string;
+  category: string;
+  tags: string[];
+  createdAt: string;
+}
+
+function getCoverLibraryDir(uploadsDir: string): string {
+  const dir = path.resolve(uploadsDir, 'blogs', 'library');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function getCoverManifestPath(uploadsDir: string): string {
+  return path.resolve(getCoverLibraryDir(uploadsDir), 'manifest.json');
+}
+
+function readCustomCoverManifest(uploadsDir: string): CustomCoverManifestEntry[] {
+  const manifestPath = getCoverManifestPath(uploadsDir);
+  if (!fs.existsSync(manifestPath)) return [];
+  try {
+    const raw = fs.readFileSync(manifestPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry) => entry && typeof entry.fileName === 'string' && entry.fileName.trim())
+      .map((entry) => ({
+        id: String(entry.id || entry.fileName).trim(),
+        fileName: path.basename(String(entry.fileName).trim()),
+        label: String(entry.label || 'Custom Blog Cover').trim().slice(0, 80),
+        category: String(entry.category || 'Custom Graphic').trim().slice(0, 60),
+        tags: Array.isArray(entry.tags)
+          ? entry.tags.map((t: unknown) => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 20)
+          : [],
+        createdAt: String(entry.createdAt || new Date().toISOString()),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function writeCustomCoverManifest(uploadsDir: string, entries: CustomCoverManifestEntry[]): void {
+  const manifestPath = getCoverManifestPath(uploadsDir);
+  fs.writeFileSync(manifestPath, JSON.stringify(entries, null, 2), 'utf8');
+}
+
+export function listGraphicalBlogCovers(uploadsDir: string): GraphicalBlogCover[] {
+  const libraryDir = getCoverLibraryDir(uploadsDir);
+  const manifestEntries = readCustomCoverManifest(uploadsDir);
+  const manifestByFile = new Map(manifestEntries.map((entry) => [entry.fileName, entry]));
+
+  const customCovers: GraphicalBlogCover[] = [];
+  const allowedExts = new Set(['.webp', '.png', '.jpg', '.jpeg', '.avif']);
+
+  try {
+    const files = fs.readdirSync(libraryDir);
+    for (const file of files) {
+      const ext = path.extname(file).toLowerCase();
+      if (!allowedExts.has(ext)) continue;
+      const fullPath = path.resolve(libraryDir, file);
+      if (!fullPath.startsWith(libraryDir + path.sep)) continue;
+      if (!fs.existsSync(fullPath)) continue;
+
+      const meta = manifestByFile.get(file);
+      const fallbackLabel = file
+        .replace(/\.[^.]+$/, '')
+        .replace(/^cover-/, '')
+        .replace(/-\d+$/, '')
+        .replace(/[-_]+/g, ' ')
+        .trim();
+
+      customCovers.push({
+        id: meta?.id || `custom-${file}`,
+        url: `/uploads/blogs/library/${encodeURIComponent(file)}`,
+        label: meta?.label || (fallbackLabel ? fallbackLabel.replace(/\b\w/g, (c) => c.toUpperCase()) : 'Custom Graphic'),
+        category: meta?.category || 'Custom Graphic',
+        tags: meta?.tags || fallbackLabel.toLowerCase().split(/\s+/).filter((t) => t.length >= 2),
+        source: 'custom',
+        createdAt: meta?.createdAt,
+      });
+    }
+  } catch (err: any) {
+    console.warn('[AutoBlog] Notice reading custom cover library:', err?.message || err);
   }
 
-  const hash = crypto.createHash('sha256').update(seedText || slug).digest();
-  const variant = hash[0] % 4;
-  const cx1 = 220 + (hash[1] % 220);
-  const cy1 = 140 + (hash[2] % 180);
-  const cx2 = 760 + (hash[3] % 240);
-  const cy2 = 240 + (hash[4] % 220);
-  const accentOffset = (hash[5] % 90) - 45;
+  customCovers.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return [...customCovers, ...BUILTIN_GRAPHICAL_COVERS];
+}
 
-  const palettes = [
-    { bg: '#1B2432', surface: '#253247', primary: '#F97316', secondary: '#FB923C', light: '#FFF7ED', mint: '#38BDF8' },
-    { bg: '#FFF7ED', surface: '#FFEDD5', primary: '#F97316', secondary: '#1B2432', light: '#FFFFFF', mint: '#EA580C' },
-    { bg: '#1B2432', surface: '#2A3950', primary: '#EA580C', secondary: '#FDBA74', light: '#FFF7ED', mint: '#F97316' },
-    { bg: '#F8FAFC', surface: '#E2E8F0', primary: '#F97316', secondary: '#1B2432', light: '#FFFFFF', mint: '#FB923C' },
-  ];
-  const p = palettes[variant];
+export async function saveCustomGraphicalCover(
+  uploadsDir: string,
+  params: {
+    buffer: Buffer;
+    originalName: string;
+    label?: string;
+    category?: string;
+    tags?: string;
+  }
+): Promise<GraphicalBlogCover> {
+  const libraryDir = getCoverLibraryDir(uploadsDir);
+  const baseName = path
+    .basename(params.originalName || 'cover', path.extname(params.originalName || ''))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'graphic';
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-    <rect width="1200" height="630" fill="${p.bg}" />
-    <circle cx="${cx2}" cy="${cy2}" r="260" fill="${p.surface}" opacity="0.92" />
-    <circle cx="${cx1}" cy="${cy1}" r="175" fill="${p.primary}" opacity="0.16" />
-    <rect x="92" y="94" width="430" height="442" rx="34" fill="${p.surface}" />
-    <rect x="136" y="148" width="210" height="24" rx="12" fill="${p.primary}" />
-    <rect x="136" y="198" width="340" height="16" rx="8" fill="${p.light}" opacity="0.82" />
-    <rect x="136" y="232" width="290" height="16" rx="8" fill="${p.light}" opacity="0.55" />
-    <rect x="136" y="266" width="318" height="16" rx="8" fill="${p.light}" opacity="0.4" />
-    <rect x="136" y="330" width="152" height="152" rx="22" fill="${p.primary}" opacity="0.92" />
-    <rect x="312" y="330" width="164" height="66" rx="16" fill="${p.light}" opacity="0.9" />
-    <rect x="312" y="416" width="164" height="66" rx="16" fill="${p.secondary}" opacity="0.85" />
-    <g transform="translate(${610 + accentOffset}, 106)">
-      <rect x="0" y="0" width="470" height="418" rx="36" fill="${p.light}" opacity="0.96" />
-      <rect x="44" y="46" width="130" height="130" rx="28" fill="${p.primary}" />
-      <circle cx="109" cy="111" r="34" fill="${p.light}" />
-      <rect x="204" y="54" width="220" height="22" rx="11" fill="${p.secondary}" opacity="0.9" />
-      <rect x="204" y="96" width="180" height="16" rx="8" fill="${p.secondary}" opacity="0.4" />
-      <rect x="204" y="128" width="144" height="16" rx="8" fill="${p.primary}" opacity="0.55" />
-      <path d="M48 334 L152 246 L246 296 L354 204 L424 252" fill="none" stroke="${p.primary}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx="152" cy="246" r="14" fill="${p.secondary}" />
-      <circle cx="246" cy="296" r="14" fill="${p.primary}" />
-      <circle cx="354" cy="204" r="16" fill="${p.secondary}" />
-      <rect x="44" y="362" width="380" height="14" rx="7" fill="${p.secondary}" opacity="0.2" />
-    </g>
-    <circle cx="1088" cy="116" r="46" fill="${p.primary}" />
-    <circle cx="1088" cy="116" r="20" fill="${p.light}" />
-  </svg>`;
+  const id = `custom-${baseName}-${Date.now()}`;
+  const fileName = `cover-${baseName}-${Date.now()}.webp`;
+  const targetPath = path.resolve(libraryDir, fileName);
+  if (!targetPath.startsWith(libraryDir + path.sep)) {
+    throw new Error('Resolved cover path escaped library directory.');
+  }
 
-  const pngBuffer = await sharp(Buffer.from(svg, 'utf8')).png({ compressionLevel: 9 }).toBuffer();
-  fs.writeFileSync(targetPath, pngBuffer);
-  return `/uploads/blogs/${fileName}`;
+  // Normalize uploaded graphic to fast, crisp 16:9 WebP (1200x675)
+  const webpBuffer = await sharp(params.buffer)
+    .resize(1200, 675, { fit: 'cover', position: 'centre' })
+    .webp({ quality: 82 })
+    .toBuffer();
+
+  fs.writeFileSync(targetPath, webpBuffer);
+
+  const label = (params.label || '').trim().slice(0, 80) ||
+    baseName.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const category = (params.category || '').trim().slice(0, 60) || 'Custom Graphic';
+  const parsedTags = String(params.tags || '')
+    .split(/[,;\n]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length >= 2)
+    .slice(0, 20);
+  const finalTags = parsedTags.length > 0
+    ? parsedTags
+    : label.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3).slice(0, 8);
+
+  const createdAt = new Date().toISOString();
+  const manifest = readCustomCoverManifest(uploadsDir);
+  manifest.unshift({
+    id,
+    fileName,
+    label,
+    category,
+    tags: finalTags,
+    createdAt,
+  });
+  writeCustomCoverManifest(uploadsDir, manifest);
+
+  return {
+    id,
+    url: `/uploads/blogs/library/${encodeURIComponent(fileName)}`,
+    label,
+    category,
+    tags: finalTags,
+    source: 'custom',
+    createdAt,
+  };
+}
+
+export function deleteCustomGraphicalCover(uploadsDir: string, idOrFileName: string): boolean {
+  const cleaned = String(idOrFileName || '').trim();
+  if (!cleaned || cleaned.startsWith('builtin-')) return false;
+
+  const libraryDir = getCoverLibraryDir(uploadsDir);
+  const manifest = readCustomCoverManifest(uploadsDir);
+  const matchedEntry = manifest.find(
+    (entry) => entry.id === cleaned || entry.fileName === cleaned || `custom-${entry.fileName}` === cleaned
+  );
+  const targetFileName = matchedEntry ? matchedEntry.fileName : path.basename(cleaned.replace(/^custom-/, ''));
+  if (!targetFileName) return false;
+
+  const targetPath = path.resolve(libraryDir, targetFileName);
+  if (!targetPath.startsWith(libraryDir + path.sep)) return false;
+
+  let removed = false;
+  if (fs.existsSync(targetPath)) {
+    fs.unlinkSync(targetPath);
+    removed = true;
+  }
+
+  const nextManifest = manifest.filter((entry) => entry.fileName !== targetFileName && entry.id !== cleaned);
+  if (nextManifest.length !== manifest.length) {
+    writeCustomCoverManifest(uploadsDir, nextManifest);
+    removed = true;
+  }
+
+  return removed;
 }
 
 /**
- * Generates and saves a cover image into /uploads/blogs/.
- * When AUTO_BLOG_IMAGE_MODEL is configured in server environment variables (e.g.
- * AUTO_BLOG_IMAGE_MODEL=gemini-3.1-flash-lite-image with a paid GEMINI_API_KEY),
- * calls Gemini's Interactions API image output and saves the decoded PNG/WebP/JPEG directly.
- * Otherwise (or on transient image model failure), renders a crisp 2D flat editorial PNG locally.
+ * Zero-cost smart graphical cover picker.
+ * Scores all available library covers (admin-uploaded custom graphics + 8 built-in editorial WebP covers)
+ * against the article's keyword profile, category, and title, while penalizing the most recently used
+ * cover URLs so consecutive auto-blog posts rotate cleanly without calling any paid image API.
  */
-async function generateCoverImageForBlog(
+export function selectCoverImageForBlog(
   uploadsDir: string,
-  slug: string,
-  imagePrompt: string,
-  focusKeyword: string
-): Promise<string> {
-  const configuredImageModel = (process.env.AUTO_BLOG_IMAGE_MODEL || '').trim();
-  const allowedImageModels = new Set([
-    'gemini-3.1-flash-lite-image',
-    'gemini-nano-banana-3',
-    'gemini-3-pro-image',
-  ]);
-
-  if (configuredImageModel && allowedImageModels.has(configuredImageModel) && (process.env.GEMINI_API_KEY || '').trim()) {
-    try {
-      const ai = getGeminiClient();
-      const interaction = await ai.interactions.create({
-        model: configuredImageModel,
-        input: `${imagePrompt}. Clean 2D flat editorial vector graphic, modern university education theme, brand palette warm orange (#F97316) and deep navy (#1B2432), strictly no text, no letters, no watermark.`,
-        response_format: {
-          type: 'image',
-          aspect_ratio: '16:9',
-        },
-        store: false,
-      });
-
-      const img = interaction.output_image;
-      if (img?.data) {
-        const blogsDir = path.resolve(uploadsDir, 'blogs');
-        fs.mkdirSync(blogsDir, { recursive: true });
-        const mime = (img.mime_type || 'image/png').toLowerCase();
-        const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
-        const safeSlug = sanitizeSlug(slug).slice(0, 60);
-        const fileName = `autoblog-${safeSlug}-${Date.now()}.${ext}`;
-        const targetPath = path.resolve(blogsDir, fileName);
-        if (!targetPath.startsWith(blogsDir + path.sep)) {
-          throw new Error('Resolved AI cover path escaped blogs directory.');
-        }
-        const rawBytes = Buffer.from(img.data, 'base64');
-        fs.writeFileSync(targetPath, rawBytes);
-        return `/uploads/blogs/${fileName}`;
-      }
-    } catch (aiImgErr: any) {
-      console.warn(
-        '[AutoBlog] AI cover image generation fell back to local editorial PNG:',
-        aiImgErr?.message || aiImgErr
-      );
-    }
+  item: Pick<BlogKeywordQueueItem, 'focusKeyword' | 'shortTail' | 'longTail' | 'semanticLsi' | 'clusterName' | 'targetServiceUrl'>,
+  articleCategory: string,
+  articleTitle: string
+): GraphicalBlogCover {
+  const covers = listGraphicalBlogCovers(uploadsDir);
+  if (covers.length === 0) {
+    return BUILTIN_GRAPHICAL_COVERS[0];
   }
 
-  return generateEditorialCoverPng(uploadsDir, slug, `${focusKeyword}|${imagePrompt}`);
+  const corpus = [
+    item.focusKeyword,
+    item.clusterName || '',
+    item.shortTail || '',
+    item.longTail || '',
+    item.semanticLsi || '',
+    item.targetServiceUrl || '',
+    articleCategory || '',
+    articleTitle || '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const corpusTokens = new Set(
+    corpus.split(/[^a-z0-9-]+/).filter((token) => token.length >= 2)
+  );
+
+  // Check the 8 most recent blog posts so consecutive posts rotate cleanly across all 30+ covers
+  const recentBlogs = [...memoryStore.getBlogs()]
+    .sort((a, b) => String(b.createdAt || b.publishedAt || '').localeCompare(String(a.createdAt || a.publishedAt || '')))
+    .slice(0, 8);
+  const recentUrlPenalty = new Map<string, number>();
+  recentBlogs.forEach((b, idx) => {
+    const imgUrl = String(b.image || b.imageUrl || '').trim();
+    if (imgUrl && !recentUrlPenalty.has(imgUrl)) {
+      // Most recent gets strongest penalty (-14), tapering gently across the last 8 posts
+      recentUrlPenalty.set(imgUrl, Math.max(2, 14 - idx * 1.5));
+    }
+  });
+
+  const hashSeed = crypto
+    .createHash('sha256')
+    .update(`${item.focusKeyword}|${articleTitle}`)
+    .digest();
+
+  let bestCover = covers[0];
+  let bestScore = -Infinity;
+
+  covers.forEach((cover, index) => {
+    let score = 0;
+
+    // Slight preference for custom admin-uploaded graphics when tags match;
+    // multi-word exact phrase matches get a stronger boost (e.g. "proctored exam", "homework help").
+    for (const rawTag of cover.tags) {
+      const tag = rawTag.toLowerCase().trim();
+      if (!tag) continue;
+      const isPhrase = tag.includes(' ');
+      if (isPhrase && corpus.includes(tag)) {
+        score += cover.source === 'custom' ? 11 : 9;
+      } else if (corpusTokens.has(tag)) {
+        score += cover.source === 'custom' ? 7 : 5;
+      } else if (!isPhrase && tag.length >= 4 && corpus.includes(tag)) {
+        score += cover.source === 'custom' ? 4 : 3;
+      }
+    }
+
+    const catWords = cover.category.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+    for (const w of catWords) {
+      if (corpusTokens.has(w)) score += 3;
+    }
+
+    const labelWords = cover.label.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+    for (const w of labelWords) {
+      if (corpusTokens.has(w)) score += 2;
+    }
+
+    // Apply recency rotation penalty
+    const penalty = recentUrlPenalty.get(cover.url) || 0;
+    score -= penalty;
+
+    // Deterministic micro tie-breaker so unrelated topics distribute evenly across all 8 covers
+    const tieBreaker = ((hashSeed[index % hashSeed.length] ?? 0) / 255) * 0.9;
+    score += tieBreaker;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestCover = cover;
+    }
+  });
+
+  return bestCover;
 }
 
 async function generateArticleWithGemini(
@@ -1522,7 +1973,7 @@ async function generateArticleWithGemini(
     'EXACT BLOG STUDIO STRUCTURE & FORMATTING RULES (must match University-Tutors.com blog posts):',
     '- Do NOT start `content` with a `#` H1 heading (the article `title` is already rendered as the sole page H1).',
     '- Opening Hook (2 crisp paragraphs): Introduce the focus keyword naturally in the first 100 words, state the concrete student pain point, and weave in 1 natural early internal link.',
-    '- Include an `## Academic Topic & Search Reference` section (right after the introduction or as the second section) with a structured overview of Primary & Short-Tail Keywords, Long-Tail Student Queries, Semantic / LSI Concepts, and NLP Academic Entities (matching our professional academic reference card format).',
+    '- Do NOT include a raw Markdown "## Academic Topic & Search Reference" block inside `content` — instead populate the 4 dedicated JSON fields (`shortTailKeywords`, `longTailKeywords`, `lsiKeywords`, `nlpEntities`), which our site automatically renders in the styled 4-box Academic Topic & Search Reference card at the end of every blog post.',
     '- Organize the body into 4 to 6 well-structured numbered H2 sections (`## 1. ...`, `## 2. ...`, `## 3. ...`) with clear `###` subheadings and short, scannable paragraphs (2–4 sentences max per paragraph).',
     '- Use bold lead-in bullet points (`- **Concept Name:** clear practical explanation`) for rules, criteria, and checklists.',
     ...calloutInstructions,
@@ -1536,11 +1987,14 @@ async function generateArticleWithGemini(
     '- Link a balanced mix of site page types when provided (primary target service page, relevant free student tool, university hub/guide, and related published blog article).',
     '- Never stack multiple links in one sentence or dump all links in a single list unless adding a brief resource callout.',
     '',
-    'SEO METADATA & IMAGE RULES:',
+    'SEO METADATA & 4-BOX ACADEMIC KEYWORD REFERENCE RULES (REQUIRED AT END OF EVERY POST):',
     '- seoTitle MUST be strictly 60 characters or fewer and include the focus keyword naturally.',
     '- metaDescription MUST be between 140 and 160 characters with a clear student benefit and soft CTA.',
     '- slug MUST be clean lowercase hyphenated English (no slashes, no punctuation).',
-    '- imagePrompt MUST describe a clean 2D flat editorial vector graphic suitable for a university blog hero banner with strictly zero text overlay.',
+    '- shortTailKeywords: 5 to 6 concise, high-relevance primary & short-tail keywords for this exact topic (e.g. course code, subject name, study guide phrase).',
+    '- longTailKeywords: 3 to 5 realistic long-tail student search queries (how-to / milestone / GPA / exam-prep queries students actually type into Google).',
+    '- lsiKeywords: 6 to 8 semantic / LSI academic concepts closely tied to this article (e.g. grading rubric alignment, APA 7th citations, weekly discussion posts, practice assessments).',
+    '- nlpEntities: 6 to 8 proper academic NLP entities (specific university/course names if relevant, discipline names, Higher Education, Grading Rubric, Academic Integrity, Grade Point Average (GPA), Distance Education, etc.).',
     rules.customInstructions
       ? `\nADDITIONAL EDITORIAL RULES FROM SITE ADMIN:\n${rules.customInstructions}`
       : '',
@@ -1582,13 +2036,29 @@ async function generateArticleWithGemini(
         items: { type: 'string' },
         description: '4 to 6 concise keyword tags.',
       },
+      shortTailKeywords: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '5 to 6 concise primary and short-tail keywords directly matching this blog topic.',
+      },
+      longTailKeywords: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '3 to 5 specific long-tail student search queries for this topic.',
+      },
+      lsiKeywords: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '6 to 8 semantic / LSI academic concepts related to the article.',
+      },
+      nlpEntities: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '6 to 8 structured NLP academic entities (universities, course codes, disciplines, Higher Education, Grading Rubric, GPA, etc.).',
+      },
       content: {
         type: 'string',
-        description: 'Full Blog Studio formatted Markdown article (no duplicate # H1) with numbered H2/H3 sections, bold lead-in lists, [!IMPORTANT]/[!TIP] callout boxes, horizontal dividers, distributed verified internal links, and a 4-question FAQ section.',
-      },
-      imagePrompt: {
-        type: 'string',
-        description: 'Clean 2D flat editorial vector graphic description with zero text overlay.',
+        description: 'Full Blog Studio formatted Markdown article (no duplicate # H1 and no duplicate Academic Topic & Search Reference section) with numbered H2/H3 sections, bold lead-in lists, [!IMPORTANT]/[!TIP] callout boxes, horizontal dividers, distributed verified internal links, and a 4-question FAQ section.',
       },
     },
     required: [
@@ -1600,9 +2070,42 @@ async function generateArticleWithGemini(
       'category',
       'readTime',
       'tags',
+      'shortTailKeywords',
+      'longTailKeywords',
+      'lsiKeywords',
+      'nlpEntities',
       'content',
-      'imagePrompt',
     ],
+  };
+
+  const mergeUniqueKeywords = (
+    seedCsv: string | null | undefined,
+    generated: unknown,
+    fallbacks: string[],
+    maxItems: number
+  ): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    const pushItem = (raw: string) => {
+      const cleaned = raw.replace(/^[-*•\d.)\s]+/, '').trim().slice(0, 90);
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(cleaned);
+    };
+    if (seedCsv) {
+      seedCsv.split(/[,;\n]+/).forEach(pushItem);
+    }
+    if (Array.isArray(generated)) {
+      generated.forEach((v) => pushItem(String(v || '')));
+    } else if (typeof generated === 'string') {
+      generated.split(/[,;\n]+/).forEach(pushItem);
+    }
+    if (out.length < 3) {
+      fallbacks.forEach(pushItem);
+    }
+    return out.slice(0, maxItems);
   };
 
   let lastErr: unknown;
@@ -1647,16 +2150,67 @@ async function generateArticleWithGemini(
       const tags = Array.isArray(parsed.tags)
         ? parsed.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
         : [category, item.focusKeyword];
+
+      const shortTailKeywords = mergeUniqueKeywords(
+        item.shortTail,
+        parsed.shortTailKeywords,
+        [item.focusKeyword, category, `${category} help`, 'online tutoring', 'university study guide'],
+        6
+      );
+      const longTailKeywords = mergeUniqueKeywords(
+        item.longTail,
+        parsed.longTailKeywords,
+        [
+          `how to succeed in ${item.focusKeyword}`,
+          `${item.focusKeyword} step-by-step study guide`,
+          `${item.focusKeyword} rubric and exam preparation tips`,
+        ],
+        5
+      );
+      const lsiKeywords = mergeUniqueKeywords(
+        item.semanticLsi,
+        parsed.lsiKeywords,
+        [
+          'grading rubric alignment',
+          'academic integrity standards',
+          'APA 7th citations',
+          'weekly coursework milestones',
+          'structured study workflow',
+          '1-on-1 academic tutoring',
+        ],
+        8
+      );
+      const nlpEntities = mergeUniqueKeywords(
+        item.clusterName,
+        parsed.nlpEntities,
+        [
+          category,
+          'Higher Education',
+          'Grading Rubric',
+          'Academic Integrity',
+          'Grade Point Average (GPA)',
+          'Distance Education',
+        ],
+        8
+      );
+
+      // Strip any accidental duplicate Markdown "Academic Topic & Search Reference" section from body
+      // since the dedicated 4-box card renders at the bottom of the blog post.
+      const strippedBody = String(parsed.content)
+        .trim()
+        .replace(
+          /\n*##\s+Academic Topic\s*(?:&|and)\s*Search Reference[\s\S]*?(?=\n##\s+|$)/i,
+          '\n'
+        )
+        .trim();
+
       const sanitizedContent = enforceVerifiedInternalLinks(
-        String(parsed.content).trim(),
+        strippedBody,
         verifiedLinks,
         rules,
         item.targetServiceUrl
       );
-      const imagePrompt = String(
-        parsed.imagePrompt ||
-          `2D flat editorial vector illustration representing ${item.focusKeyword} in warm orange and deep navy tones, minimalist geometric academic composition, no text`
-      ).trim();
+      const imagePrompt = String(parsed.imagePrompt || '').trim();
 
       return {
         title,
@@ -1667,6 +2221,10 @@ async function generateArticleWithGemini(
         category,
         readTime,
         tags,
+        shortTailKeywords,
+        longTailKeywords,
+        lsiKeywords,
+        nlpEntities,
         content: sanitizedContent,
         imagePrompt,
       };
@@ -1828,21 +2386,29 @@ async function finalizeQueueItem(
     blogPostId?: string | null;
     imagePrompt?: string | null;
     errorLog?: string | null;
+    shortTail?: string | null;
+    longTail?: string | null;
+    semanticLsi?: string | null;
   }
 ): Promise<BlogKeywordQueueItem | null> {
   const now = new Date().toISOString();
   if (isDbConnected() && db) {
     try {
+      const updatePayload: Record<string, any> = {
+        status: patch.status,
+        blogPostId: patch.blogPostId ?? null,
+        imagePrompt: patch.imagePrompt ?? null,
+        errorLog: patch.errorLog ?? null,
+        updatedAt: now,
+      };
+      if (patch.shortTail) updatePayload.shortTail = patch.shortTail;
+      if (patch.longTail) updatePayload.longTail = patch.longTail;
+      if (patch.semanticLsi) updatePayload.semanticLsi = patch.semanticLsi;
+
       const rows = await withDbTimeout(
         db
           .update(blogKeywordQueue)
-          .set({
-            status: patch.status,
-            blogPostId: patch.blogPostId ?? null,
-            imagePrompt: patch.imagePrompt ?? null,
-            errorLog: patch.errorLog ?? null,
-            updatedAt: now,
-          })
+          .set(updatePayload)
           .where(eq(blogKeywordQueue.id, id))
           .returning(),
         8000,
@@ -1881,6 +2447,9 @@ async function finalizeQueueItem(
     blogPostId: patch.blogPostId !== undefined ? patch.blogPostId : fallback.queue[idx].blogPostId,
     imagePrompt: patch.imagePrompt !== undefined ? patch.imagePrompt : fallback.queue[idx].imagePrompt,
     errorLog: patch.errorLog !== undefined ? patch.errorLog : null,
+    shortTail: patch.shortTail || fallback.queue[idx].shortTail,
+    longTail: patch.longTail || fallback.queue[idx].longTail,
+    semanticLsi: patch.semanticLsi || fallback.queue[idx].semanticLsi,
     updatedAt: now,
   };
   writeFallbackStore(uploadsDir, fallback);
@@ -1922,18 +2491,14 @@ export async function runAutoBlogJob(
     const article = await generateArticleWithGemini(lockedItem, verifiedLinks, rules);
     const uniqueSlug = await ensureUniqueBlogSlug(article.slug);
 
-    // Generate cover PNG directly into /uploads/blogs/ (uses configured AI image model if set, else crisp 2D flat editorial PNG)
-    let coverImageUrl = 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop&q=80';
-    try {
-      coverImageUrl = await generateCoverImageForBlog(
-        hooks.uploadsDir,
-        uniqueSlug,
-        article.imagePrompt,
-        lockedItem.focusKeyword
-      );
-    } catch (imgErr: any) {
-      console.warn('[AutoBlog] Non-fatal editorial cover generation fallback:', imgErr?.message || imgErr);
-    }
+    // Pick the best topic-matched $0 graphical cover from the curated/uploaded cover library (zero paid AI image calls)
+    const selectedCover = selectCoverImageForBlog(
+      hooks.uploadsDir,
+      lockedItem,
+      article.category,
+      article.title
+    );
+    const coverImageUrl = selectedCover.url;
 
     const now = new Date().toISOString();
     const blogStatus: AutoBlogMode = settings.autoBlogMode;
@@ -1961,10 +2526,10 @@ export async function runAutoBlogJob(
       translationGroupId: null,
       metaDescription: article.metaDescription,
       focusKeyword: lockedItem.focusKeyword,
-      shortTailKeywords: lockedItem.shortTail || '',
-      longTailKeywords: lockedItem.longTail || '',
-      lsiKeywords: lockedItem.semanticLsi || '',
-      nlpEntities: lockedItem.clusterName || '',
+      shortTailKeywords: article.shortTailKeywords.join(', '),
+      longTailKeywords: article.longTailKeywords.join(', '),
+      lsiKeywords: article.lsiKeywords.join(', '),
+      nlpEntities: article.nlpEntities.join(', '),
       publishedAt: now,
       createdAt: now,
       updatedAt: now,
@@ -2010,8 +2575,11 @@ export async function runAutoBlogJob(
     const updatedQueueItem = await finalizeQueueItem(hooks.uploadsDir, lockedItem.id, {
       status: queueFinalStatus,
       blogPostId: newBlog.id,
-      imagePrompt: article.imagePrompt,
+      imagePrompt: `Library cover: ${selectedCover.label} (${selectedCover.url})`,
       errorLog: null,
+      shortTail: lockedItem.shortTail || newBlog.shortTailKeywords,
+      longTail: lockedItem.longTail || newBlog.longTailKeywords,
+      semanticLsi: lockedItem.semanticLsi || newBlog.lsiKeywords,
     });
 
     const canonicalPath = getBlogCanonicalPath(newBlog);
@@ -2068,4 +2636,165 @@ export async function runAutoBlogJob(
       error: errMsg,
     };
   }
+}
+
+// ==========================================
+// BUILT-IN AUTOMATIC AUTO-BLOG SCHEDULER
+// Runs directly inside the server process so queued PENDING keywords
+// automatically publish on schedule without needing an external crontab.
+// ==========================================
+interface InternalSchedulerState {
+  started: boolean;
+  runningNow: boolean;
+  lastRunAtMs: number | null;
+  nextPlannedAtMs: number | null;
+  lastStatus: AutoBlogSchedulerStatus['lastStatus'];
+  lastMessage: string;
+}
+
+const schedulerState: InternalSchedulerState = {
+  started: false,
+  runningNow: false,
+  lastRunAtMs: null,
+  nextPlannedAtMs: null,
+  lastStatus: 'idle',
+  lastMessage: 'Waiting for scheduled run.',
+};
+
+let schedulerIntervalHandle: ReturnType<typeof setInterval> | null = null;
+let schedulerBootTimeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+function buildSchedulerStatusSnapshot(rules: AutoBlogEditorialRules): AutoBlogSchedulerStatus {
+  const geminiKeyConfigured = Boolean((process.env.GEMINI_API_KEY || '').trim());
+  const intervalMs = Math.max(10, Math.min(1440, rules.scheduleIntervalMinutes || 60)) * 60 * 1000;
+  let nextRunAt: string | null = null;
+  if (rules.autoScheduleEnabled && schedulerState.started && geminiKeyConfigured) {
+    const targetMs = schedulerState.lastRunAtMs
+      ? schedulerState.lastRunAtMs + intervalMs
+      : schedulerState.nextPlannedAtMs || Date.now() + 60_000;
+    nextRunAt = new Date(Math.max(Date.now(), targetMs)).toISOString();
+  }
+  return {
+    started: schedulerState.started,
+    enabled: rules.autoScheduleEnabled,
+    intervalMinutes: rules.scheduleIntervalMinutes,
+    runningNow: schedulerState.runningNow,
+    geminiKeyConfigured,
+    lastRunAt: schedulerState.lastRunAtMs ? new Date(schedulerState.lastRunAtMs).toISOString() : null,
+    lastStatus: schedulerState.lastStatus,
+    lastMessage: !geminiKeyConfigured
+      ? 'Set GEMINI_API_KEY in server environment to activate automatic publishing.'
+      : !rules.autoScheduleEnabled
+        ? 'Automatic publishing is paused.'
+        : schedulerState.lastMessage,
+    nextRunAt,
+  };
+}
+
+async function runSchedulerTick(hooks: AutoBlogJobHooks, isStartupTick = false): Promise<void> {
+  if (schedulerState.runningNow) return;
+
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!geminiKey) {
+    schedulerState.lastStatus = 'skipped';
+    schedulerState.lastMessage = 'GEMINI_API_KEY is not configured on the server.';
+    return;
+  }
+
+  let settings: AutoBlogSettingsRecord;
+  try {
+    settings = await getAutoBlogSettings(hooks.uploadsDir);
+  } catch (err: any) {
+    console.warn('[AutoBlog Scheduler] Could not load settings:', err?.message || err);
+    return;
+  }
+
+  if (!settings.editorialRules.autoScheduleEnabled) {
+    return;
+  }
+
+  const intervalMs = Math.max(10, Math.min(1440, settings.editorialRules.scheduleIntervalMinutes || 60)) * 60 * 1000;
+  const nowMs = Date.now();
+  if (!isStartupTick && schedulerState.lastRunAtMs && nowMs - schedulerState.lastRunAtMs < intervalMs) {
+    return;
+  }
+
+  if (settings.generatedToday >= settings.dailyPostLimit) {
+    schedulerState.lastStatus = 'skipped';
+    schedulerState.lastMessage = `Daily limit reached (${settings.generatedToday}/${settings.dailyPostLimit}). Resumes tomorrow.`;
+    schedulerState.nextPlannedAtMs = nowMs + intervalMs;
+    return;
+  }
+
+  // Peek if there is at least 1 PENDING keyword before locking
+  let pendingCount = 0;
+  try {
+    const pendingRows = await listKeywordQueue(hooks.uploadsDir, 'PENDING');
+    pendingCount = pendingRows.length;
+  } catch {
+    return;
+  }
+  if (pendingCount === 0) {
+    schedulerState.lastStatus = 'idle';
+    schedulerState.lastMessage = 'Active — waiting for PENDING keywords in queue.';
+    schedulerState.nextPlannedAtMs = nowMs + intervalMs;
+    return;
+  }
+
+  schedulerState.runningNow = true;
+  schedulerState.lastRunAtMs = nowMs;
+  schedulerState.nextPlannedAtMs = nowMs + intervalMs;
+
+  try {
+    console.log(`[AutoBlog Scheduler] Running automatic blog generation (${pendingCount} pending, ${settings.generatedToday}/${settings.dailyPostLimit} today)...`);
+    const result = await runAutoBlogJob(hooks, {
+      bypassDailyLimit: false,
+      triggeredBy: 'system_auto_scheduler',
+    });
+
+    if (result.success && result.blog) {
+      schedulerState.lastStatus = result.blog.status === 'PUBLISHED' ? 'published' : 'drafted';
+      schedulerState.lastMessage = `${result.blog.status === 'PUBLISHED' ? 'Published' : 'Drafted'} "${result.blog.title}" automatically.`;
+      console.log(`[AutoBlog Scheduler] ${schedulerState.lastMessage}`);
+    } else if (result.skipped) {
+      schedulerState.lastStatus = 'skipped';
+      schedulerState.lastMessage = result.reason || 'Skipped scheduled run.';
+    } else {
+      schedulerState.lastStatus = 'error';
+      schedulerState.lastMessage = result.error || 'Auto-generation failed.';
+      console.warn(`[AutoBlog Scheduler] Error: ${schedulerState.lastMessage}`);
+    }
+  } catch (err: any) {
+    schedulerState.lastStatus = 'error';
+    schedulerState.lastMessage = formatGeminiErrorMessage(err);
+    console.warn('[AutoBlog Scheduler] Tick error:', schedulerState.lastMessage);
+  } finally {
+    schedulerState.runningNow = false;
+  }
+}
+
+export function startAutoBlogScheduler(hooks: AutoBlogJobHooks): void {
+  if (schedulerState.started) return;
+  schedulerState.started = true;
+  const initialDelayMs = 45_000;
+  schedulerState.nextPlannedAtMs = Date.now() + initialDelayMs;
+  schedulerState.lastMessage = 'Automatic scheduler active — checking queue every minute.';
+
+  // Run an initial check 45 seconds after server startup so queued keywords begin publishing automatically
+  schedulerBootTimeoutHandle = setTimeout(() => {
+    void runSchedulerTick(hooks, true);
+  }, initialDelayMs);
+  if (typeof schedulerBootTimeoutHandle.unref === 'function') {
+    schedulerBootTimeoutHandle.unref();
+  }
+
+  // Check every 60 seconds whether the configured interval has elapsed
+  schedulerIntervalHandle = setInterval(() => {
+    void runSchedulerTick(hooks, false);
+  }, 60_000);
+  if (typeof schedulerIntervalHandle.unref === 'function') {
+    schedulerIntervalHandle.unref();
+  }
+
+  console.log('[AutoBlog Scheduler] Built-in automatic blog scheduler started.');
 }

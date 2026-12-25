@@ -51,12 +51,16 @@ import {
   syncDiscoveredPagesWithIndexNow,
 } from './src/server/indexNow';
 import {
+  deleteCustomGraphicalCover,
   deleteKeywordQueueRow,
   getAutoBlogSettings,
   importKeywordQueueRows,
+  listGraphicalBlogCovers,
   listKeywordQueue,
   parseBulkKeywordText,
   runAutoBlogJob,
+  saveCustomGraphicalCover,
+  startAutoBlogScheduler,
   updateAutoBlogSettings,
   updateKeywordQueueRow,
   verifyCronSecretHeader,
@@ -8850,19 +8854,18 @@ export async function createApp(options: CreateAppOptions = {}) {
         }
       }
 
-      // If the sender is a student, automatically trigger Gemini AI Tutor auto-reply
-      if (!isAdmin && currentUser.role === 'student') {
+      // If the sender is a student, automatically trigger Gemini AI Tutor auto-reply (Free-Tier compatible gemini-3.5-flash-lite)
+      if (!isAdmin && currentUser.role === 'student' && (process.env.GEMINI_API_KEY || '').trim()) {
         (async () => {
           try {
-            const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
-            const modelResponse = await ai.models.generateContent({
-              model: 'gemini-2.5-flash',
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      text: `You are Sara (or an expert academic tutor/specialist when in tutor consultation rooms), a human academic expert at University-Tutors (https://university-tutors.com). Act like a real person—never say or imply that you are an AI, bot, or assistant. In tutor consultation rooms or student-tutor chats, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
+            const ai = new GoogleGenAI({
+              apiKey: (process.env.GEMINI_API_KEY || '').trim(),
+              httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+            });
+            const interaction = await ai.interactions.create({
+              model: 'gemini-3.5-flash-lite',
+              store: false,
+              input: `You are Sara (or an expert academic tutor/specialist when in tutor consultation rooms), a human academic expert at University-Tutors (https://university-tutors.com). Act like a real person—never say or imply that you are an AI, bot, or assistant. In tutor consultation rooms or student-tutor chats, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
 
 STRICT RULES
 - ABSOLUTE ANTI-REPETITION RULE: Read the entire chat history before replying. If the student has already stated their subject, level, deadline, or requirements, or answered your previous question, NEVER ask about them again. Never ask redundant questions.
@@ -8906,13 +8909,9 @@ VERIFIED FACTS
 - Subjects: Biology, Biotechnology, Chemistry, Mathematics, Computer Science, Business, Engineering, Humanities
 - Hours: 24/7 AI support; live academic coordinators available 9:00 AM – 11:00 PM PKT / EST
 
-Student message: "${trimmedContent}"`
-                    }
-                  ]
-                }
-              ]
+Student message: "${trimmedContent}"`,
             });
-            const aiReplyText = modelResponse.text || '';
+            const aiReplyText = (interaction.output_text || '').trim();
             if (aiReplyText) {
               const aiMsgId = 'msg_ai_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
               const aiMsg = {
@@ -8955,16 +8954,16 @@ Student message: "${trimmedContent}"`
       const subj = subject || 'General Academics';
 
       let reply = '';
-      try {
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
-        const modelResponse = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `You are Sara (or an expert academic tutor/specialist when in tutor consultation rooms), a human academic expert at University-Tutors (https://university-tutors.com) in ${subj}. Act like a real person—never say or imply that you are an AI, bot, or assistant. In tutor consultation rooms or student-tutor chats, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
+      if ((process.env.GEMINI_API_KEY || '').trim()) {
+        try {
+          const ai = new GoogleGenAI({
+            apiKey: (process.env.GEMINI_API_KEY || '').trim(),
+            httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+          });
+          const interaction = await ai.interactions.create({
+            model: 'gemini-3.5-flash-lite',
+            store: false,
+            input: `You are Sara (or an expert academic tutor/specialist when in tutor consultation rooms), a human academic expert at University-Tutors (https://university-tutors.com) in ${subj}. Act like a real person—never say or imply that you are an AI, bot, or assistant. In tutor consultation rooms or student-tutor chats, never mention the name "Sara" or reveal you are an AI; speak purely as an expert subject tutor.
 
 STRICT RULES
 - ABSOLUTE ANTI-REPETITION RULE: Read the entire chat history before replying. If the student has already stated their subject, level, deadline, or requirements, or answered your previous question, NEVER ask about them again. Never ask redundant questions.
@@ -9008,15 +9007,12 @@ VERIFIED FACTS
 - Subjects: Biology, Biotechnology, Chemistry, Mathematics, Computer Science, Business, Engineering, Humanities
 - Hours: 24/7 AI support; live academic coordinators available 9:00 AM – 11:00 PM PKT / EST
 
-Student query / context: "${userPrompt}"`
-                }
-              ]
-            }
-          ]
-        });
-        reply = modelResponse.text || '';
-      } catch (aiErr: any) {
-        console.warn('[Gemini AI] Fallback due to API error:', aiErr?.message);
+Student query / context: "${userPrompt}"`,
+          });
+          reply = (interaction.output_text || '').trim();
+        } catch (aiErr: any) {
+          console.warn('[Gemini AI] Fallback due to API error:', aiErr?.message);
+        }
       }
 
       if (!reply) {
@@ -10718,6 +10714,98 @@ How would you like to begin working through this?`;
       return res.status(500).json({ success: false, error: err?.message || 'Manual generation failed.' });
     }
   });
+
+  // Zero-cost Graphical Cover Library Uploader (memory storage, strict image allowlist, normalized to WebP)
+  const autoBlogCoverUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 8 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const allowed = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif']);
+      if (allowed.has(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new Error('Only PNG, JPEG, WebP, or AVIF cover graphics are allowed.'));
+      }
+    },
+  });
+
+  // GET /api/admin/auto-blog/covers - List built-in & custom $0 cover graphics
+  app.get('/api/admin/auto-blog/covers', requirePermission('blog'), async (_req, res) => {
+    try {
+      const covers = listGraphicalBlogCovers(UPLOADS_DIR);
+      return res.status(200).json({ success: true, covers });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to load cover graphics.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/covers - Upload a custom graphical cover into the $0 library
+  app.post('/api/admin/auto-blog/covers', requirePermission('blog'), (req, res) => {
+    autoBlogCoverUpload.single('cover')(req, res, async (uploadErr: any) => {
+      if (uploadErr) {
+        return res.status(400).json({ success: false, error: uploadErr.message || 'Invalid cover file.' });
+      }
+      const file = (req as any).file as Express.Multer.File | undefined;
+      if (!file?.buffer) {
+        return res.status(400).json({ success: false, error: 'Please select an image file to upload.' });
+      }
+      try {
+        const user = (req as any).user;
+        const cover = await saveCustomGraphicalCover(UPLOADS_DIR, {
+          buffer: file.buffer,
+          originalName: file.originalname,
+          label: typeof req.body?.label === 'string' ? req.body.label : undefined,
+          category: typeof req.body?.category === 'string' ? req.body.category : undefined,
+          tags: typeof req.body?.tags === 'string' ? req.body.tags : undefined,
+        });
+        await logAudit(
+          'AUTO_BLOG_COVER_UPLOAD',
+          `Uploaded custom $0 cover graphic "${cover.label}" (${cover.url})`,
+          user.id,
+          user.name,
+          user.role,
+          req
+        );
+        return res.status(201).json({ success: true, cover });
+      } catch (err: any) {
+        return res.status(500).json({ success: false, error: err?.message || 'Failed to save cover graphic.' });
+      }
+    });
+  });
+
+  // DELETE /api/admin/auto-blog/covers/:id - Remove a custom uploaded cover graphic
+  app.delete('/api/admin/auto-blog/covers/:id', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const id = String(req.params.id || '').trim();
+      const deleted = deleteCustomGraphicalCover(UPLOADS_DIR, id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: 'Custom cover graphic not found (built-in covers cannot be deleted).' });
+      }
+      await logAudit(
+        'AUTO_BLOG_COVER_DELETE',
+        `Deleted custom auto-blog cover graphic "${id}"`,
+        user.id,
+        user.name,
+        user.role,
+        req
+      );
+      return res.status(200).json({ success: true, deletedId: id });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to delete cover graphic.' });
+    }
+  });
+
+  // Start built-in automatic Auto-Blog scheduler so PENDING keywords publish automatically without external cron setup
+  if (readRuntimeEnv('SKIP_AUTO_SERVER_START') !== 'true') {
+    startAutoBlogScheduler({
+      uploadsDir: UPLOADS_DIR,
+      invalidateSitemapCache,
+      logAudit: async (action, details) => {
+        await logAudit(action, details, 'system_auto_scheduler', 'Auto-Blog Scheduler', 'system');
+      },
+    });
+  }
 
   // ==========================================
   // DYNAMIC SITEMAP.XML & ROBOTS.TXT (SEO)

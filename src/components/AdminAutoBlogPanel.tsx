@@ -10,6 +10,7 @@ import {
   Edit3,
   ExternalLink,
   FileUp,
+  Image as ImageIcon,
   Link2,
   Loader2,
   Play,
@@ -21,6 +22,7 @@ import {
   Sparkles,
   Terminal,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { apiFetch, getFriendlyErrorMessage } from '../lib/apiClient';
@@ -62,6 +64,8 @@ interface AutoBlogEditorialRules {
   linkCountryPages: boolean;
   linkRelatedBlogs: boolean;
   customInstructions: string;
+  autoScheduleEnabled: boolean;
+  scheduleIntervalMinutes: number;
 }
 
 const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
@@ -77,7 +81,21 @@ const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
   linkCountryPages: true,
   linkRelatedBlogs: true,
   customInstructions: '',
+  autoScheduleEnabled: true,
+  scheduleIntervalMinutes: 60,
 };
+
+interface AutoBlogSchedulerStatus {
+  started: boolean;
+  enabled: boolean;
+  intervalMinutes: number;
+  runningNow: boolean;
+  geminiKeyConfigured: boolean;
+  lastRunAt: string | null;
+  lastStatus: 'idle' | 'published' | 'drafted' | 'skipped' | 'error';
+  lastMessage: string;
+  nextRunAt: string | null;
+}
 
 interface AutoBlogSettings {
   autoBlogMode: AutoBlogMode;
@@ -87,6 +105,7 @@ interface AutoBlogSettings {
   generatedToday: number;
   cronConfigured: boolean;
   aiImageModelConfigured: boolean;
+  scheduler?: AutoBlogSchedulerStatus;
 }
 
 interface QueueCounts {
@@ -96,6 +115,16 @@ interface QueueCounts {
   PUBLISHED: number;
   DRAFT_READY: number;
   FAILED: number;
+}
+
+interface GraphicalBlogCover {
+  id: string;
+  url: string;
+  label: string;
+  category: string;
+  tags: string[];
+  source: 'builtin' | 'custom';
+  createdAt?: string;
 }
 
 interface AdminAutoBlogPanelProps {
@@ -130,7 +159,7 @@ export default function AdminAutoBlogPanel({
     FAILED: 0,
   });
   const [settings, setSettings] = useState<AutoBlogSettings>({
-    autoBlogMode: 'DRAFT',
+    autoBlogMode: 'PUBLISHED',
     dailyPostLimit: 3,
     editorialRules: DEFAULT_EDITORIAL_RULES,
     updatedAt: '',
@@ -155,6 +184,16 @@ export default function AdminAutoBlogPanel({
   const [showCronHelper, setShowCronHelper] = useState(false);
   const [copiedCron, setCopiedCron] = useState(false);
 
+  const [covers, setCovers] = useState<GraphicalBlogCover[]>([]);
+  const [showCoverLibrary, setShowCoverLibrary] = useState(false);
+  const [isLoadingCovers, setIsLoadingCovers] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [deletingCoverId, setDeletingCoverId] = useState<string | null>(null);
+  const [coverUploadLabel, setCoverUploadLabel] = useState('');
+  const [coverUploadTags, setCoverUploadTags] = useState('');
+  const [coverUploadFile, setCoverUploadFile] = useState<File | null>(null);
+  const coverFileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [banner, setBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -177,6 +216,23 @@ export default function AdminAutoBlogPanel({
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadCovers = useCallback(async () => {
+    setIsLoadingCovers(true);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/covers', {
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.covers)) {
+        setCovers(data.covers);
+      }
+    } catch {
+      // non-fatal cover library preview load
+    } finally {
+      setIsLoadingCovers(false);
+    }
+  }, []);
 
   const loadQueue = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -207,7 +263,70 @@ export default function AdminAutoBlogPanel({
 
   useEffect(() => {
     void loadQueue();
-  }, [loadQueue]);
+    void loadCovers();
+    const poll = window.setInterval(() => {
+      void loadQueue(true);
+    }, 30_000);
+    return () => window.clearInterval(poll);
+  }, [loadQueue, loadCovers]);
+
+  const handleUploadCover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!coverUploadFile) {
+      setBanner({ type: 'error', text: 'Please choose a PNG, JPG, or WebP graphic first.' });
+      return;
+    }
+    setIsUploadingCover(true);
+    setBanner(null);
+    try {
+      const formData = new FormData();
+      formData.append('cover', coverUploadFile);
+      if (coverUploadLabel.trim()) formData.append('label', coverUploadLabel.trim());
+      if (coverUploadTags.trim()) formData.append('tags', coverUploadTags.trim());
+
+      const res = await apiFetch('/api/admin/auto-blog/covers', {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || `HTTP ${res.status} uploading cover graphic`);
+      }
+      setCoverUploadFile(null);
+      setCoverUploadLabel('');
+      setCoverUploadTags('');
+      if (coverFileInputRef.current) coverFileInputRef.current.value = '';
+      setBanner({
+        type: 'success',
+        text: `Added "${data.cover?.label || 'Custom Graphic'}" to the $0 cover library. Auto-Blog will automatically match it to relevant articles.`,
+      });
+      await loadCovers();
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsUploadingCover(false);
+    }
+  };
+
+  const handleDeleteCover = async (cover: GraphicalBlogCover) => {
+    if (cover.source !== 'custom' || deletingCoverId) return;
+    setDeletingCoverId(cover.id);
+    try {
+      const res = await apiFetch(`/api/admin/auto-blog/covers/${encodeURIComponent(cover.id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to delete cover graphic');
+      setBanner({ type: 'success', text: `Removed "${cover.label}" from the custom cover library.` });
+      await loadCovers();
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setDeletingCoverId(null);
+    }
+  };
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -320,6 +439,47 @@ export default function AdminAutoBlogPanel({
         setDailyLimitDraft(String(data.settings.dailyPostLimit));
       }
       setBanner({ type: 'success', text: `Daily auto-blog limit updated to ${parsed} posts/day.` });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleUpdateAutoSchedule = async (patch: {
+    autoScheduleEnabled?: boolean;
+    scheduleIntervalMinutes?: number;
+  }) => {
+    if (isSavingSettings) return;
+    const baseRules: AutoBlogEditorialRules = {
+      ...DEFAULT_EDITORIAL_RULES,
+      ...(settings.editorialRules || rulesDraft),
+      ...patch,
+    };
+    setRulesDraft(baseRules);
+    setIsSavingSettings(true);
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/settings', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ editorialRules: baseRules }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Failed to update automatic schedule');
+      if (data.settings) {
+        setSettings(data.settings);
+        setRulesDraft({
+          ...DEFAULT_EDITORIAL_RULES,
+          ...(data.settings.editorialRules || baseRules),
+        });
+      }
+      setBanner({
+        type: 'success',
+        text: baseRules.autoScheduleEnabled
+          ? `Automatic publishing is ON (runs every ${baseRules.scheduleIntervalMinutes} min up to ${settings.dailyPostLimit} posts/day).`
+          : 'Automatic publishing paused. You can still generate posts manually anytime.',
+      });
     } catch (err: any) {
       setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
     } finally {
@@ -545,8 +705,8 @@ export default function AdminAutoBlogPanel({
               Auto-Blog Keyword Queue &amp; Publisher
             </h2>
             <p className="text-xs text-slate-300 max-w-2xl">
-              Queue target keywords, generate structured articles with verified internal links via Gemini 3.5 Flash Lite,
-              auto-save editorial covers into <code className="text-orange-300">/uploads/blogs/</code>, and ping IndexNow on publish.
+              Queue target keywords, generate structured articles with verified internal links via Free-Tier compatible Gemini 3.5 Flash Lite,
+              auto-pick topic-matched <span className="text-orange-300 font-semibold">$0 cover graphics</span>, and ping IndexNow on publish.
             </p>
           </div>
 
@@ -563,6 +723,19 @@ export default function AdminAutoBlogPanel({
                 <Play className="w-4 h-4 fill-current" />
               )}
               <span>{isGenerating && !generatingRowId ? 'Generating...' : 'Generate Now (Test 1)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCoverLibrary((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                showCoverLibrary
+                  ? 'bg-[#F97316]/20 border-[#F97316] text-orange-200'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5 text-[#F97316]" />
+              <span>Cover Graphics ({covers.length || 30})</span>
             </button>
 
             <button
@@ -599,71 +772,166 @@ export default function AdminAutoBlogPanel({
           </div>
         </div>
 
-        {/* Global Settings Row: DRAFT vs PUBLISHED Toggle + Daily Limit + Today Progress */}
-        <div className="mt-5 pt-4 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-                Publish Mode:
-              </span>
-              <div className="inline-flex rounded-lg bg-slate-900/90 p-0.5 border border-slate-700">
+        {/* Global Settings Row: Auto-Run Toggle + Interval + Publish Mode + Daily Limit + Today Progress */}
+        <div className="mt-5 pt-4 border-t border-slate-700/80 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Auto-Run:
+                </span>
+                <div className="inline-flex rounded-lg bg-slate-900/90 p-0.5 border border-slate-700">
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleUpdateAutoSchedule({ autoScheduleEnabled: true })}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      (settings.editorialRules?.autoScheduleEnabled ?? true)
+                        ? 'bg-emerald-500 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    ON
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleUpdateAutoSchedule({ autoScheduleEnabled: false })}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      !(settings.editorialRules?.autoScheduleEnabled ?? true)
+                        ? 'bg-slate-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    OFF
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label htmlFor="autoblog-interval" className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Every:
+                </label>
+                <select
+                  id="autoblog-interval"
+                  disabled={isSavingSettings}
+                  value={settings.editorialRules?.scheduleIntervalMinutes ?? 60}
+                  onChange={(e) =>
+                    void handleUpdateAutoSchedule({
+                      scheduleIntervalMinutes: parseInt(e.target.value, 10) || 60,
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value={15}>15 min</option>
+                  <option value={30}>30 min</option>
+                  <option value={60}>1 hour</option>
+                  <option value={120}>2 hours</option>
+                  <option value={240}>4 hours</option>
+                  <option value={480}>8 hours</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Publish Mode:
+                </span>
+                <div className="inline-flex rounded-lg bg-slate-900/90 p-0.5 border border-slate-700">
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleToggleMode('DRAFT')}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      settings.autoBlogMode === 'DRAFT'
+                        ? 'bg-[#F97316] text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    DRAFT
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleToggleMode('PUBLISHED')}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      settings.autoBlogMode === 'PUBLISHED'
+                        ? 'bg-emerald-500 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    PUBLISHED
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label htmlFor="autoblog-daily-limit" className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Daily Limit:
+                </label>
+                <input
+                  id="autoblog-daily-limit"
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={dailyLimitDraft}
+                  onChange={(e) => setDailyLimitDraft(e.target.value)}
+                  className="w-16 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-[#F97316]"
+                />
                 <button
                   type="button"
                   disabled={isSavingSettings}
-                  onClick={() => void handleToggleMode('DRAFT')}
-                  className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                    settings.autoBlogMode === 'DRAFT'
-                      ? 'bg-[#F97316] text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
+                  onClick={() => void handleSaveDailyLimit()}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white cursor-pointer"
                 >
-                  DRAFT
-                </button>
-                <button
-                  type="button"
-                  disabled={isSavingSettings}
-                  onClick={() => void handleToggleMode('PUBLISHED')}
-                  className={`px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                    settings.autoBlogMode === 'PUBLISHED'
-                      ? 'bg-emerald-500 text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  PUBLISHED
+                  Save
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label htmlFor="autoblog-daily-limit" className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-                Daily Limit:
-              </label>
-              <input
-                id="autoblog-daily-limit"
-                type="number"
-                min={1}
-                max={50}
-                value={dailyLimitDraft}
-                onChange={(e) => setDailyLimitDraft(e.target.value)}
-                className="w-16 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-[#F97316]"
-              />
-              <button
-                type="button"
-                disabled={isSavingSettings}
-                onClick={() => void handleSaveDailyLimit()}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white cursor-pointer"
-              >
-                Save
-              </button>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200 font-semibold">
+                <Clock className="w-3.5 h-3.5 text-[#F97316]" />
+                Today: {settings.generatedToday} / {settings.dailyPostLimit}
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200 font-semibold">
-              <Clock className="w-3.5 h-3.5 text-[#F97316]" />
-              Today: {settings.generatedToday} / {settings.dailyPostLimit}
-            </span>
-          </div>
+          {/* Built-in Automatic Scheduler Live Summary */}
+          {settings.scheduler && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900/70 border border-slate-700/80 px-3.5 py-2 text-[11px] text-slate-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-block w-2 h-2 rounded-full ${
+                    settings.scheduler.runningNow
+                      ? 'bg-[#F97316] animate-pulse'
+                      : settings.scheduler.enabled && settings.scheduler.geminiKeyConfigured
+                        ? 'bg-emerald-400'
+                        : 'bg-slate-500'
+                  }`}
+                />
+                <span className="font-bold text-white">
+                  {settings.scheduler.runningNow
+                    ? 'Writing & publishing next post now...'
+                    : settings.scheduler.enabled && settings.scheduler.geminiKeyConfigured
+                      ? 'Built-in Auto-Scheduler Active'
+                      : !settings.scheduler.geminiKeyConfigured
+                        ? 'GEMINI_API_KEY needed for Auto-Run'
+                        : 'Auto-Scheduler Paused'}
+                </span>
+                <span className="text-slate-400">•</span>
+                <span>{settings.scheduler.lastMessage}</span>
+              </div>
+              {settings.scheduler.enabled &&
+                settings.scheduler.geminiKeyConfigured &&
+                settings.scheduler.nextRunAt &&
+                counts.PENDING > 0 &&
+                settings.generatedToday < settings.dailyPostLimit && (
+                  <span className="text-orange-300 font-semibold">
+                    Next auto-check: {new Date(settings.scheduler.nextRunAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -744,6 +1012,163 @@ export default function AdminAutoBlogPanel({
           </pre>
         </div>
       )}
+
+      {/* Zero-Cost Graphical Cover Library Panel */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <ImageIcon className="w-4 h-4 text-[#F97316] shrink-0" />
+              <h3 className="text-sm font-bold text-[#1B2432]">
+                Auto-Selected Cover Graphics Library
+              </h3>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
+                $0.00 Image Cost • Free Tier Ready
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[11px] font-semibold text-slate-700">
+                {covers.length} graphics active
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Paid AI image generation is disabled. Each auto-blog automatically chooses the best-matching editorial graphic by topic tags and rotates recent covers.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCoverLibrary((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-[#F97316] text-xs font-semibold text-[#1B2432] cursor-pointer shrink-0"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-[#F97316]" />
+            <span>{showCoverLibrary ? 'Hide Graphics' : 'Manage Graphics'}</span>
+          </button>
+        </div>
+
+        {showCoverLibrary && (
+          <div className="p-4 sm:p-5 space-y-5">
+            {/* Upload Custom Cover Graphic Form */}
+            <form
+              onSubmit={handleUploadCover}
+              className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs"
+            >
+              <div className="md:col-span-4 space-y-1">
+                <label htmlFor="autoblog-cover-file" className="block font-bold text-[#1B2432]">
+                  Add Custom Graphic (PNG / JPG / WebP)
+                </label>
+                <input
+                  id="autoblog-cover-file"
+                  ref={coverFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/avif"
+                  onChange={(e) => setCoverUploadFile(e.target.files?.[0] || null)}
+                  className="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1B2432] file:text-white hover:file:bg-slate-800 cursor-pointer"
+                />
+              </div>
+              <div className="md:col-span-3 space-y-1">
+                <label htmlFor="autoblog-cover-label" className="block font-semibold text-slate-700">
+                  Label (optional)
+                </label>
+                <input
+                  id="autoblog-cover-label"
+                  type="text"
+                  maxLength={80}
+                  value={coverUploadLabel}
+                  onChange={(e) => setCoverUploadLabel(e.target.value)}
+                  placeholder="e.g., Nursing Clinical Guide"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div className="md:col-span-3 space-y-1">
+                <label htmlFor="autoblog-cover-tags" className="block font-semibold text-slate-700">
+                  Topic Tags (comma-separated)
+                </label>
+                <input
+                  id="autoblog-cover-tags"
+                  type="text"
+                  maxLength={240}
+                  value={coverUploadTags}
+                  onChange={(e) => setCoverUploadTags(e.target.value)}
+                  placeholder="nursing, clinical, care plan, soap"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={isUploadingCover || !coverUploadFile}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                >
+                  {isUploadingCover ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isUploadingCover ? 'Uploading...' : 'Upload'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Active Graphics Grid */}
+            {isLoadingCovers ? (
+              <div className="py-6 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
+                <span>Loading cover graphics...</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {covers.map((cover) => (
+                  <div
+                    key={cover.id}
+                    className="rounded-xl border border-slate-200 overflow-hidden bg-white flex flex-col"
+                  >
+                    <div className="aspect-video bg-slate-100 relative overflow-hidden">
+                      <img
+                        src={cover.url}
+                        alt={cover.label}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                      <span
+                        className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${
+                          cover.source === 'custom'
+                            ? 'bg-[#F97316] text-white'
+                            : 'bg-[#1B2432]/90 text-white'
+                        }`}
+                      >
+                        {cover.source === 'custom' ? 'Custom' : 'Built-in'}
+                      </span>
+                      {cover.source === 'custom' && (
+                        <button
+                          type="button"
+                          disabled={deletingCoverId === cover.id}
+                          onClick={() => void handleDeleteCover(cover)}
+                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/90 hover:bg-red-50 text-red-600 border border-slate-200 cursor-pointer"
+                          title="Delete custom cover graphic"
+                        >
+                          {deletingCoverId === cover.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    <div className="p-2.5 space-y-1 flex-1 flex flex-col justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-[#1B2432] truncate" title={cover.label}>
+                          {cover.label}
+                        </p>
+                        <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-2">
+                          Auto-matches: {cover.tags.slice(0, 6).join(', ')}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Active Blog Studio Format & Site-Wide Internal Linking Rules */}
       {(() => {

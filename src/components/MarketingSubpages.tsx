@@ -1712,12 +1712,63 @@ export default function MarketingSubpages({
                         b.id !== selectedBlog.id
                     )
                   : [];
-                const shortTailList = parseKeywordCsv(selectedBlog.shortTailKeywords);
-                const longTailList = parseKeywordCsv(selectedBlog.longTailKeywords);
-                const lsiList = parseKeywordCsv(selectedBlog.lsiKeywords);
-                const nlpList = parseKeywordCsv(selectedBlog.nlpEntities);
+                const rawShortTail = parseKeywordCsv(selectedBlog.shortTailKeywords);
+                const rawLongTail = parseKeywordCsv(selectedBlog.longTailKeywords);
+                const rawLsi = parseKeywordCsv(selectedBlog.lsiKeywords);
+                const rawNlp = parseKeywordCsv(selectedBlog.nlpEntities);
+                const topicLabel = (selectedBlog.focusKeyword || selectedBlog.title || '').trim();
+                const categoryLabel = (selectedBlog.category || 'Academic Guides').trim();
+                const tagList = Array.isArray(selectedBlog.tags)
+                  ? selectedBlog.tags.map((t) => String(t).trim()).filter(Boolean)
+                  : [];
+
+                const shortTailList =
+                  rawShortTail.length > 0
+                    ? rawShortTail
+                    : Array.from(
+                        new Set([
+                          ...(topicLabel ? [topicLabel] : []),
+                          ...tagList,
+                          categoryLabel,
+                          'university study guide',
+                        ])
+                      ).slice(0, 5);
+                const longTailList =
+                  rawLongTail.length > 0
+                    ? rawLongTail
+                    : topicLabel
+                      ? [
+                          `how to succeed in ${topicLabel}`,
+                          `${topicLabel} step-by-step study guide`,
+                          `${topicLabel} rubric and exam preparation tips`,
+                        ]
+                      : [];
+                const lsiList =
+                  rawLsi.length > 0
+                    ? rawLsi
+                    : [
+                        'grading rubric alignment',
+                        'academic integrity standards',
+                        'APA 7th citations',
+                        'weekly coursework milestones',
+                        'structured study workflow',
+                        '1-on-1 academic tutoring',
+                      ];
+                const nlpList =
+                  rawNlp.length > 0
+                    ? rawNlp
+                    : Array.from(
+                        new Set([
+                          categoryLabel,
+                          'Higher Education',
+                          'Grading Rubric',
+                          'Grade Point Average (GPA)',
+                          'Academic Integrity',
+                          'Distance Education',
+                        ])
+                      ).slice(0, 6);
                 const hasSeoKeywordArchitecture =
-                  Boolean(selectedBlog.focusKeyword) ||
+                  Boolean(topicLabel) ||
                   shortTailList.length > 0 ||
                   longTailList.length > 0 ||
                   lsiList.length > 0 ||
