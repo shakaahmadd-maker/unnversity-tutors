@@ -15,6 +15,11 @@ import { UNIVERSITIES_DATA } from '../data/universities54';
 import { COUNTRY_ONLINE_TUTORING_PAGES } from '../data/countryOnlineTutoringData';
 import { getBlogCanonicalPath } from '../utils/blogSlug';
 import { queueIndexNowSubmission } from './indexNow';
+import {
+  enqueueSyndicationForBlog,
+  processDueSyndicationJobs,
+  SyndicationBlogInput,
+} from './blogSyndicationService';
 
 export type QueueStatus = 'PENDING' | 'GENERATING' | 'PUBLISHED' | 'DRAFT_READY' | 'FAILED';
 export type AutoBlogMode = 'DRAFT' | 'PUBLISHED';
@@ -135,6 +140,7 @@ export interface AutoBlogGenerationResult {
     image: string;
   };
   indexNowQueued?: boolean;
+  syndicationQueuedCount?: number;
   error?: string;
 }
 
@@ -2600,6 +2606,7 @@ export async function runAutoBlogJob(
     // Revalidate sitemap cache immediately & ping IndexNow (non-blocking) if PUBLISHED
     hooks.invalidateSitemapCache();
     let indexNowQueued = false;
+    let syndicationQueuedCount = 0;
     if (blogStatus === 'PUBLISHED') {
       try {
         queueIndexNowSubmission([canonicalPath, '/blog'], 'auto_blog_published');
@@ -2607,13 +2614,21 @@ export async function runAutoBlogJob(
       } catch (indexErr: any) {
         console.warn('[AutoBlog] Non-fatal IndexNow ping notice:', indexErr?.message || indexErr);
       }
+      try {
+        const queuedJobs = enqueueSyndicationForBlog(hooks.uploadsDir, newBlog);
+        syndicationQueuedCount = queuedJobs.length;
+      } catch (synErr: any) {
+        console.warn('[AutoBlog] Non-fatal syndication enqueue notice:', synErr?.message || synErr);
+      }
     }
 
     if (hooks.logAudit) {
       try {
         await hooks.logAudit(
           'AUTO_BLOG_GENERATE',
-          `${blogStatus === 'PUBLISHED' ? 'Published' : 'Drafted'} auto-blog "${newBlog.title}" (${canonicalPath}) for keyword "${lockedItem.focusKeyword}"`
+          `${blogStatus === 'PUBLISHED' ? 'Published' : 'Drafted'} auto-blog "${newBlog.title}" (${canonicalPath}) for keyword "${lockedItem.focusKeyword}"${
+            syndicationQueuedCount > 0 ? ` • queued for ${syndicationQueuedCount} external platform(s)` : ''
+          }`
         );
       } catch {
         // non-fatal audit log error
@@ -2635,6 +2650,7 @@ export async function runAutoBlogJob(
         image: coverImageUrl,
       },
       indexNowQueued,
+      syndicationQueuedCount,
     };
   } catch (err: any) {
     const errMsg = formatGeminiErrorMessage(err);
@@ -2704,7 +2720,76 @@ function buildSchedulerStatusSnapshot(rules: AutoBlogEditorialRules): AutoBlogSc
   };
 }
 
+export async function loadBlogRecordForSyndication(blogId: string): Promise<SyndicationBlogInput | null> {
+  const mem = memoryStore.getBlogs().find((b) => String(b.id) === String(blogId));
+  if (mem) {
+    return {
+      id: String(mem.id),
+      title: mem.title || '',
+      seoTitle: mem.seoTitle || mem.title || '',
+      slug: mem.slug || null,
+      excerpt: mem.excerpt || null,
+      content: mem.content || '',
+      category: mem.category || null,
+      tags: Array.isArray(mem.tags) ? mem.tags : [],
+      image: mem.image || null,
+      focusKeyword: mem.focusKeyword || null,
+      shortTailKeywords: mem.shortTailKeywords || null,
+      longTailKeywords: mem.longTailKeywords || null,
+      lsiKeywords: mem.lsiKeywords || null,
+      nlpEntities: mem.nlpEntities || null,
+      status: mem.status || null,
+    };
+  }
+  if (isDbConnected() && db) {
+    try {
+      const rows = await withDbTimeout(
+        db.select().from(blogs).where(eq(blogs.id, blogId)).limit(1),
+        8000,
+        'Load blog record for syndication'
+      );
+      if (rows.length > 0) {
+        const b = rows[0];
+        let parsedTags: string[] = [];
+        try {
+          if (typeof b.tags === 'string') parsedTags = JSON.parse(b.tags);
+          else if (Array.isArray(b.tags)) parsedTags = b.tags as unknown as string[];
+        } catch {
+          parsedTags = [];
+        }
+        return {
+          id: String(b.id),
+          title: b.title || '',
+          seoTitle: b.seoTitle || b.title || '',
+          slug: b.slug || null,
+          excerpt: b.excerpt || null,
+          content: b.content || '',
+          category: b.category || null,
+          tags: parsedTags,
+          image: b.image || null,
+          focusKeyword: b.focusKeyword || null,
+          shortTailKeywords: b.shortTailKeywords || null,
+          longTailKeywords: b.longTailKeywords || null,
+          lsiKeywords: b.lsiKeywords || null,
+          nlpEntities: b.nlpEntities || null,
+          status: b.status || null,
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 async function runSchedulerTick(hooks: AutoBlogJobHooks, isStartupTick = false): Promise<void> {
+  // Always drain any due delayed external syndication jobs (even if Auto-Blog generation is paused/at daily cap)
+  try {
+    await processDueSyndicationJobs(hooks.uploadsDir, loadBlogRecordForSyndication, 3);
+  } catch (synTickErr: any) {
+    console.warn('[AutoBlog Scheduler] Syndication tick notice:', synTickErr?.message || synTickErr);
+  }
+
   if (schedulerState.runningNow) return;
 
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();

@@ -72,8 +72,7 @@ export default defineConfig(({ command }) => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
     ],
@@ -81,9 +80,10 @@ export default defineConfig(({ command }) => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/main.tsx'],
       include: [
         'react',
         'react-dom',
@@ -97,6 +97,9 @@ export default defineConfig(({ command }) => {
         'motion',
         'recharts',
         'qrcode.react',
+        'tesseract.js',
+        'three',
+        'three/addons/environments/RoomEnvironment.js',
       ],
     },
     server: {

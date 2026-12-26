@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Share2,
   SlidersHorizontal,
   Sparkles,
   Terminal,
@@ -26,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, getFriendlyErrorMessage } from '../lib/apiClient';
+import AdminBlogSyndicationPanel from './AdminBlogSyndicationPanel';
 
 type QueueStatus = 'PENDING' | 'GENERATING' | 'PUBLISHED' | 'DRAFT_READY' | 'FAILED';
 type StatusFilter = 'ALL' | QueueStatus;
@@ -186,6 +188,8 @@ export default function AdminAutoBlogPanel({
 
   const [covers, setCovers] = useState<GraphicalBlogCover[]>([]);
   const [showCoverLibrary, setShowCoverLibrary] = useState(false);
+  const [showSyndicationPanel, setShowSyndicationPanel] = useState(true);
+  const [syndicationConfiguredCount, setSyndicationConfiguredCount] = useState(0);
   const [isLoadingCovers, setIsLoadingCovers] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [deletingCoverId, setDeletingCoverId] = useState<string | null>(null);
@@ -565,6 +569,10 @@ export default function AdminAutoBlogPanel({
           type: 'success',
           text: `${data.blog.status === 'PUBLISHED' ? 'Published' : 'Saved Draft'}: "${data.blog.title}"${
             data.indexNowQueued ? ' • IndexNow pinged' : ''
+          }${
+            data.syndicationQueuedCount > 0
+              ? ` • Queued for ${data.syndicationQueuedCount} external platform(s)`
+              : ''
           }`,
           blogUrl: data.blog.status === 'PUBLISHED' ? data.blog.canonicalPath : undefined,
           blogId: data.blog.id,
@@ -725,6 +733,19 @@ export default function AdminAutoBlogPanel({
                 <Play className="w-4 h-4 fill-current" />
               )}
               <span>{isGenerating && !generatingRowId ? 'Generating...' : 'Generate Now (Test 1)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSyndicationPanel((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                showSyndicationPanel
+                  ? 'bg-[#F97316]/20 border-[#F97316] text-orange-200'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              <Share2 className="w-3.5 h-3.5 text-[#F97316]" />
+              <span>External Platforms ({syndicationConfiguredCount}/7)</span>
             </button>
 
             <button
@@ -1020,6 +1041,13 @@ export default function AdminAutoBlogPanel({
           </pre>
         </div>
       )}
+
+      {/* Multi-Platform Auto-Syndication Hub */}
+      <AdminBlogSyndicationPanel
+        expanded={showSyndicationPanel}
+        onToggleExpanded={() => setShowSyndicationPanel((prev) => !prev)}
+        onCountsChange={(c) => setSyndicationConfiguredCount(c.configuredPlatforms)}
+      />
 
       {/* Zero-Cost Graphical Cover Library Panel */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">

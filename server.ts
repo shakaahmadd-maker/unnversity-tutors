@@ -5,6 +5,7 @@ import http from 'http';
 import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import crypto from 'crypto';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
@@ -57,6 +58,7 @@ import {
   importKeywordQueueRows,
   listGraphicalBlogCovers,
   listKeywordQueue,
+  loadBlogRecordForSyndication,
   parseBulkKeywordText,
   runAutoBlogJob,
   saveCustomGraphicalCover,
@@ -65,6 +67,15 @@ import {
   updateKeywordQueueRow,
   verifyCronSecretHeader,
 } from './src/server/autoBlogService';
+import {
+  ALL_SYNDICATION_PLATFORMS,
+  enqueueSyndicationForBlog,
+  executeSyndicationJob,
+  getSyndicationOverview,
+  SyndicationPlatformId,
+  testSyndicationPlatformConnection,
+  updateSyndicationConfig,
+} from './src/server/blogSyndicationService';
 import {
   assignUniqueTutorSlugs,
   getTutorCanonicalSlug,
@@ -380,24 +391,42 @@ export function isForbiddenProductionUrl(urlStr: string): boolean {
   }
 }
 
-// Persistent Uploads Directory (Docker persistent volume or VPS path)
-export const UPLOADS_DIR = process.env.UPLOADS_DIR
-  ? path.resolve(process.env.UPLOADS_DIR)
-  : '/app/uploads';
-
-// Ensure required upload subdirectories exist on disk immediately
-try {
+// Persistent Uploads Directory (Docker persistent volume or writable workspace fallback)
+function resolveWritableUploadsDir(): string {
+  const candidates = Array.from(
+    new Set(
+      [
+        process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : null,
+        '/app/uploads',
+        path.resolve(process.cwd(), 'uploads'),
+        path.join(os.tmpdir(), 'university-tutors-uploads'),
+      ].filter((dir): dir is string => Boolean(dir))
+    )
+  );
   const uploadSubdirs = ['avatars', 'blogs', 'documents', 'general'];
-  for (const sub of uploadSubdirs) {
-    const fullSubDir = path.join(UPLOADS_DIR, sub);
-    if (!fs.existsSync(fullSubDir)) {
-      fs.mkdirSync(fullSubDir, { recursive: true });
+
+  for (const candidate of candidates) {
+    try {
+      for (const sub of uploadSubdirs) {
+        const fullSubDir = path.join(candidate, sub);
+        if (!fs.existsSync(fullSubDir)) {
+          fs.mkdirSync(fullSubDir, { recursive: true });
+        }
+      }
+      fs.accessSync(candidate, fs.constants.W_OK);
+      console.info(`[STORAGE] Uploads directory initialized at: ${candidate}`);
+      return candidate;
+    } catch {
+      // Try next writable fallback directory
     }
   }
-  console.info(`[STORAGE] Uploads directory initialized at: ${UPLOADS_DIR}`);
-} catch (e: any) {
-  console.warn(`[STORAGE] Warning initializing uploads directory: ${e.message}`);
+
+  const fallbackDir = path.resolve(process.cwd(), 'uploads');
+  console.warn(`[STORAGE] Warning: could not verify writable uploads directory; defaulting to ${fallbackDir}`);
+  return fallbackDir;
 }
+
+export const UPLOADS_DIR = resolveWritableUploadsDir();
 
 export interface AvatarVariantUrls {
   originalAvatarUrl: string;
@@ -10797,6 +10826,196 @@ How would you like to begin working through this?`;
       return res.status(200).json({ success: true, deletedId: id });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Failed to delete cover graphic.' });
+    }
+  });
+
+  // ==========================================
+  // MULTI-PLATFORM AUTO-BLOG SYNDICATION API
+  // ==========================================
+
+  // GET /api/admin/auto-blog/syndication - Overview of external platforms, recent jobs & publishable blogs
+  app.get('/api/admin/auto-blog/syndication', requirePermission('blog'), async (_req, res) => {
+    try {
+      const overview = getSyndicationOverview(UPLOADS_DIR);
+      const blogMap = new Map<string, { id: string; title: string; slug: string; canonicalPath: string; category: string; publishedAt: string }>();
+
+      for (const b of memoryStore.getBlogs()) {
+        if (!b?.id || !isBlogPublished(b)) continue;
+        const canonicalPath = getBlogCanonicalPath(b);
+        blogMap.set(String(b.id), {
+          id: String(b.id),
+          title: b.title || '',
+          slug: b.slug || canonicalPath.replace(/^\/blog\//, ''),
+          canonicalPath,
+          category: b.category || 'Academic Support',
+          publishedAt: b.publishedAt || b.createdAt || '',
+        });
+      }
+      if (isDbConnected() && db) {
+        try {
+          const dbRows = await withDbTimeout(
+            db
+              .select({
+                id: blogs.id,
+                title: blogs.title,
+                slug: blogs.slug,
+                category: blogs.category,
+                status: blogs.status,
+                publishedAt: blogs.publishedAt,
+                createdAt: blogs.createdAt,
+              })
+              .from(blogs)
+              .orderBy(desc(blogs.createdAt))
+              .limit(60),
+            6000,
+            'Load published blogs for syndication picker'
+          );
+          for (const b of dbRows) {
+            if (!isBlogPublished(b)) continue;
+            const canonicalPath = getBlogCanonicalPath(b);
+            blogMap.set(String(b.id), {
+              id: String(b.id),
+              title: b.title || '',
+              slug: b.slug || canonicalPath.replace(/^\/blog\//, ''),
+              canonicalPath,
+              category: b.category || 'Academic Support',
+              publishedAt: b.publishedAt || b.createdAt || '',
+            });
+          }
+        } catch {
+          // non-fatal DB fallback
+        }
+      }
+
+      const recentBlogs = Array.from(blogMap.values())
+        .sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)))
+        .slice(0, 50);
+
+      return res.status(200).json({ success: true, ...overview, recentBlogs });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to load syndication overview.' });
+    }
+  });
+
+  // PUT/PATCH /api/admin/auto-blog/syndication/config - Update global or per-platform syndication rules
+  const handleUpdateSyndicationConfig = async (req: express.Request, res: express.Response) => {
+    try {
+      const user = (req as any).user;
+      const { autoSyndicateOnPublish, platform, platforms } = req.body || {};
+      const overview = updateSyndicationConfig(UPLOADS_DIR, {
+        autoSyndicateOnPublish,
+        platform,
+        platforms,
+      });
+      await logAudit(
+        'AUTO_BLOG_SYNDICATION_CONFIG',
+        `Updated Auto-Blog external syndication config (${platform?.id || 'global'})`,
+        user.id,
+        user.name,
+        user.role,
+        req
+      );
+      return res.status(200).json({ success: true, ...overview });
+    } catch (err: any) {
+      return res.status(400).json({ success: false, error: err?.message || 'Failed to save syndication settings.' });
+    }
+  };
+  app.put('/api/admin/auto-blog/syndication/config', requirePermission('blog'), handleUpdateSyndicationConfig);
+  app.patch('/api/admin/auto-blog/syndication/config', requirePermission('blog'), handleUpdateSyndicationConfig);
+
+  // POST /api/admin/auto-blog/syndication/test - Verify external platform credentials configured in server env
+  app.post('/api/admin/auto-blog/syndication/test', requirePermission('blog'), async (req, res) => {
+    try {
+      const platform = String(req.body?.platform || '').trim() as SyndicationPlatformId;
+      if (!ALL_SYNDICATION_PLATFORMS.includes(platform)) {
+        return res.status(400).json({ success: false, error: 'Unsupported syndication platform.' });
+      }
+      const result = await testSyndicationPlatformConnection(platform);
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Connection test failed.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/syndication/publish - Manually syndicate an existing published blog to chosen platforms
+  app.post('/api/admin/auto-blog/syndication/publish', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const blogId = String(req.body?.blogId || '').trim();
+      const rawPlatforms = Array.isArray(req.body?.platformIds) ? req.body.platformIds : [];
+      const platformIds = rawPlatforms.filter((p: any): p is SyndicationPlatformId =>
+        ALL_SYNDICATION_PLATFORMS.includes(p)
+      );
+      if (!blogId) {
+        return res.status(400).json({ success: false, error: 'Please select a published blog post.' });
+      }
+      if (platformIds.length === 0) {
+        return res.status(400).json({ success: false, error: 'Please select at least one configured platform.' });
+      }
+      const blog = await loadBlogRecordForSyndication(blogId);
+      if (!blog) {
+        return res.status(404).json({ success: false, error: 'Selected blog post could not be found.' });
+      }
+
+      const immediate = req.body?.immediate !== false;
+      const queuedJobs = enqueueSyndicationForBlog(UPLOADS_DIR, blog, {
+        platformIds,
+        immediate,
+        force: true,
+      });
+
+      if (queuedJobs.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Selected platform(s) are not configured in server environment variables yet.',
+        });
+      }
+
+      const results = [];
+      if (immediate) {
+        for (const j of queuedJobs) {
+          const ran = await executeSyndicationJob(UPLOADS_DIR, j.id, loadBlogRecordForSyndication);
+          if (ran) results.push(ran);
+        }
+      }
+
+      await logAudit(
+        'AUTO_BLOG_SYNDICATION_PUBLISH',
+        `Manually syndicated "${blog.title}" to [${platformIds.join(', ')}]`,
+        user.id,
+        user.name,
+        user.role,
+        req
+      );
+      return res.status(200).json({
+        success: true,
+        queuedCount: queuedJobs.length,
+        results: immediate ? results : queuedJobs,
+        overview: getSyndicationOverview(UPLOADS_DIR),
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Manual syndication failed.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/syndication/jobs/:id/retry - Run or retry a syndication job immediately
+  app.post('/api/admin/auto-blog/syndication/jobs/:id/retry', requirePermission('blog'), async (req, res) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      if (!id) {
+        return res.status(400).json({ success: false, error: 'Missing syndication job ID.' });
+      }
+      const job = await executeSyndicationJob(UPLOADS_DIR, id, loadBlogRecordForSyndication);
+      if (!job) {
+        return res.status(404).json({ success: false, error: 'Syndication job not found.' });
+      }
+      return res.status(200).json({
+        success: job.status !== 'FAILED',
+        job,
+        overview: getSyndicationOverview(UPLOADS_DIR),
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Retry failed.' });
     }
   });
 
