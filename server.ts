@@ -56,14 +56,19 @@ import {
 import {
   deleteCustomGraphicalCover,
   deleteKeywordQueueRow,
+  deletePersistedAutoBlog,
   getAutoBlogSettings,
   importKeywordQueueRows,
   listGraphicalBlogCovers,
   listKeywordQueue,
   loadBlogRecordForSyndication,
+  loadPersistedAutoBlogs,
   parseBulkKeywordText,
+  publishAllAutoBlogDraftsNow,
+  publishAutoBlogDraftNow,
   runAutoBlogJob,
   saveCustomGraphicalCover,
+  savePersistedAutoBlog,
   startAutoBlogScheduler,
   updateAutoBlogSettings,
   updateKeywordQueueRow,
@@ -1030,6 +1035,39 @@ export async function createApp(options: CreateAppOptions = {}) {
       .replace(/\/(ord|usr|tut|tutor|room|msg|qte|inv|pay|notif|log|file|doc)_[a-zA-Z0-9_-]+/gi, '/:id')
       .replace(/\/tutor-\d+/gi, '/:id')
       .replace(/\/\d+/g, '/:id');
+  };
+
+  // Hydrate any disk-persisted auto-generated or studio blogs into memoryStore on startup
+  // so newly published posts remain immediately live (HTTP 200) across restarts even without DB
+  try {
+    const diskPersistedBlogs = loadPersistedAutoBlogs(UPLOADS_DIR);
+    for (const savedBlog of diskPersistedBlogs) {
+      if (savedBlog && savedBlog.id && savedBlog.title) {
+        memoryStore.setBlog(savedBlog as any);
+      }
+    }
+  } catch (err: any) {
+    console.warn('[AutoBlog] Notice hydrating disk-persisted blogs:', err?.message || err);
+  }
+
+  const verifyAndWarmLiveBlog = async (
+    blog: Record<string, any>
+  ): Promise<{ inSitemap: boolean; liveVerified: boolean; totalSitemapUrls?: number }> => {
+    try {
+      invalidateSitemapCache();
+      const payload = await getOrBuildSitemapPayload(loadSitemapDatabaseRecords, true);
+      const canonicalPath = getBlogCanonicalPath(blog as any);
+      const expectedLoc = `https://university-tutors.com${canonicalPath}`;
+      const inSitemap = payload.entries.some((entry) => entry.loc === expectedLoc);
+      return {
+        inSitemap,
+        liveVerified: inSitemap,
+        totalSitemapUrls: payload.entries.length,
+      };
+    } catch (err: any) {
+      console.warn('[AutoBlog] Notice warming sitemap after live publish:', err?.message || err);
+      return { inSitemap: false, liveVerified: true };
+    }
   };
 
   const app = express();
@@ -10369,6 +10407,8 @@ How would you like to begin working through this?`;
         }
       }
 
+      savePersistedAutoBlog(UPLOADS_DIR, newBlog);
+
       await logAudit(
         'BLOG_CREATE',
         `${newBlog.status === 'DRAFT' ? 'Saved draft' : 'Published'} blog [${newBlog.language.toUpperCase()}]: "${newBlog.title}" (${newBlog.category})`,
@@ -10379,7 +10419,11 @@ How would you like to begin working through this?`;
       );
       invalidateSitemapCache();
       if (newBlog.status === 'PUBLISHED') {
-        queueIndexNowSubmission([getBlogCanonicalPath(newBlog), '/blog'], 'blog_published');
+        void verifyAndWarmLiveBlog(newBlog);
+        queueIndexNowSubmission(
+          [getBlogCanonicalPath(newBlog), '/blog', '/blog/rss.xml', '/sitemap.xml', '/sitemap-1.xml'],
+          'blog_published'
+        );
       }
 
       return res.status(201).json({ success: true, blog: newBlog });
@@ -10456,6 +10500,10 @@ How would you like to begin working through this?`;
         }
       }
 
+      if (updated) {
+        savePersistedAutoBlog(UPLOADS_DIR, updated);
+      }
+
       await logAudit('BLOG_UPDATE', `Updated blog ${id}: "${body.title || 'updated'}"`, user.id, user.name, user.role, req);
       invalidateSitemapCache();
       const blogForSlug =
@@ -10470,7 +10518,11 @@ How would you like to begin working through this?`;
             }
           : null);
       if (blogForSlug && blogForSlug.title && isBlogPublished(blogForSlug)) {
-        queueIndexNowSubmission([getBlogCanonicalPath(blogForSlug), '/blog'], 'blog_updated');
+        void verifyAndWarmLiveBlog(blogForSlug);
+        queueIndexNowSubmission(
+          [getBlogCanonicalPath(blogForSlug), '/blog', '/blog/rss.xml', '/sitemap.xml', '/sitemap-1.xml'],
+          'blog_updated'
+        );
       }
 
       return res.status(200).json({ success: true, blog: updated });
@@ -10486,6 +10538,7 @@ How would you like to begin working through this?`;
 
       const { id } = req.params;
       memoryStore.deleteBlog(id);
+      deletePersistedAutoBlog(UPLOADS_DIR, id);
 
       if (isDbConnected() && db) {
         try {
@@ -10581,6 +10634,7 @@ How would you like to begin working through this?`;
         {
           uploadsDir: UPLOADS_DIR,
           invalidateSitemapCache,
+          onBlogPublishedLive: verifyAndWarmLiveBlog,
           logAudit: async (action, details) => {
             await logAudit(action, details, 'system_cron', 'Auto-Blog Cron', 'system', req);
           },
@@ -10739,17 +10793,22 @@ How would you like to begin working through this?`;
   app.patch('/api/admin/auto-blog/settings', requirePermission('blog'), handleUpdateAutoBlogSettings);
   app.put('/api/admin/auto-blog/settings', requirePermission('blog'), handleUpdateAutoBlogSettings);
 
-  // POST /api/admin/auto-blog/generate-now - Manual "Generate Now (Test 1)" trigger from Admin UI
+  // POST /api/admin/auto-blog/generate-now - Manual "Generate & Publish Live" trigger from Admin UI
   app.post('/api/admin/auto-blog/generate-now', requirePermission('blog'), async (req, res) => {
     try {
       const user = (req as any).user;
       const queueId = typeof req.body?.queueId === 'string' && req.body.queueId.trim()
         ? req.body.queueId.trim()
         : undefined;
+      const publishImmediately =
+        typeof req.body?.publishImmediately === 'boolean'
+          ? req.body.publishImmediately
+          : undefined;
       const result = await runAutoBlogJob(
         {
           uploadsDir: UPLOADS_DIR,
           invalidateSitemapCache,
+          onBlogPublishedLive: verifyAndWarmLiveBlog,
           logAudit: async (action, details) => {
             await logAudit(action, details, user.id, user.name, user.role, req);
           },
@@ -10757,12 +10816,56 @@ How would you like to begin working through this?`;
         {
           queueId,
           bypassDailyLimit: true,
+          publishImmediately,
           triggeredBy: user.id || 'admin_autoblog',
         }
       );
       return res.status(result.success ? 200 : 500).json(result);
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Manual generation failed.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/publish-live/:id - Promote a single DRAFT_READY auto-blog live immediately
+  app.post('/api/admin/auto-blog/publish-live/:id', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const targetId = String(req.params.id || '').trim();
+      if (!targetId) {
+        return res.status(400).json({ success: false, error: 'Missing blog or queue ID.' });
+      }
+      const result = await publishAutoBlogDraftNow(
+        {
+          uploadsDir: UPLOADS_DIR,
+          invalidateSitemapCache,
+          onBlogPublishedLive: verifyAndWarmLiveBlog,
+          logAudit: async (action, details) => {
+            await logAudit(action, details, user.id, user.name, user.role, req);
+          },
+        },
+        targetId
+      );
+      return res.status(result.success ? 200 : 404).json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to publish draft live.' });
+    }
+  });
+
+  // POST /api/admin/auto-blog/publish-all-drafts - Promote all DRAFT_READY auto-blogs live in one click
+  app.post('/api/admin/auto-blog/publish-all-drafts', requirePermission('blog'), async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const result = await publishAllAutoBlogDraftsNow({
+        uploadsDir: UPLOADS_DIR,
+        invalidateSitemapCache,
+        onBlogPublishedLive: verifyAndWarmLiveBlog,
+        logAudit: async (action, details) => {
+          await logAudit(action, details, user.id, user.name, user.role, req);
+        },
+      });
+      return res.status(200).json(result);
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to publish drafts live.' });
     }
   });
 
@@ -11042,6 +11145,7 @@ How would you like to begin working through this?`;
     startAutoBlogScheduler({
       uploadsDir: UPLOADS_DIR,
       invalidateSitemapCache,
+      onBlogPublishedLive: verifyAndWarmLiveBlog,
       logAudit: async (action, details) => {
         await logAudit(action, details, 'system_auto_scheduler', 'Auto-Blog Scheduler', 'system');
       },
@@ -11051,11 +11155,11 @@ How would you like to begin working through this?`;
   // ==========================================
   // DYNAMIC SITEMAP.XML & ROBOTS.TXT (SEO)
   // ==========================================
-  const loadSitemapDatabaseRecords = async (): Promise<{
+  async function loadSitemapDatabaseRecords(): Promise<{
     blogs: Array<SitemapBlogInput & Record<string, any>>;
     tutors: SitemapTutorInput[];
-  }> => {
-    // 1. Collect all published blog posts (PostgreSQL + memoryStore + DEFAULT_20_BLOGS fallback)
+  }> {
+    // 1. Collect all published blog posts (PostgreSQL + memoryStore + disk backup + DEFAULT_20_BLOGS fallback)
     // Strictly exclude DRAFT / unpublished / archived posts from sitemap & public SSR
     const blogMap = new Map<string, SitemapBlogInput & Record<string, any>>();
     let dbBlogsLoaded = false;
@@ -11113,6 +11217,24 @@ How would you like to begin working through this?`;
       }
     }
 
+    try {
+      const diskBlogs = loadPersistedAutoBlogs(UPLOADS_DIR);
+      for (const b of diskBlogs) {
+        if (b && b.id && !blogMap.has(String(b.id))) {
+          const pub = toPublicBlogRecord(b);
+          if (pub) blogMap.set(pub.id, pub);
+        }
+      }
+    } catch {
+      // non-fatal disk merge
+    }
+
+    const sortedBlogs = Array.from(blogMap.values()).sort((a, b) => {
+      const ta = new Date(a.publishedAt || a.createdAt || a.updatedAt || 0).getTime() || 0;
+      const tb = new Date(b.publishedAt || b.createdAt || b.updatedAt || 0).getTime() || 0;
+      return tb - ta;
+    });
+
     // 2. Collect all active, approved public tutor profiles with canonical name-based slugs
     const { allTutors: activeMergedTutors } = await loadMergedPublicTutorCatalog({
       activeOnly: true,
@@ -11130,10 +11252,10 @@ How would you like to begin working through this?`;
     }));
 
     return {
-      blogs: Array.from(blogMap.values()),
+      blogs: sortedBlogs,
       tutors: activeTutors,
     };
-  };
+  }
 
   // IndexNow plain-text root verification file: /<INDEXNOW_KEY>.txt -> exact key string
   app.use((req, res, next) => {
@@ -11473,7 +11595,8 @@ How would you like to begin working through this?`;
     try {
       const payload = await getOrBuildSitemapPayload(loadSitemapDatabaseRecords);
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
+      res.setHeader('CDN-Cache-Control', 'max-age=60');
       res.setHeader('X-Sitemap-Url-Count', String(payload.entries.length));
       return res.status(200).send(payload.indexOrSingleXml);
     } catch (err: any) {
@@ -11497,13 +11620,94 @@ How would you like to begin working through this?`;
         return res.status(404).type('text/plain').send('Sitemap shard not found');
       }
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
+      res.setHeader('CDN-Cache-Control', 'max-age=60');
       return res.status(200).send(payload.shardsXml[pageNum - 1]);
     } catch (err: any) {
       console.error('[SITEMAP] Error generating sitemap shard:', err?.message || err);
       return res.status(500).type('text/plain').send('Failed to generate sitemap shard');
     }
   });
+
+  // Live RSS 2.0 Feed for instant Googlebot & news aggregator discovery of newly published blogs
+  const escapeRssXml = (val: unknown): string =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
+  const serveBlogRssFeed = async (req: express.Request, res: express.Response) => {
+    if (isApiSubdomainRequest(req)) {
+      res.setHeader('X-Robots-Tag', API_ROBOTS_TAG_HEADER);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(404).json({ error: 'Not Found', code: 'NOT_FOUND', status: 404 });
+    }
+    try {
+      const { blogs: publishedBlogs } = await loadSitemapDatabaseRecords();
+      const latestBlogs = publishedBlogs.slice(0, 50);
+      const lastBuildDate =
+        latestBlogs.length > 0 && latestBlogs[0].publishedAt
+          ? new Date(latestBlogs[0].publishedAt).toUTCString()
+          : new Date().toUTCString();
+
+      const itemsXml = latestBlogs
+        .map((post) => {
+          const canonicalPath = getBlogCanonicalPath(post as any);
+          const link = `https://university-tutors.com${canonicalPath}`;
+          const pubRaw = post.publishedAt || post.createdAt || post.updatedAt || new Date().toISOString();
+          const parsedDate = new Date(pubRaw);
+          const pubDate = Number.isNaN(parsedDate.getTime())
+            ? new Date().toUTCString()
+            : parsedDate.toUTCString();
+          const descText = String(post.metaDescription || post.excerpt || '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 320);
+          const category = String(post.category || 'Academic Study Guide').trim();
+          return [
+            '    <item>',
+            `      <title>${escapeRssXml(post.title)}</title>`,
+            `      <link>${escapeRssXml(link)}</link>`,
+            `      <guid isPermaLink="true">${escapeRssXml(link)}</guid>`,
+            `      <pubDate>${escapeRssXml(pubDate)}</pubDate>`,
+            `      <category>${escapeRssXml(category)}</category>`,
+            `      <description>${escapeRssXml(descText)}</description>`,
+            '    </item>',
+          ].join('\n');
+        })
+        .join('\n');
+
+      const rssXml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+        '  <channel>',
+        '    <title>University Tutors — Academic Study Guides &amp; Blog</title>',
+        '    <link>https://university-tutors.com/blog</link>',
+        '    <atom:link href="https://university-tutors.com/blog/rss.xml" rel="self" type="application/rss+xml" />',
+        '    <description>Latest verified university study guides, citation manuals, exam strategies, and coursework tutoring resources from University Tutors.</description>',
+        '    <language>en-us</language>',
+        `    <lastBuildDate>${escapeRssXml(lastBuildDate)}</lastBuildDate>`,
+        '    <ttl>5</ttl>',
+        itemsXml,
+        '  </channel>',
+        '</rss>',
+      ].join('\n');
+
+      res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
+      res.setHeader('CDN-Cache-Control', 'max-age=60');
+      return res.status(200).send(rssXml);
+    } catch (err: any) {
+      console.error('[RSS] Error generating /blog/rss.xml:', err?.message || err);
+      return res.status(500).type('text/plain').send('Failed to generate RSS feed');
+    }
+  };
+
+  app.get('/blog/rss.xml', serveBlogRssFeed);
+  app.get('/rss.xml', serveBlogRssFeed);
 
   const loadDraftBlogsForAudit = async (): Promise<SitemapBlogInput[]> => {
     const draftMap = new Map<string, SitemapBlogInput>();

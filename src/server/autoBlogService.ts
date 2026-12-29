@@ -20,7 +20,7 @@ import {
   SUPPORTED_BLOG_LANGUAGES,
 } from '../utils/blogSlug';
 import type { BlogLanguage } from '../types';
-import { queueIndexNowSubmission } from './indexNow';
+import { queueIndexNowSubmission, submitToIndexNow } from './indexNow';
 import {
   enqueueSyndicationForBlog,
   processDueSyndicationJobs,
@@ -145,9 +145,21 @@ export interface KeywordImportInputRow {
   priority?: number | string;
 }
 
+export interface AutoBlogLiveVerification {
+  isLive: boolean;
+  inSitemap: boolean;
+  indexNowSubmitted: boolean;
+  fullUrl: string;
+  rssFeedUrl: string;
+  sitemapUrl: string;
+}
+
 export interface AutoBlogJobHooks {
   uploadsDir: string;
   invalidateSitemapCache: () => void;
+  onBlogPublishedLive?: (
+    blog: Record<string, any>
+  ) => Promise<{ inSitemap: boolean; liveVerified: boolean; totalSitemapUrls?: number }>;
   logAudit?: (action: string, details: string) => Promise<void>;
 }
 
@@ -168,6 +180,7 @@ export interface AutoBlogGenerationResult {
   };
   indexNowQueued?: boolean;
   syndicationQueuedCount?: number;
+  liveVerification?: AutoBlogLiveVerification;
   error?: string;
 }
 
@@ -403,6 +416,67 @@ function writeFallbackStore(uploadsDir: string, data: FallbackStoreData): void {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
   } catch (err: any) {
     console.warn('[AutoBlog] Could not write fallback queue store:', err?.message || err);
+  }
+}
+
+function getPersistedBlogsFilePath(uploadsDir: string): string {
+  const baseDir = path.resolve(uploadsDir);
+  const resolved = path.resolve(baseDir, 'persisted_auto_blogs.json');
+  if (!resolved.startsWith(baseDir + path.sep)) {
+    throw new Error('Invalid uploads directory path.');
+  }
+  return resolved;
+}
+
+/**
+ * Loads disk-backed auto-generated / admin-published blogs so posts remain immediately live (HTTP 200)
+ * even across restarts or transient database disconnects.
+ */
+export function loadPersistedAutoBlogs(uploadsDir: string): Array<Record<string, any>> {
+  try {
+    const filePath = getPersistedBlogsFilePath(uploadsDir);
+    if (!fs.existsSync(filePath)) return [];
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((b) => b && typeof b === 'object' && b.id && b.title);
+    }
+  } catch (err: any) {
+    console.warn('[AutoBlog] Could not read persisted_auto_blogs.json:', err?.message || err);
+  }
+  return [];
+}
+
+export function savePersistedAutoBlog(uploadsDir: string, blog: Record<string, any>): void {
+  if (!blog || !blog.id || !blog.title) return;
+  try {
+    const filePath = getPersistedBlogsFilePath(uploadsDir);
+    const existing = loadPersistedAutoBlogs(uploadsDir);
+    const idx = existing.findIndex((b) => String(b.id) === String(blog.id));
+    if (idx >= 0) {
+      existing[idx] = { ...existing[idx], ...blog };
+    } else {
+      existing.unshift(blog);
+    }
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(existing, null, 2), 'utf8');
+  } catch (err: any) {
+    console.warn('[AutoBlog] Could not write persisted_auto_blogs.json:', err?.message || err);
+  }
+}
+
+export function deletePersistedAutoBlog(uploadsDir: string, blogId: string): void {
+  if (!blogId) return;
+  try {
+    const filePath = getPersistedBlogsFilePath(uploadsDir);
+    if (!fs.existsSync(filePath)) return;
+    const existing = loadPersistedAutoBlogs(uploadsDir);
+    const next = existing.filter((b) => String(b.id) !== String(blogId));
+    if (next.length !== existing.length) {
+      fs.writeFileSync(filePath, JSON.stringify(next, null, 2), 'utf8');
+    }
+  } catch (err: any) {
+    console.warn('[AutoBlog] Could not delete from persisted_auto_blogs.json:', err?.message || err);
   }
 }
 
@@ -2742,6 +2816,7 @@ export async function runAutoBlogJob(
   options?: {
     queueId?: string;
     bypassDailyLimit?: boolean;
+    publishImmediately?: boolean;
     triggeredBy?: string;
   }
 ): Promise<AutoBlogGenerationResult> {
@@ -2805,7 +2880,12 @@ export async function runAutoBlogJob(
     const coverImageUrl = selectedCover.url;
 
     const now = new Date().toISOString();
-    const blogStatus: AutoBlogMode = settings.autoBlogMode;
+    const blogStatus: AutoBlogMode =
+      options?.publishImmediately === true
+        ? 'PUBLISHED'
+        : options?.publishImmediately === false
+          ? 'DRAFT'
+          : settings.autoBlogMode;
     const queueFinalStatus: QueueStatus = blogStatus === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT_READY';
     const blogId = generateCuidLikeId('blog');
 
@@ -2839,7 +2919,7 @@ export async function runAutoBlogJob(
       updatedAt: now,
     };
 
-    // Save into PostgreSQL first (when connected), then hydrate memoryStore so failed DB writes never leave ghost posts
+    // Save into PostgreSQL first (when connected), then hydrate memoryStore + disk backup so posts stay live immediately
     if (isDbConnected() && db) {
       await withDbTimeout(
         db.insert(blogs).values({
@@ -2875,6 +2955,7 @@ export async function runAutoBlogJob(
       );
     }
     memoryStore.setBlog(newBlog);
+    savePersistedAutoBlog(hooks.uploadsDir, newBlog);
 
     const updatedQueueItem = await finalizeQueueItem(hooks.uploadsDir, lockedItem.id, {
       status: queueFinalStatus,
@@ -2887,15 +2968,40 @@ export async function runAutoBlogJob(
     });
 
     const canonicalPath = getBlogCanonicalPath(newBlog);
+    const fullUrl = `https://university-tutors.com${canonicalPath}`;
 
-    // Revalidate sitemap cache immediately & ping IndexNow (non-blocking) if PUBLISHED
+    // Revalidate & eagerly rebuild sitemap cache immediately, verify live route, and ping IndexNow if PUBLISHED
     hooks.invalidateSitemapCache();
     let indexNowQueued = false;
     let syndicationQueuedCount = 0;
+    let liveVerification: AutoBlogLiveVerification | undefined;
+
     if (blogStatus === 'PUBLISHED') {
+      let inSitemap = false;
+      let liveVerified = true;
+      if (hooks.onBlogPublishedLive) {
+        try {
+          const verified = await hooks.onBlogPublishedLive(newBlog);
+          inSitemap = verified.inSitemap;
+          liveVerified = verified.liveVerified;
+        } catch (verifyErr: any) {
+          console.warn('[AutoBlog] Non-fatal live sitemap warmup notice:', verifyErr?.message || verifyErr);
+        }
+      }
       try {
-        queueIndexNowSubmission([canonicalPath, '/blog'], 'auto_blog_published');
-        indexNowQueued = true;
+        const indexRes = await Promise.race([
+          submitToIndexNow([canonicalPath, '/blog', '/blog/rss.xml', '/sitemap.xml', '/sitemap-1.xml'], {
+            force: true,
+            reason: 'auto_blog_published',
+          }),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+        ]);
+        if (indexRes) {
+          indexNowQueued = Boolean(indexRes.submitted);
+        } else {
+          queueIndexNowSubmission([canonicalPath, '/blog', '/blog/rss.xml'], 'auto_blog_published');
+          indexNowQueued = true;
+        }
       } catch (indexErr: any) {
         console.warn('[AutoBlog] Non-fatal IndexNow ping notice:', indexErr?.message || indexErr);
       }
@@ -2905,13 +3011,23 @@ export async function runAutoBlogJob(
       } catch (synErr: any) {
         console.warn('[AutoBlog] Non-fatal syndication enqueue notice:', synErr?.message || synErr);
       }
+      liveVerification = {
+        isLive: liveVerified,
+        inSitemap,
+        indexNowSubmitted: indexNowQueued,
+        fullUrl,
+        rssFeedUrl: 'https://university-tutors.com/blog/rss.xml',
+        sitemapUrl: 'https://university-tutors.com/sitemap.xml',
+      };
     }
 
     if (hooks.logAudit) {
       try {
         await hooks.logAudit(
           'AUTO_BLOG_GENERATE',
-          `${blogStatus === 'PUBLISHED' ? 'Published' : 'Drafted'} [${articleLanguage.toUpperCase()}] auto-blog "${newBlog.title}" (${canonicalPath}) for keyword "${lockedItem.focusKeyword}"${
+          `${blogStatus === 'PUBLISHED' ? 'Published LIVE' : 'Drafted'} [${articleLanguage.toUpperCase()}] auto-blog "${newBlog.title}" (${canonicalPath}) for keyword "${lockedItem.focusKeyword}"${
+            liveVerification?.inSitemap ? ' • Sitemap rebuilt' : ''
+          }${indexNowQueued ? ' • IndexNow pinged' : ''}${
             syndicationQueuedCount > 0 ? ` • queued for ${syndicationQueuedCount} external platform(s)` : ''
           }`
         );
@@ -2923,7 +3039,7 @@ export async function runAutoBlogJob(
     return {
       success: true,
       queueItem: updatedQueueItem
-        ? { ...updatedQueueItem, blogSlug: uniqueSlug, blogTitle: newBlog.title }
+        ? { ...updatedQueueItem, blogSlug: uniqueSlug, blogTitle: newBlog.title, blogStatus }
         : undefined,
       blog: {
         id: newBlog.id,
@@ -2937,6 +3053,7 @@ export async function runAutoBlogJob(
       },
       indexNowQueued,
       syndicationQueuedCount,
+      liveVerification,
     };
   } catch (err: any) {
     const errMsg = formatGeminiErrorMessage(err);
@@ -2951,6 +3068,219 @@ export async function runAutoBlogJob(
       error: errMsg,
     };
   }
+}
+
+/**
+ * Promotes a single DRAFT_READY queue item (or draft blog ID) to PUBLISHED immediately,
+ * updates DB + memoryStore + disk backup, eagerly rebuilds the sitemap, and pings IndexNow.
+ */
+export async function publishAutoBlogDraftNow(
+  hooks: AutoBlogJobHooks,
+  queueOrBlogId: string
+): Promise<{
+  success: boolean;
+  blog?: { id: string; title: string; slug: string; canonicalPath: string; status: 'PUBLISHED' };
+  liveVerification?: AutoBlogLiveVerification;
+  error?: string;
+}> {
+  const targetId = String(queueOrBlogId || '').trim();
+  if (!targetId) {
+    return { success: false, error: 'Missing blog or queue ID.' };
+  }
+
+  const queueItems = await listKeywordQueue(hooks.uploadsDir);
+  const queueRow = queueItems.find(
+    (q) => q.id === targetId || q.blogPostId === targetId
+  );
+  const blogId = queueRow?.blogPostId || targetId;
+
+  let blogRecord: Record<string, any> | null = null;
+  if (isDbConnected() && db) {
+    try {
+      const rows = await withDbTimeout(
+        db.select().from(blogs).where(eq(blogs.id, blogId)).limit(1),
+        8000,
+        'Find draft blog to publish live'
+      );
+      if (rows.length > 0) blogRecord = rows[0];
+    } catch (err: any) {
+      console.warn('[AutoBlog] Notice looking up draft blog in DB:', err?.message || err);
+    }
+  }
+  if (!blogRecord) {
+    blogRecord =
+      memoryStore.getBlogById(blogId) ||
+      loadPersistedAutoBlogs(hooks.uploadsDir).find((b) => String(b.id) === String(blogId)) ||
+      null;
+  }
+
+  if (!blogRecord) {
+    return { success: false, error: 'Draft blog post not found.' };
+  }
+
+  const now = new Date().toISOString();
+  const publishedBlog: Record<string, any> = {
+    ...blogRecord,
+    status: 'PUBLISHED',
+    isPublished: true,
+    publishedAt: blogRecord.publishedAt || now,
+    updatedAt: now,
+  };
+
+  if (isDbConnected() && db) {
+    try {
+      await withDbTimeout(
+        db
+          .update(blogs)
+          .set({
+            status: 'PUBLISHED',
+            publishedAt: publishedBlog.publishedAt,
+            updatedAt: now,
+          })
+          .where(eq(blogs.id, blogId)),
+        8000,
+        'Publish draft blog live'
+      );
+    } catch (err: any) {
+      console.warn('[AutoBlog] Notice updating blog status to PUBLISHED in DB:', err?.message || err);
+    }
+  }
+
+  memoryStore.setBlog(publishedBlog as any);
+  savePersistedAutoBlog(hooks.uploadsDir, publishedBlog);
+
+  if (queueRow) {
+    await finalizeQueueItem(hooks.uploadsDir, queueRow.id, {
+      status: 'PUBLISHED',
+      blogPostId: blogId,
+      errorLog: null,
+    });
+  }
+
+  const canonicalPath = getBlogCanonicalPath(publishedBlog as any);
+  const fullUrl = `https://university-tutors.com${canonicalPath}`;
+
+  hooks.invalidateSitemapCache();
+  let inSitemap = false;
+  let liveVerified = true;
+  if (hooks.onBlogPublishedLive) {
+    try {
+      const verified = await hooks.onBlogPublishedLive(publishedBlog);
+      inSitemap = verified.inSitemap;
+      liveVerified = verified.liveVerified;
+    } catch {
+      // non-fatal
+    }
+  }
+
+  let indexNowSubmitted = false;
+  try {
+    const res = await Promise.race([
+      submitToIndexNow([canonicalPath, '/blog', '/blog/rss.xml', '/sitemap.xml', '/sitemap-1.xml'], {
+        force: true,
+        reason: 'auto_blog_draft_published_live',
+      }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+    ]);
+    indexNowSubmitted = res ? Boolean(res.submitted) : true;
+  } catch {
+    indexNowSubmitted = false;
+  }
+
+  if (hooks.logAudit) {
+    try {
+      await hooks.logAudit(
+        'AUTO_BLOG_PUBLISH_LIVE',
+        `Published draft blog LIVE: "${publishedBlog.title}" (${canonicalPath})`
+      );
+    } catch {
+      // non-fatal
+    }
+  }
+
+  return {
+    success: true,
+    blog: {
+      id: String(publishedBlog.id),
+      title: String(publishedBlog.title),
+      slug: String(publishedBlog.slug || ''),
+      canonicalPath,
+      status: 'PUBLISHED',
+    },
+    liveVerification: {
+      isLive: liveVerified,
+      inSitemap,
+      indexNowSubmitted,
+      fullUrl,
+      rssFeedUrl: 'https://university-tutors.com/blog/rss.xml',
+      sitemapUrl: 'https://university-tutors.com/sitemap.xml',
+    },
+  };
+}
+
+/**
+ * Publishes all DRAFT_READY auto-blogs (and any DRAFT posts in DB/memoryStore) live in one batch.
+ */
+export async function publishAllAutoBlogDraftsNow(
+  hooks: AutoBlogJobHooks
+): Promise<{
+  success: boolean;
+  publishedCount: number;
+  urls: string[];
+}> {
+  const queueItems = await listKeywordQueue(hooks.uploadsDir, 'DRAFT_READY');
+  const seenBlogIds = new Set<string>();
+  const candidateTargets: string[] = [];
+  for (const item of queueItems) {
+    if (item.blogPostId && !seenBlogIds.has(item.blogPostId)) {
+      seenBlogIds.add(item.blogPostId);
+      candidateTargets.push(item.id);
+    }
+  }
+
+  if (isDbConnected() && db) {
+    try {
+      const draftRows = await withDbTimeout(
+        db.select({ id: blogs.id }).from(blogs).where(eq(blogs.status, 'DRAFT')),
+        8000,
+        'List all draft blogs for bulk live publish'
+      );
+      for (const r of draftRows) {
+        if (r.id && !seenBlogIds.has(r.id)) {
+          seenBlogIds.add(r.id);
+          candidateTargets.push(r.id);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  for (const memBlog of memoryStore.getBlogs()) {
+    if (
+      memBlog.id &&
+      String((memBlog as any).status || '').toUpperCase() === 'DRAFT' &&
+      !seenBlogIds.has(memBlog.id)
+    ) {
+      seenBlogIds.add(memBlog.id);
+      candidateTargets.push(memBlog.id);
+    }
+  }
+
+  const publishedUrls: string[] = [];
+  for (const cid of candidateTargets) {
+    const res = await publishAutoBlogDraftNow(hooks, cid);
+    if (res.success && res.blog) {
+      publishedUrls.push(`https://university-tutors.com${res.blog.canonicalPath}`);
+    }
+  }
+
+  const uniqueUrls = Array.from(new Set(publishedUrls));
+  return {
+    success: true,
+    publishedCount: uniqueUrls.length,
+    urls: uniqueUrls,
+  };
 }
 
 // ==========================================

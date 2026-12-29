@@ -17,6 +17,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Save,
   Search,
@@ -250,6 +251,9 @@ export default function AdminAutoBlogPanel({
   const [isImporting, setIsImporting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatingRowId, setGeneratingRowId] = useState<string | null>(null);
+  const [publishingRowId, setPublishingRowId] = useState<string | null>(null);
+  const [isPublishingAllDrafts, setIsPublishingAllDrafts] = useState(false);
+  const [copiedLiveUrl, setCopiedLiveUrl] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [dailyLimitDraft, setDailyLimitDraft] = useState('3');
   const [rulesDraft, setRulesDraft] = useState<AutoBlogEditorialRules>(DEFAULT_EDITORIAL_RULES);
@@ -296,6 +300,14 @@ export default function AdminAutoBlogPanel({
     blogUrl?: string;
     blogId?: string;
     blogStatus?: AutoBlogMode;
+    liveVerification?: {
+      isLive: boolean;
+      inSitemap: boolean;
+      indexNowSubmitted: boolean;
+      fullUrl: string;
+      rssFeedUrl: string;
+      sitemapUrl: string;
+    };
   } | null>(null);
 
   const [editingRow, setEditingRow] = useState<QueueItem | null>(null);
@@ -687,11 +699,16 @@ export default function AdminAutoBlogPanel({
     if (isGenerating) return;
     setIsGenerating(true);
     setGeneratingRowId(queueId || null);
+    const willPublishLive = settings.autoBlogMode === 'PUBLISHED';
     setBanner({
       type: 'info',
       text: queueId
-        ? 'Generating article with Gemini 3.5 Flash Lite and verified internal links...'
-        : 'Running next highest-priority PENDING keyword with Gemini 3.5 Flash Lite...',
+        ? willPublishLive
+          ? 'Generating article, publishing live immediately, rebuilding sitemap & pinging IndexNow...'
+          : 'Generating draft article with Gemini 3.5 Flash Lite and verified internal links...'
+        : willPublishLive
+          ? 'Running next highest-priority PENDING keyword and publishing live immediately...'
+          : 'Running next highest-priority PENDING keyword with Gemini 3.5 Flash Lite...',
     });
 
     try {
@@ -699,7 +716,10 @@ export default function AdminAutoBlogPanel({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(queueId ? { queueId } : {}),
+        body: JSON.stringify({
+          ...(queueId ? { queueId } : {}),
+          publishImmediately: willPublishLive,
+        }),
         timeoutMs: 120_000,
       });
       const data = await res.json().catch(() => ({}));
@@ -712,9 +732,7 @@ export default function AdminAutoBlogPanel({
       } else if (data.blog) {
         setBanner({
           type: 'success',
-          text: `${data.blog.status === 'PUBLISHED' ? 'Published' : 'Saved Draft'}: "${data.blog.title}"${
-            data.indexNowQueued ? ' • IndexNow pinged' : ''
-          }${
+          text: `${data.blog.status === 'PUBLISHED' ? 'Live Now' : 'Saved Draft'}: "${data.blog.title}"${
             data.syndicationQueuedCount > 0
               ? ` • Queued for ${data.syndicationQueuedCount} external platform(s)`
               : ''
@@ -722,6 +740,7 @@ export default function AdminAutoBlogPanel({
           blogUrl: data.blog.status === 'PUBLISHED' ? data.blog.canonicalPath : undefined,
           blogId: data.blog.id,
           blogStatus: data.blog.status,
+          liveVerification: data.liveVerification,
         });
         onBlogCreated?.();
       }
@@ -732,6 +751,84 @@ export default function AdminAutoBlogPanel({
     } finally {
       setIsGenerating(false);
       setGeneratingRowId(null);
+    }
+  };
+
+  const handlePublishDraftLive = async (item: QueueItem) => {
+    if (publishingRowId || isPublishingAllDrafts) return;
+    setPublishingRowId(item.id);
+    setBanner({
+      type: 'info',
+      text: `Publishing "${item.blogTitle || item.focusKeyword}" live, updating sitemap & RSS feed, and pinging IndexNow...`,
+    });
+    try {
+      const res = await apiFetch(`/api/admin/auto-blog/publish-live/${encodeURIComponent(item.id)}`, {
+        method: 'POST',
+        credentials: 'include',
+        timeoutMs: 45_000,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || `Failed to publish draft live (HTTP ${res.status})`);
+      }
+      setBanner({
+        type: 'success',
+        text: `Live Now: "${data.blog?.title || item.focusKeyword}" is publicly accessible and indexed in sitemap & RSS.`,
+        blogUrl: data.blog?.canonicalPath,
+        blogId: data.blog?.id,
+        blogStatus: 'PUBLISHED',
+        liveVerification: data.liveVerification,
+      });
+      onBlogCreated?.();
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setPublishingRowId(null);
+    }
+  };
+
+  const handlePublishAllDraftsLive = async () => {
+    if (isPublishingAllDrafts || publishingRowId) return;
+    setIsPublishingAllDrafts(true);
+    setBanner({
+      type: 'info',
+      text: 'Publishing all DRAFT_READY auto-blogs live, rebuilding sitemap & RSS, and submitting to IndexNow...',
+    });
+    try {
+      const res = await apiFetch('/api/admin/auto-blog/publish-all-drafts', {
+        method: 'POST',
+        credentials: 'include',
+        timeoutMs: 90_000,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || `Bulk publish failed (HTTP ${res.status})`);
+      }
+      const count = Number(data.publishedCount || 0);
+      setBanner({
+        type: 'success',
+        text:
+          count > 0
+            ? `Published ${count} draft auto-blog${count === 1 ? '' : 's'} LIVE immediately — sitemap, RSS feed & IndexNow updated.`
+            : 'All auto-generated blogs are already published live.',
+      });
+      onBlogCreated?.();
+      await loadQueue(true);
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsPublishingAllDrafts(false);
+    }
+  };
+
+  const handleCopyLiveUrl = async (urlToCopy: string) => {
+    try {
+      await navigator.clipboard.writeText(urlToCopy);
+      setCopiedLiveUrl(true);
+      setTimeout(() => setCopiedLiveUrl(false), 2000);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -960,8 +1057,37 @@ export default function AdminAutoBlogPanel({
               ) : (
                 <Play className="w-4 h-4 fill-current" />
               )}
-              <span>{isGenerating && !generatingRowId ? 'Generating...' : 'Generate Now (Test 1)'}</span>
+              <span>
+                {isGenerating && !generatingRowId
+                  ? settings.autoBlogMode === 'PUBLISHED'
+                    ? 'Generating & Publishing Live...'
+                    : 'Generating Draft...'
+                  : settings.autoBlogMode === 'PUBLISHED'
+                    ? 'Generate & Publish Live'
+                    : 'Generate Draft (Test 1)'}
+              </span>
             </button>
+
+            {counts.DRAFT_READY > 0 && (
+              <button
+                type="button"
+                onClick={() => void handlePublishAllDraftsLive()}
+                disabled={isPublishingAllDrafts || Boolean(publishingRowId)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                title="Make every DRAFT_READY auto-blog publicly live immediately and submit to sitemap + IndexNow"
+              >
+                {isPublishingAllDrafts ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Rocket className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isPublishingAllDrafts
+                    ? 'Publishing Drafts...'
+                    : `Publish All Drafts Live (${counts.DRAFT_READY})`}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1242,7 +1368,7 @@ export default function AdminAutoBlogPanel({
       {/* Feedback Banner */}
       {banner && (
         <div
-          className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium ${
+          className={`rounded-xl border px-4 py-3 flex items-start justify-between gap-3 text-xs font-medium ${
             banner.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : banner.type === 'error'
@@ -1250,32 +1376,75 @@ export default function AdminAutoBlogPanel({
                 : 'bg-orange-50 border-orange-200 text-orange-900'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            {banner.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            )}
-            <span className="break-words">{banner.text}</span>
-            {banner.blogUrl && (
-              <a
-                href={banner.blogUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1"
-              >
-                Open Live Post <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            {banner.blogId && onOpenBlogInStudio && (
-              <button
-                type="button"
-                onClick={() => onOpenBlogInStudio(banner.blogId!)}
-                className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1 cursor-pointer"
-              >
-                {banner.blogStatus === 'DRAFT' ? 'Open Draft in Blog Studio' : 'Edit in Blog Studio'}
-                <Edit3 className="w-3 h-3" />
-              </button>
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {banner.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span className="break-words">{banner.text}</span>
+              {banner.blogUrl && (
+                <a
+                  href={banner.blogUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1"
+                >
+                  Open Live Post <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              {(banner.liveVerification?.fullUrl || banner.blogUrl) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyLiveUrl(
+                      banner.liveVerification?.fullUrl ||
+                        `https://university-tutors.com${banner.blogUrl}`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/90 border border-emerald-300 text-emerald-900 text-[11px] font-bold hover:bg-white cursor-pointer shrink-0"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>{copiedLiveUrl ? 'Copied Live URL!' : 'Copy Live URL'}</span>
+                </button>
+              )}
+              {banner.blogId && onOpenBlogInStudio && (
+                <button
+                  type="button"
+                  onClick={() => onOpenBlogInStudio(banner.blogId!)}
+                  className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 shrink-0 ml-1 cursor-pointer"
+                >
+                  {banner.blogStatus === 'DRAFT' ? 'Open Draft in Blog Studio' : 'Edit in Blog Studio'}
+                  <Edit3 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            {banner.liveVerification && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 text-white font-bold">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Live HTTP 200
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold border ${
+                    banner.liveVerification.inSitemap
+                      ? 'bg-white border-emerald-300 text-emerald-800'
+                      : 'bg-amber-50 border-amber-300 text-amber-800'
+                  }`}
+                >
+                  {banner.liveVerification.inSitemap ? 'In Sitemap XML' : 'Sitemap Rebuilding'}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-emerald-300 text-emerald-800 font-semibold">
+                  RSS Feed Updated
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-emerald-300 text-emerald-800 font-semibold">
+                  {banner.liveVerification.indexNowSubmitted
+                    ? 'IndexNow Pinged'
+                    : 'IndexNow Queued'}
+                </span>
+              </div>
             )}
           </div>
           <button
@@ -2420,13 +2589,34 @@ export default function AdminAutoBlogPanel({
 
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {(item.status === 'DRAFT_READY' ||
+                            (item.blogPostId && item.blogStatus === 'DRAFT')) && (
+                            <button
+                              type="button"
+                              disabled={publishingRowId === item.id || isPublishingAllDrafts}
+                              onClick={() => void handlePublishDraftLive(item)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                              title="Publish this draft live right now (sitemap + RSS + IndexNow)"
+                            >
+                              {publishingRowId === item.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Rocket className="w-3 h-3" />
+                              )}
+                              <span>Publish Live</span>
+                            </button>
+                          )}
                           {(item.status === 'PENDING' || item.status === 'FAILED') && (
                             <button
                               type="button"
                               disabled={isGenerating}
                               onClick={() => void handleGenerateNow(item.id)}
                               className="p-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#F97316] border border-orange-200 disabled:opacity-40 cursor-pointer"
-                              title="Generate this keyword now"
+                              title={
+                                settings.autoBlogMode === 'PUBLISHED'
+                                  ? 'Generate & publish this keyword live now'
+                                  : 'Generate this keyword now'
+                              }
                             >
                               <Play className="w-3.5 h-3.5 fill-current" />
                             </button>

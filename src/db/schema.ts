@@ -379,7 +379,7 @@ export const blogKeywordQueue = pgTable('blog_keyword_queue', {
 // 16. Auto-Blog Settings Table (Global Mode, Daily Post Limit & Editorial/Linking Rules)
 export const autoBlogSettings = pgTable('auto_blog_settings', {
   id: text('id').primaryKey(), // singleton row 'default'
-  autoBlogMode: text('auto_blog_mode').notNull().default('DRAFT'), // 'DRAFT' | 'PUBLISHED'
+  autoBlogMode: text('auto_blog_mode').notNull().default('PUBLISHED'), // 'DRAFT' | 'PUBLISHED'
   dailyPostLimit: integer('daily_post_limit').notNull().default(3),
   editorialRules: text('editorial_rules'), // JSON stringified AutoBlogEditorialRules
   updatedAt: text('updated_at').notNull(),

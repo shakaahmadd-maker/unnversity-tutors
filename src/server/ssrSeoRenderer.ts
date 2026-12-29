@@ -735,9 +735,17 @@ function buildNotFoundSeo(
   };
 }
 
+function sortBlogsNewestFirst(blogs: any[]): any[] {
+  return [...blogs].sort((a, b) => {
+    const ta = new Date(a?.publishedAt || a?.createdAt || a?.updatedAt || 0).getTime() || 0;
+    const tb = new Date(b?.publishedAt || b?.createdAt || b?.updatedAt || 0).getTime() || 0;
+    return tb - ta;
+  });
+}
+
 function buildHomepageMainHtml(tutors: any[], blogs: any[]): string {
   const featuredTutors = tutors.slice(0, 12);
-  const featuredBlogs = blogs.slice(0, 6);
+  const featuredBlogs = sortBlogsNewestFirst(blogs).slice(0, 6);
   const featuredTools = TOOLS_SEO_META_LIST.slice(0, 12);
   const countryEntries = Object.values(COUNTRY_ONLINE_TUTORING_PAGES);
   const totalTutorPages = Math.max(1, Math.ceil(tutors.length / TUTORS_PER_SSR_PAGE));
@@ -831,6 +839,7 @@ function buildHomepageMainHtml(tutors: any[], blogs: any[]): string {
 }
 
 function buildBlogHubMainHtml(blogs: any[]): string {
+  const newestBlogs = sortBlogsNewestFirst(blogs);
   const categorySummaries = [
     {
       name: 'Dissertation & Thesis Architecture',
@@ -874,9 +883,9 @@ function buildBlogHubMainHtml(blogs: any[]): string {
       </section>
 
       <section class="preboot-section">
-        <h2>Published Study Guides &amp; Articles (${blogs.length})</h2>
+        <h2>Published Study Guides &amp; Articles (${newestBlogs.length})</h2>
         <div class="preboot-grid">
-          ${blogs
+          ${newestBlogs
             .map((b) => {
               const blogPath = getBlogCanonicalPath(b);
               const excerpt = clipMetaDescription(b.excerpt || b.content || '', 175);
@@ -3407,6 +3416,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     .replace(/<meta\s+name=["']robots["'][^>]*>/gi, '')
     .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
     .replace(/<link\s+rel=["']alternate["']\s+hreflang=["'][^"']*["'][^>]*>/gi, '')
+    .replace(/<link\s+rel=["']alternate["']\s+type=["']application\/rss\+xml["'][^>]*>/gi, '')
     .replace(/<meta\s+property=["']og:(?:type|url|title|description|image|site_name)["'][^>]*>/gi, '')
     .replace(/<meta\s+property=["']article:(?:published_time|modified_time)["'][^>]*>/gi, '')
     .replace(/<meta\s+name=["']twitter:(?:card|site|title|description|image)["'][^>]*>/gi, '')
@@ -3483,6 +3493,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       : '',
     `<meta name="robots" content="${escapeHtml(seo.robots)}" />`,
     `<link rel="canonical" href="${escapeHtml(strictCanonicalUrl)}" id="canonical-url" data-ssr-seo="1" />`,
+    `<link rel="alternate" type="application/rss+xml" title="University Tutors Academic Blog RSS" href="${CANONICAL_BASE_URL}/blog/rss.xml" />`,
     seo.paginationLinks?.prev
       ? `<link rel="prev" href="${escapeHtml(seo.paginationLinks.prev)}" />`
       : '',
