@@ -10,6 +10,34 @@
       "mobileViews": 0,
       "desktopViews": 1,
       "lastVisitedAt": "2026-12-29T14:26:38.136Z"
+    },
+    "2026-12-29::/": {
+      "id": "2026-12-29::/",
+      "dateKey": "2026-12-29",
+      "path": "/",
+      "section": "Landing",
+      "language": "en",
+      "views": 1,
+      "mobileViews": 0,
+      "desktopViews": 1,
+      "totalDurationSeconds": 95,
+      "durationSessions": 1,
+      "maxDurationSeconds": 95,
+      "lastVisitedAt": "2026-12-29T15:01:26.986Z"
+    },
+    "2026-12-29::/online-tutoring-usa": {
+      "id": "2026-12-29::/online-tutoring-usa",
+      "dateKey": "2026-12-29",
+      "path": "/online-tutoring-usa",
+      "section": "Country",
+      "language": "en",
+      "views": 0,
+      "mobileViews": 0,
+      "desktopViews": 0,
+      "totalDurationSeconds": 140,
+      "durationSessions": 1,
+      "maxDurationSeconds": 140,
+      "lastVisitedAt": "2026-12-29T15:01:27.008Z"
     }
   },
   "referrers": {
@@ -17,9 +45,35 @@
       "id": "2026-12-29::Google Search",
       "dateKey": "2026-12-29",
       "source": "Google Search",
-      "views": 1,
-      "lastVisitedAt": "2026-12-29T14:26:38.136Z"
+      "views": 2,
+      "lastVisitedAt": "2026-12-29T15:01:26.954Z"
     }
   },
-  "updatedAt": "2026-12-29T14:26:38.136Z"
+  "locations": {
+    "2026-12-29::IE::dublin": {
+      "id": "2026-12-29::IE::dublin",
+      "dateKey": "2026-12-29",
+      "countryCode": "IE",
+      "countryName": "Ireland",
+      "city": "Dublin",
+      "views": 1,
+      "landingViews": 1,
+      "totalDurationSeconds": 95,
+      "durationSessions": 1,
+      "lastVisitedAt": "2026-12-29T15:01:26.986Z"
+    },
+    "2026-12-29::US::new york": {
+      "id": "2026-12-29::US::new york",
+      "dateKey": "2026-12-29",
+      "countryCode": "US",
+      "countryName": "United States",
+      "city": "New York",
+      "views": 0,
+      "landingViews": 0,
+      "totalDurationSeconds": 140,
+      "durationSessions": 1,
+      "lastVisitedAt": "2026-12-29T15:01:27.008Z"
+    }
+  },
+  "updatedAt": "2026-12-29T15:01:27.008Z"
 }

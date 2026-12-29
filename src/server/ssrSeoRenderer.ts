@@ -3,7 +3,9 @@ import { DEDICATED_SERVICE_ROUTES, resolveDedicatedServiceRoute } from '../data/
 import { SPECIALIZED_SERVICE_PAGES_MAP } from '../data/specializedTutoringServicesData';
 import { getCsvKeywordPage } from '../data/csvKeywordPagesData';
 import {
+  buildCoreServiceHreflangLinks,
   buildRegionalHreflangLinks,
+  buildServicesHubHreflangLinks,
   HreflangAlternateLink,
 } from '../data/supportedCountries';
 import { TOOLS_SEO_META_BY_PATH, TOOLS_SEO_META_LIST } from '../data/toolsSeoMeta';
@@ -23,7 +25,7 @@ import { getTutorCanonicalSlug, matchesTutorSlugOrId } from '../utils/tutorSlug'
 import { stripControlAndLineBreaks } from '../utils/urlSanitizer';
 import { getUniversityHubProfile } from '../data/universityHubProfiles';
 import { UNIVERSITIES_DATA } from '../data/universities54';
-import { getUopDeliverableSubpage, getUopTier2Course } from '../data/uopCoursesCatalog';
+import { getUopDeliverableSubpage, getUopTier2Course, LDR_531_SUBPAGES } from '../data/uopCoursesCatalog';
 import { UOPX_PAGES_LIST } from '../data/uopxPagesData';
 import { resolveUopxSsrRoute } from './uopxSsrMap';
 import {
@@ -49,6 +51,8 @@ import {
   getKeywordBridgeConfig,
   PageKeywordBridgeConfig,
 } from '../data/seoKeywordBridgeRegistry';
+
+import { buildTutorSeoTitle, fitSeoTitle } from '../utils/seoTitle';
 
 export const CANONICAL_BASE_URL = 'https://university-tutors.com';
 const TUTORS_PER_SSR_PAGE = 24;
@@ -118,6 +122,8 @@ interface ResolvedRouteSeo {
   htmlDir?: 'ltr' | 'rtl';
   structuredData: Record<string, any>[];
   initialClientData?: Record<string, any> | null;
+  preserveCanonicalQuery?: boolean;
+  paginationLinks?: { prev?: string; next?: string };
   mainHtml: string;
 }
 
@@ -599,12 +605,37 @@ const CORE_NAV_LINKS_HTML = `
     <a href="/tutors">Find Tutors</a>
     <a href="/services">Services</a>
     <a href="/tools">Free Tools</a>
+    <a href="/myuniversity">Universities</a>
     <a href="/blog">Study Blog</a>
     <a href="/about">About</a>
     <a href="/faqs">FAQs</a>
     <a href="/contact">Contact</a>
     <a href="/get-a-quote">Get a Quote</a>
   </nav>
+`;
+
+const CORE_FOOTER_LINKS_HTML = `
+  <footer aria-label="Site Directory and Policies" class="preboot-section">
+    <nav aria-label="Global Hubs and Localized Services" class="preboot-links-wrap">
+      <a href="/myuniversity">All Universities</a>
+      <a href="/myuniversity/massey-university-distance-learning">Massey Distance Learning</a>
+      <a href="/earn$2000">Affiliate Program</a>
+      <a href="/de/online-nachhilfe">Online Nachhilfe (DE)</a>
+      <a href="/fr/soutien-universitaire">Soutien Universitaire (FR)</a>
+      <a href="/ar/online-tutoring">دروس خصوصية جامعية (AR)</a>
+      <a href="/de/services">Services (DE)</a>
+      <a href="/fr/services">Services (FR)</a>
+      <a href="/es/services">Servicios (ES)</a>
+      <a href="/it/services">Servizi (IT)</a>
+      <a href="/ar/services">الخدمات (AR)</a>
+    </nav>
+    <nav aria-label="Legal and Privacy Policies" class="preboot-links-wrap">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/google-disclosure">Google OAuth Disclosure</a>
+      <a href="/data-deletion">Data Deletion</a>
+    </nav>
+  </footer>
 `;
 
 const DEFAULT_ORG_SCHEMA = {
@@ -885,7 +916,16 @@ function buildTutorsDirectoryMainHtml(tutors: any[], requestedPage = 1): string 
   const pageHref = (p: number) => (p <= 1 ? '/tutors' : `/tutors?page=${p}`);
 
   const pageNumberLinks: string[] = [];
-  for (let p = 1; p <= totalPages; p++) {
+  const visiblePages = new Set<number>([1, totalPages]);
+  for (let p = Math.max(1, currentPage - 2); p <= Math.min(totalPages, currentPage + 2); p++) {
+    visiblePages.add(p);
+  }
+  const sortedVisiblePages = [...visiblePages].sort((a, b) => a - b);
+  for (let idx = 0; idx < sortedVisiblePages.length; idx++) {
+    const p = sortedVisiblePages[idx];
+    if (idx > 0 && p - sortedVisiblePages[idx - 1] > 1) {
+      pageNumberLinks.push('<span aria-hidden="true">…</span>');
+    }
     if (p === currentPage) {
       pageNumberLinks.push(`<span aria-current="page"><strong>Page ${p}</strong></span>`);
     } else {
@@ -991,11 +1031,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     const localizedHub = Object.values(LOCALIZED_HUBS_MAP).find((h) => h.slug.toLowerCase() === lowerPath);
     if (localizedHub) {
       const canonicalUrl = `${CANONICAL_BASE_URL}${localizedHub.slug}`;
-      const hreflangLinks: HreflangAlternateLink[] = [
-        { hreflang: localizedHub.lang, href: canonicalUrl },
-        { hreflang: 'en', href: `${CANONICAL_BASE_URL}/` },
-        { hreflang: 'x-default', href: `${CANONICAL_BASE_URL}/` },
-      ];
+      const hreflangLinks = buildRegionalHreflangLinks('online-tutoring', CANONICAL_BASE_URL);
       const faqSchema = buildFaqSchema(localizedHub.faqs);
       const breadcrumbSchema = buildBreadcrumbSchema([
         { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
@@ -1048,17 +1084,22 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       const langKey = serviceHubMatch[1].toLowerCase();
       const isAr = langKey === 'ar';
       const canonicalUrl = `${CANONICAL_BASE_URL}/${langKey}/services`;
-      const hreflangLinks: HreflangAlternateLink[] = [
-        { hreflang: 'en', href: `${CANONICAL_BASE_URL}/services` },
-        { hreflang: 'de', href: `${CANONICAL_BASE_URL}/de/services` },
-        { hreflang: 'fr', href: `${CANONICAL_BASE_URL}/fr/services` },
-        { hreflang: 'ar', href: `${CANONICAL_BASE_URL}/ar/services` },
-        { hreflang: 'es', href: `${CANONICAL_BASE_URL}/es/services` },
-        { hreflang: 'it', href: `${CANONICAL_BASE_URL}/it/services` },
-        { hreflang: 'x-default', href: `${CANONICAL_BASE_URL}/services` },
-      ];
-      const title = isAr ? 'جميع خدمات الإرشاد الجامعي والدروس الخصوصية | University Tutors' : 'Comprehensive University Tutoring & Academic Services | University Tutors';
+      const hreflangLinks = buildServicesHubHreflangLinks(CANONICAL_BASE_URL);
+      const localizedHubTitles: Record<string, string> = {
+        de: 'Online Nachhilfe & Akademische Services | UniTutors',
+        fr: 'Soutien Universitaire & Services en Ligne | UniTutors',
+        es: 'Tutorías Universitarias y Servicios Online | UniTutors',
+        it: 'Ripetizioni Universitarie e Servizi Online | UniTutors',
+        ar: 'خدمات الإرشاد الجامعي والدروس الخصوصية | UniTutors',
+      };
+      const title = localizedHubTitles[langKey] || 'University Tutoring Services | University Tutors';
       const description = 'Explore our 4 core university services: 1-on-1 live tutoring, assignment guidance, coursework tracks, and essay reference checks.';
+      const { NATIVE_SERVICES_MAP } = await import('../data/nativeLanguageServicesData');
+      const langServices = (
+        ['1-on-1-live-tutoring', 'assignment-guidance', 'coursework-track', 'essay-reference-checks'] as const
+      )
+        .map((sSlug) => NATIVE_SERVICES_MAP[`${langKey}:${sSlug}`])
+        .filter(Boolean);
       seo = {
         statusCode: 200,
         title,
@@ -1077,6 +1118,20 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <span>All Services</span></nav>
             <h1>${escapeHtml(title)}</h1>
             <p class="preboot-lead">${escapeHtml(description)}</p>
+            <section class="preboot-section">
+              <h2>Core University Tutoring Services</h2>
+              <div class="preboot-grid">
+                ${langServices
+                  .map(
+                    (svc) => `
+                  <div class="preboot-card">
+                    <h3><a href="${escapeHtml(svc.servicePath)}">${escapeHtml(svc.h1)}</a></h3>
+                    <p>${escapeHtml(svc.metaDescription)}</p>
+                  </div>`
+                  )
+                  .join('')}
+              </div>
+            </section>
           </article>
         `,
       };
@@ -1089,11 +1144,10 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         const nativeService = NATIVE_SERVICES_MAP[`${langKey}:${serviceSlug}`];
         if (nativeService) {
           const canonicalUrl = `${CANONICAL_BASE_URL}${nativeService.servicePath}`;
-          const hreflangLinks: HreflangAlternateLink[] = [
-            { hreflang: nativeService.lang, href: canonicalUrl },
-            { hreflang: 'en', href: `${CANONICAL_BASE_URL}/services/${nativeService.serviceSlug}` },
-            { hreflang: 'x-default', href: `${CANONICAL_BASE_URL}/services/${nativeService.serviceSlug}` },
-          ];
+          const hreflangLinks = buildCoreServiceHreflangLinks(
+            nativeService.serviceSlug,
+            CANONICAL_BASE_URL
+          );
           const mappedFaqs = nativeService.faqs.map(f => ({ q: f.question, a: f.answer }));
           const faqSchema = buildFaqSchema(mappedFaqs);
           seo = {
@@ -1190,7 +1244,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       const avatarImage =
         matchedTutor.avatarUrl || matchedTutor.profileImageUrl || `${CANONICAL_BASE_URL}/logo.webp`;
 
-      const title = `${matchedTutor.name} — ${primarySubject} Tutor (${locationDisplay}) | University Tutors`;
+      const title = buildTutorSeoTitle(matchedTutor.name, primarySubject, locationDisplay);
       const description = clipMetaDescription(
         `Book 1-on-1 sessions with ${matchedTutor.name}, verified ${subjectDisplayList.slice(0, 3).join(', ')} tutor (${educationDisplay}) in ${locationDisplay}. Rated ${rating}★ (${reviewCount} reviews) at $${hourlyRate}/hr.`
       );
@@ -1653,12 +1707,18 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       Number.isFinite(rawPageParam) && rawPageParam >= 1 ? Math.min(rawPageParam, totalPages) : 1;
     const startIdx = (requestedPage - 1) * TUTORS_PER_SSR_PAGE;
     const pageSlice = allTutors.slice(startIdx, startIdx + TUTORS_PER_SSR_PAGE);
-    const canonicalUrl = `${CANONICAL_BASE_URL}/tutors`;
+    const canonicalUrl =
+      requestedPage > 1 && !isFilteredQuery
+        ? `${CANONICAL_BASE_URL}/tutors?page=${requestedPage}`
+        : `${CANONICAL_BASE_URL}/tutors`;
 
     const listSchema = {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: 'Verified University Tutors Directory',
+      name:
+        requestedPage > 1
+          ? `Verified University Tutors Directory — Page ${requestedPage}`
+          : 'Verified University Tutors Directory',
       url: canonicalUrl,
       description: 'Browse verified university tutors across STEM, essays, coursework, and test prep.',
       mainEntity: {
@@ -1673,30 +1733,37 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     };
     const breadcrumbSchema = buildBreadcrumbSchema([
       { name: 'Home', url: `${CANONICAL_BASE_URL}/` },
-      { name: 'Find Verified Tutors', url: canonicalUrl },
+      { name: 'Find Verified Tutors', url: `${CANONICAL_BASE_URL}/tutors` },
     ]);
 
-    const isPaginatedVariant = requestedPage > 1;
-    const directoryRobots = isFilteredQuery
-      ? 'noindex, nofollow'
-      : isPaginatedVariant
-        ? 'noindex, follow'
-        : INDEX_FOLLOW_DIRECTIVE;
-    const directoryXRobots = isFilteredQuery
-      ? 'noindex, nofollow'
-      : isPaginatedVariant
-        ? 'noindex, follow'
-        : undefined;
+    const directoryRobots = isFilteredQuery ? 'noindex, nofollow' : INDEX_FOLLOW_DIRECTIVE;
+    const directoryXRobots = isFilteredQuery ? 'noindex, nofollow' : undefined;
+    const paginationLinks = isFilteredQuery
+      ? undefined
+      : {
+          prev:
+            requestedPage > 1
+              ? requestedPage === 2
+                ? `${CANONICAL_BASE_URL}/tutors`
+                : `${CANONICAL_BASE_URL}/tutors?page=${requestedPage - 1}`
+              : undefined,
+          next:
+            requestedPage < totalPages
+              ? `${CANONICAL_BASE_URL}/tutors?page=${requestedPage + 1}`
+              : undefined,
+        };
 
     seo = {
       statusCode: 200,
       title:
         requestedPage > 1
-          ? `Find Verified University Tutors — Page ${requestedPage} of ${totalPages} | University Tutors`
-          : 'Find Verified University Mentors & Tutors (500+ Experts) | University Tutors',
+          ? `Verified University Tutors — Page ${requestedPage} of ${totalPages}`
+          : 'Find Verified University Tutors (500+ Experts)',
       description:
         'Browse 500+ vetted PhD and Master’s university tutors across Calculus, Organic Chemistry, Coding, Nursing & Essay Writing with transparent rates.',
       canonicalUrl,
+      preserveCanonicalQuery: requestedPage > 1 && !isFilteredQuery,
+      paginationLinks,
       robots: directoryRobots,
       xRobotsTag: directoryXRobots,
       ogType: 'website',
@@ -1841,6 +1908,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       robots: INDEX_FOLLOW_DIRECTIVE,
       ogType: 'website',
       ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
+      hreflangLinks: buildServicesHubHreflangLinks(CANONICAL_BASE_URL),
       structuredData: [
         DEFAULT_ORG_SCHEMA,
         breadcrumbSchema,
@@ -1933,6 +2001,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
         robots: INDEX_FOLLOW_DIRECTIVE,
         ogType: 'website',
         ogImage: `${CANONICAL_BASE_URL}/logo.webp`,
+        hreflangLinks: buildCoreServiceHreflangLinks(dedicated.path, CANONICAL_BASE_URL),
         structuredData: [serviceSchema, breadcrumbSchema, buildFaqSchema(serviceFaqs)],
         mainHtml: `
           <article class="preboot-article">
@@ -2107,6 +2176,8 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     if (kwPage) {
       const canonicalUrl = `${CANONICAL_BASE_URL}${kwPage.path}`;
       const kwFaqs = kwPage.faqs.map((f) => ({ q: f.question, a: f.answer }));
+      const guidePublishedIso = '2026-09-15T00:00:00.000Z';
+      const guideModifiedIso = '2026-12-29T00:00:00.000Z';
       const mainSchema =
         kwPage.pageKind === 'guide'
           ? {
@@ -2115,14 +2186,26 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
               headline: kwPage.h1,
               description: kwPage.seoDescription,
               url: canonicalUrl,
+              mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': canonicalUrl,
+              },
+              image: [`${CANONICAL_BASE_URL}/logo.webp`],
+              datePublished: guidePublishedIso,
+              dateModified: guideModifiedIso,
               author: {
                 '@type': 'Organization',
-                name: 'University Tutors',
+                name: 'University Tutors Editorial Team',
+                url: `${CANONICAL_BASE_URL}/`,
               },
               publisher: {
                 '@type': 'Organization',
                 name: 'University Tutors',
                 url: `${CANONICAL_BASE_URL}/`,
+                logo: {
+                  '@type': 'ImageObject',
+                  url: `${CANONICAL_BASE_URL}/logo.webp`,
+                },
               },
             }
           : {
@@ -2160,6 +2243,11 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           <article class="preboot-article">
             <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="${escapeHtml(kwPage.parentHub.href)}">${escapeHtml(kwPage.parentHub.label)}</a> / <span>${escapeHtml(kwPage.h1)}</span></nav>
             <h1>${escapeHtml(kwPage.h1)}</h1>
+            ${
+              kwPage.pageKind === 'guide'
+                ? `<p class="preboot-meta-strip"><span>Published <time datetime="2026-09-15">September 15, 2026</time></span><span>Updated <time datetime="2026-12-29">December 29, 2026</time></span><span>By University Tutors Editorial Team</span></p>`
+                : ''
+            }
             ${kwPage.heroIntro.map((p) => `<p class="preboot-lead">${escapeHtml(p)}</p>`).join('\n')}
             <section class="preboot-section">
               <h2>${escapeHtml(kwPage.overviewHeading)}</h2>
@@ -2521,7 +2609,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       },
       '/earn$2000': {
         canonicalPath: '/earn$2000',
-        title: 'Affiliate & Referral Program — Earn Up to $2,000/Month | University Tutors',
+        title: 'Affiliate Program — Earn $2,000/Mo | University Tutors',
         description:
           'Share your personal University Tutors referral link with classmates. They get 10% off their first booking, and you earn up to 15% recurring commission.',
         h1: 'Earn Up to $2,000/Month as a University Tutors Partner',
@@ -2529,7 +2617,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
       },
       '/myuniversity': {
         canonicalPath: '/myuniversity',
-        title: 'Universities Directory: Coursework Help, Tutoring & Assignment Support',
+        title: 'Universities Directory: Coursework Help & Tutoring',
         description:
           'Find your university for 1-on-1 coursework help, tutoring & assignment support across 54+ online universities, Canvas, Blackboard & Moodle courses.',
         h1: 'Online Universities: Coursework Help, Tutoring & Assignment Support',
@@ -2611,6 +2699,19 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             <h1>${escapeHtml(staticMatch.h1)}</h1>
             <p class="preboot-lead">${escapeHtml(staticBridge?.seoDescription || staticMatch.description)}</p>
             <p>${escapeHtml(staticMatch.body)}</p>
+            ${
+              lowerPath === '/myuniversity'
+                ? `<section class="preboot-section">
+                    <h2>Supported Online Universities</h2>
+                    <div class="preboot-links-wrap">
+                      <a href="/myuniversity/massey-university-distance-learning">Massey University Distance Learning</a>
+                      ${UNIVERSITIES_DATA.map(
+                        (u) => `<a href="/myuniversity/${escapeHtml(u.slug)}">${escapeHtml(u.name)}</a>`
+                      ).join('')}
+                    </div>
+                  </section>`
+                : ''
+            }
             ${renderKeywordBridgeSsrHtml(staticBridge)}
             ${staticFaqs.length ? renderFaqSectionHtml('Frequently Asked Questions', staticFaqs) : ''}
             <div class="preboot-cta-row">
@@ -2780,6 +2881,16 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
                     </section>`
                   : ''
               }
+              ${
+                u.slug === 'massey-university'
+                  ? `<section class="preboot-section">
+                      <h2>Massey University Distance Learning Support</h2>
+                      <div class="preboot-links-wrap">
+                        <a href="/myuniversity/massey-university-distance-learning">Massey University Distance Learning Guide &amp; Paper Help</a>
+                      </div>
+                    </section>`
+                  : ''
+              }
               <div class="preboot-cta-row">
                 <a href="/myuniversity" class="preboot-btn-primary">Browse All ${UNIVERSITIES_DATA.length} Universities</a>
                 <a href="/services/1-on-1-live-tutoring" class="preboot-btn-secondary">1-on-1 Live Tutoring</a>
@@ -2847,6 +2958,15 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
                 courseTitle: 'Organizational Leadership',
               })}
               <p>Master all 6 weeks of LDR/531 (Organizational Leadership) with vetted MBA mentors covering DISC assessments, leadership comparisons, Kotter’s 8-step change model, and final exam review.</p>
+              <section class="preboot-section">
+                <h2>LDR/531 Assignment, Assessment &amp; Final Exam Guides</h2>
+                <div class="preboot-links-wrap">
+                  ${LDR_531_SUBPAGES.map(
+                    (sub) =>
+                      `<a href="/myuniversity/university-of-phoenix/ldr-531/${escapeHtml(sub.slug)}">${escapeHtml(sub.title)}</a>`
+                  ).join('')}
+                </div>
+              </section>
             </article>
           `,
         };
@@ -2966,10 +3086,40 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           structuredData: [
             {
               '@context': 'https://schema.org',
+              '@type': 'Article',
+              headline: subpage.title,
+              description: delSeo.description,
+              url: canonicalUrl,
+              mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': canonicalUrl,
+              },
+              image: [`${CANONICAL_BASE_URL}/logo.webp`],
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
+              author: {
+                '@type': 'Organization',
+                name: 'University Tutors Academic Team',
+                url: `${CANONICAL_BASE_URL}/`,
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'University Tutors',
+                url: `${CANONICAL_BASE_URL}/`,
+                logo: {
+                  '@type': 'ImageObject',
+                  url: `${CANONICAL_BASE_URL}/logo.webp`,
+                },
+              },
+            },
+            {
+              '@context': 'https://schema.org',
               '@type': 'LearningResource',
               name: subpage.title,
               description: delSeo.description,
               url: canonicalUrl,
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
               educationalLevel: 'Graduate',
               learningResourceType: subpage.deliverableType,
             },
@@ -2980,6 +3130,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             <article class="preboot-article">
               <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/university-of-phoenix">University of Phoenix</a> / <a href="/myuniversity/university-of-phoenix/${escapeHtml(cSlug)}">${escapeHtml(parentCode)}</a> / <span>${escapeHtml(subpage.shortTitle)}</span></nav>
               <h1>${escapeHtml(subpage.title)}</h1>
+              <p class="preboot-meta-strip"><span>Published <time datetime="2026-09-15">September 15, 2026</time></span><span>Updated <time datetime="2026-12-29">December 29, 2026</time></span><span>By University Tutors Academic Team</span></p>
               <p class="preboot-lead">${escapeHtml(subpage.heroSummary)}</p>
               ${renderUniversityHelpCtaHtml({
                 contextLabel: `University of Phoenix ${parentCode} ${subpage.shortTitle}`,
@@ -3127,10 +3278,40 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
           structuredData: [
             {
               '@context': 'https://schema.org',
+              '@type': 'Article',
+              headline: gSub.title,
+              description: pageDesc,
+              url: canonicalUrl,
+              mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': canonicalUrl,
+              },
+              image: [`${CANONICAL_BASE_URL}/logo.webp`],
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
+              author: {
+                '@type': 'Organization',
+                name: 'University Tutors Academic Team',
+                url: `${CANONICAL_BASE_URL}/`,
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'University Tutors',
+                url: `${CANONICAL_BASE_URL}/`,
+                logo: {
+                  '@type': 'ImageObject',
+                  url: `${CANONICAL_BASE_URL}/logo.webp`,
+                },
+              },
+            },
+            {
+              '@context': 'https://schema.org',
               '@type': 'LearningResource',
               name: gSub.title,
               description: pageDesc,
               url: canonicalUrl,
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
               educationalLevel: 'Higher Education',
               learningResourceType: gSub.deliverableType,
             },
@@ -3141,6 +3322,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
             <article class="preboot-article">
               <nav aria-label="Breadcrumb" class="preboot-breadcrumb"><a href="/">Home</a> / <a href="/myuniversity">Universities</a> / <a href="/myuniversity/${escapeHtml(u.slug)}">${escapeHtml(u.name)}</a> / <a href="/myuniversity/${escapeHtml(u.slug)}/${escapeHtml(gCourse.slug)}">${escapeHtml(gCourse.code)}</a> / <span>${escapeHtml(gSub.shortTitle)}</span></nav>
               <h1>${escapeHtml(gSub.title)}</h1>
+              <p class="preboot-meta-strip"><span>Published <time datetime="2026-09-15">September 15, 2026</time></span><span>Updated <time datetime="2026-12-29">December 29, 2026</time></span><span>By University Tutors Academic Team</span></p>
               <p class="preboot-lead">${escapeHtml(gSub.heroSummary)}</p>
               ${renderUniversityHelpCtaHtml({
                 contextLabel: `${u.name} ${gCourse.code} ${gSub.shortTitle}`,
@@ -3226,6 +3408,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
     .replace(/<link\s+rel=["']alternate["']\s+hreflang=["'][^"']*["'][^>]*>/gi, '')
     .replace(/<meta\s+property=["']og:(?:type|url|title|description|image|site_name)["'][^>]*>/gi, '')
+    .replace(/<meta\s+property=["']article:(?:published_time|modified_time)["'][^>]*>/gi, '')
     .replace(/<meta\s+name=["']twitter:(?:card|site|title|description|image)["'][^>]*>/gi, '')
     .replace(/<!--\s*Canonical URL[\s\S]*?-->/gi, '')
     .replace(/<!--\s*Hreflang Alternate Regional Links\s*-->/gi, '')
@@ -3244,42 +3427,84 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
   );
 
   // Enforce strict absolute apex canonical URL: https://university-tutors.com{clean_path}
-  // Never emits www., api., http://, query strings, hashes, or trailing slash mismatches on non-root paths.
+  // Preserves clean pagination query (?page=N) only when explicitly flagged via preserveCanonicalQuery.
   const strictCanonicalUrl = (() => {
     const rawCandidate = String(seo.canonicalUrl || '').trim();
     let pathnameOnly = '/';
+    let preservedSearch = '';
     try {
       const parsed = new URL(rawCandidate, CANONICAL_BASE_URL);
       pathnameOnly = parsed.pathname || '/';
+      if (seo.preserveCanonicalQuery && parsed.search) {
+        preservedSearch = parsed.search;
+      }
     } catch {
-      pathnameOnly = rawCandidate.split('?')[0].split('#')[0] || '/';
+      const [beforeHash] = rawCandidate.split('#');
+      const qIdx = beforeHash.indexOf('?');
+      pathnameOnly = (qIdx >= 0 ? beforeHash.slice(0, qIdx) : beforeHash) || '/';
+      if (seo.preserveCanonicalQuery && qIdx >= 0) {
+        preservedSearch = beforeHash.slice(qIdx);
+      }
     }
     let cleanPath = pathnameOnly.replace(/\/{2,}/g, '/');
     if (!cleanPath.startsWith('/')) cleanPath = `/${cleanPath}`;
     if (cleanPath.length > 1 && cleanPath.endsWith('/')) {
       cleanPath = cleanPath.slice(0, -1);
     }
-    return cleanPath === '/' ? `${CANONICAL_BASE_URL}/` : `${CANONICAL_BASE_URL}${cleanPath}`;
+    const baseCanonical = cleanPath === '/' ? `${CANONICAL_BASE_URL}/` : `${CANONICAL_BASE_URL}${cleanPath}`;
+    return preservedSearch ? `${baseCanonical}${preservedSearch}` : baseCanonical;
   })();
 
+  const finalTitle = fitSeoTitle(seo.title);
+  const articleDateNode =
+    seo.ogType === 'article'
+      ? (seo.structuredData || []).find(
+          (item) =>
+            item &&
+            (typeof item.datePublished === 'string' || typeof item.dateModified === 'string')
+        )
+      : null;
+  const articlePublishedTime =
+    seo.ogType === 'article'
+      ? (typeof articleDateNode?.datePublished === 'string' && articleDateNode.datePublished) ||
+        '2026-09-15T00:00:00.000Z'
+      : '';
+  const articleModifiedTime =
+    seo.ogType === 'article'
+      ? (typeof articleDateNode?.dateModified === 'string' && articleDateNode.dateModified) ||
+        articlePublishedTime
+      : '';
+
   const headInjections = [
-    `<title>${escapeHtml(seo.title)}</title>`,
+    `<title>${escapeHtml(finalTitle)}</title>`,
     `<meta name="description" content="${escapeHtml(seo.description)}" />`,
     seo.keywords?.length
       ? `<meta name="keywords" content="${escapeHtml(seo.keywords.join(', '))}" />`
       : '',
     `<meta name="robots" content="${escapeHtml(seo.robots)}" />`,
     `<link rel="canonical" href="${escapeHtml(strictCanonicalUrl)}" id="canonical-url" data-ssr-seo="1" />`,
+    seo.paginationLinks?.prev
+      ? `<link rel="prev" href="${escapeHtml(seo.paginationLinks.prev)}" />`
+      : '',
+    seo.paginationLinks?.next
+      ? `<link rel="next" href="${escapeHtml(seo.paginationLinks.next)}" />`
+      : '',
     renderHreflangTagsHtml(seo.hreflangLinks),
     `<meta property="og:type" content="${escapeHtml(seo.ogType)}" />`,
+    articlePublishedTime
+      ? `<meta property="article:published_time" content="${escapeHtml(articlePublishedTime)}" />`
+      : '',
+    articleModifiedTime
+      ? `<meta property="article:modified_time" content="${escapeHtml(articleModifiedTime)}" />`
+      : '',
     `<meta property="og:site_name" content="University Tutors" />`,
     `<meta property="og:url" content="${escapeHtml(strictCanonicalUrl)}" />`,
-    `<meta property="og:title" content="${escapeHtml(seo.title)}" />`,
+    `<meta property="og:title" content="${escapeHtml(finalTitle)}" />`,
     `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
     `<meta property="og:image" content="${escapeHtml(seo.ogImage)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:site" content="@UniversityTutors" />`,
-    `<meta name="twitter:title" content="${escapeHtml(seo.title)}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(finalTitle)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(seo.ogImage)}" />`,
     ...seo.structuredData.map(
@@ -3295,10 +3520,10 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
 
   outHtml = outHtml.replace('</head>', `    ${headInjections}\n  </head>`);
 
-  // Replace empty preboot-main with rich route-specific semantic HTML + primary nav links
+  // Replace empty preboot-main with rich route-specific semantic HTML + primary nav & footer links
   outHtml = outHtml.replace(
     /<main class="preboot-main">[\s\S]*?<\/main>/i,
-    `<main class="preboot-main">${CORE_NAV_LINKS_HTML}\n${seo.mainHtml}\n</main>`
+    `<main class="preboot-main">${CORE_NAV_LINKS_HTML}\n${seo.mainHtml}\n${CORE_FOOTER_LINKS_HTML}\n</main>`
   );
 
   return {

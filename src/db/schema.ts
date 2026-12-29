@@ -395,6 +395,9 @@ export const pageViewDaily = pgTable('page_view_daily', {
   views: integer('views').notNull().default(0),
   mobileViews: integer('mobile_views').notNull().default(0),
   desktopViews: integer('desktop_views').notNull().default(0),
+  totalDurationSeconds: integer('total_duration_seconds').notNull().default(0),
+  durationSessions: integer('duration_sessions').notNull().default(0),
+  maxDurationSeconds: integer('max_duration_seconds').notNull().default(0),
   lastVisitedAt: text('last_visited_at').notNull(),
 }, (table) => [
   index('idx_page_view_daily_date_key').on(table.dateKey),
@@ -414,4 +417,22 @@ export const pageReferrerDaily = pgTable('page_referrer_daily', {
   index('idx_page_referrer_daily_date_key').on(table.dateKey),
   index('idx_page_referrer_daily_source').on(table.source),
 ]);
+
+// 19. First-Party Daily Aggregated Visitor Locations (Country & City, No Raw IPs / No PII)
+export const pageLocationDaily = pgTable('page_location_daily', {
+  id: text('id').primaryKey(), // `${dateKey}::${countryCode}::${cityKey}`
+  dateKey: text('date_key').notNull(), // YYYY-MM-DD (UTC)
+  countryCode: text('country_code').notNull().default('ZZ'), // 2-letter ISO code or 'ZZ' for Unknown
+  countryName: text('country_name').notNull().default('Unknown'),
+  city: text('city').notNull().default(''),
+  views: integer('views').notNull().default(0),
+  landingViews: integer('landing_views').notNull().default(0),
+  totalDurationSeconds: integer('total_duration_seconds').notNull().default(0),
+  durationSessions: integer('duration_sessions').notNull().default(0),
+  lastVisitedAt: text('last_visited_at').notNull(),
+}, (table) => [
+  index('idx_page_location_daily_date_key').on(table.dateKey),
+  index('idx_page_location_daily_country_code').on(table.countryCode),
+]);
+
 

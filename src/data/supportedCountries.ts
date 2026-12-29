@@ -693,9 +693,19 @@ export interface HreflangAlternateLink {
   href: string;
 }
 
+export const CORE_LOCALIZED_SERVICE_SLUGS = [
+  '1-on-1-live-tutoring',
+  'assignment-guidance',
+  'coursework-track',
+  'essay-reference-checks',
+] as const;
+
+export const NATIVE_SERVICE_LOCALES = ['de', 'fr', 'es', 'it', 'ar'] as const;
+
 /**
  * Dynamically builds reciprocal hreflang links from SUPPORTED_COUNTRIES for:
- * - '/' and '/online-tutoring-{slug}' (routeBase = 'online-tutoring')
+ * - '/', '/de/online-nachhilfe', '/fr/soutien-universitaire', '/ar/online-tutoring',
+ *   and '/online-tutoring-{slug}' (routeBase = 'online-tutoring')
  * - '/assignment-guidance' and '/assignment-guidance-{slug}'
  * - '/coursework-tutoring' and '/coursework-tutoring-{slug}'
  * - '/writing-tutoring' and '/writing-tutoring-{slug}'
@@ -707,11 +717,72 @@ export function buildRegionalHreflangLinks(
   const origin = siteOrigin.replace(/\/+$/, '');
   const xDefaultHref = routeBase === 'online-tutoring' ? `${origin}/` : `${origin}/${routeBase}`;
 
-  return [
+  const baseLinks: HreflangAlternateLink[] = [
     { hreflang: 'x-default', href: xDefaultHref },
+    { hreflang: 'en', href: xDefaultHref },
+  ];
+
+  if (routeBase === 'online-tutoring') {
+    baseLinks.push(
+      { hreflang: 'de', href: `${origin}/de/online-nachhilfe` },
+      { hreflang: 'fr', href: `${origin}/fr/soutien-universitaire` },
+      { hreflang: 'ar', href: `${origin}/ar/online-tutoring` }
+    );
+  }
+
+  return [
+    ...baseLinks,
     ...SUPPORTED_COUNTRIES.map((country) => ({
       hreflang: country.hreflang,
       href: `${origin}/${routeBase}-${country.slug}`,
+    })),
+  ];
+}
+
+/**
+ * Builds the complete reciprocal hreflang cluster for /services and /{de,fr,es,it,ar}/services.
+ */
+export function buildServicesHubHreflangLinks(
+  siteOrigin = 'https://university-tutors.com'
+): HreflangAlternateLink[] {
+  const origin = siteOrigin.replace(/\/+$/, '');
+  return [
+    { hreflang: 'x-default', href: `${origin}/services` },
+    { hreflang: 'en', href: `${origin}/services` },
+    ...NATIVE_SERVICE_LOCALES.map((lang) => ({
+      hreflang: lang,
+      href: `${origin}/${lang}/services`,
+    })),
+  ];
+}
+
+/**
+ * Builds the complete reciprocal hreflang cluster for /services/{slug} and /{de,fr,es,it,ar}/services/{slug}
+ * for the 4 core localized services. Returns undefined if the slug has no localized equivalents.
+ */
+export function buildCoreServiceHreflangLinks(
+  serviceSlugOrPath: string,
+  siteOrigin = 'https://university-tutors.com'
+): HreflangAlternateLink[] | undefined {
+  const normalizedSlug = String(serviceSlugOrPath || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^\/?(?:(?:de|fr|es|it|ar)\/)?services\//, '')
+    .replace(/^\/+|\/+$/g, '');
+
+  if (
+    !(CORE_LOCALIZED_SERVICE_SLUGS as readonly string[]).includes(normalizedSlug)
+  ) {
+    return undefined;
+  }
+
+  const origin = siteOrigin.replace(/\/+$/, '');
+  return [
+    { hreflang: 'x-default', href: `${origin}/services/${normalizedSlug}` },
+    { hreflang: 'en', href: `${origin}/services/${normalizedSlug}` },
+    ...NATIVE_SERVICE_LOCALES.map((lang) => ({
+      hreflang: lang,
+      href: `${origin}/${lang}/services/${normalizedSlug}`,
     })),
   ];
 }

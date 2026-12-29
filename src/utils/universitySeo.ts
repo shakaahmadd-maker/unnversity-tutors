@@ -1,5 +1,6 @@
 import { BASE_CANONICAL_DOMAIN } from './seo';
 import { OFFICIAL_WHATSAPP_NUMBER } from './formLeadSubmission';
+import { fitSeoTitle, SEO_TITLE_MAX_LENGTH, trimAtWordBoundary } from './seoTitle';
 
 export interface RelevantToolLink {
   label: string;
@@ -85,9 +86,77 @@ function clipSeoText(text: string, maxLen = 158): string {
   return `${(lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+const UNIVERSITY_COMPACT_ALIASES: Array<[RegExp, string]> = [
+  [/^University of Phoenix$/i, 'UOPX'],
+  [/^Southern New Hampshire University/i, 'SNHU'],
+  [/^Western Governors University/i, 'WGU'],
+  [/^University of Arizona Global Campus/i, 'UAGC'],
+  [/^University of Maryland Global Campus/i, 'UMGC'],
+  [/^Colorado State University Global/i, 'CSU Global'],
+  [/^University of Illinois Urbana-Champaign/i, 'UIUC iMBA'],
+  [/^University of Illinois Springfield/i, 'UIS Online'],
+  [/^Georgia Institute of Technology/i, 'Georgia Tech'],
+  [/^Johns Hopkins University/i, 'Johns Hopkins'],
+  [/^Atlantic Technological University/i, 'ATU Online'],
+  [/^IU International University/i, 'IU International'],
+  [/^Hamdan Bin Mohammed Smart University/i, 'HBMSU'],
+  [/^University of Wollongong in Dubai/i, 'UOWD'],
+  [/^Thompson Rivers University/i, 'TRU'],
+  [/^Grand Canyon University/i, 'GCU Online'],
+  [/^University of South Australia/i, 'UniSA Online'],
+  [/^Oregon State University/i, 'OSU Ecampus'],
+  [/^Dublin City University/i, 'DCU Connected'],
+  [/^Charles Sturt University/i, 'CSU Online'],
+  [/^New York University/i, 'NYU Tandon'],
+  [/^University of Florida/i, 'UF Online'],
+  [/^Arizona State University/i, 'ASU Online'],
+  [/^Louisiana State University/i, 'LSU Online'],
+  [/^American University in Dubai/i, 'AUD Online'],
+  [/^Saudi Electronic University/i, 'SEU'],
+  [/^Arab Open University/i, 'AOU'],
+  [/^SRH Fernhochschule/i, 'SRH Fernhochschule'],
+  [/^King Abdulaziz University/i, 'King Abdulaziz Univ.'],
+  [/^Queen's University/i, "Queen's Univ."],
+  [/^University of Waterloo/i, 'Univ. of Waterloo'],
+  [/^University of New England/i, 'UNE Online'],
+  [/^Open Polytechnic of New Zealand/i, 'Open Polytechnic NZ'],
+  [/^UMass Global/i, 'UMass Global'],
+  [/^Boston University/i, 'Boston Univ. MET'],
+  [/^Middlesex University London/i, 'Middlesex Univ.'],
+  [/^Northeastern University/i, 'Northeastern Univ.'],
+  [/^Penn State World Campus/i, 'Penn State World'],
+  [/^University of Colorado Boulder/i, 'CU Boulder'],
+  [/^University of London Worldwide/i, 'Univ. of London'],
+  [/^University of Essex Online/i, 'Essex Online'],
+  [/^University of Waikato/i, 'Univ. of Waikato'],
+  [/^The Open University/i, 'Open Univ. UK'],
+  [/^Massey University/i, 'Massey Univ.'],
+  [/^Deakin University/i, 'Deakin Univ.'],
+  [/^Purdue University Global/i, 'Purdue Global'],
+  [/^Liberty University Online/i, 'Liberty Online'],
+  [/^DeVry University/i, 'DeVry Online'],
+  [/^Hibernia College/i, 'Hibernia College'],
+  [/^FernUniversität in Hagen/i, 'FernUni Hagen'],
+  [/^Athabasca University/i, 'Athabasca Univ.'],
+  [/^Walden University/i, 'Walden Univ.'],
+  [/^Capella University/i, 'Capella Univ.'],
+  [/^Excelsior University/i, 'Excelsior Univ.'],
+  [/^Swinburne Online/i, 'Swinburne Online'],
+];
+
+function compactUniversityDisplayName(universityName: string, shortName?: string): string {
+  const clean = String(universityName || '').replace(/\s+/g, ' ').trim();
+  for (const [pattern, alias] of UNIVERSITY_COMPACT_ALIASES) {
+    if (pattern.test(clean)) return alias;
+  }
+  const explicitShort = String(shortName || '').trim();
+  if (explicitShort && explicitShort.length <= 24) return explicitShort;
+  return clean.replace(/\s*\([^)]+\)/g, '').trim() || clean;
+}
+
 /**
  * Dynamic SEO <title> & <meta name="description"> builder for /myuniversity/{school}.
- * Always includes university name + "Coursework Help, Tutoring & Assignment Support".
+ * Keeps titles crisp and <= 60 characters for optimal search snippets.
  */
 export function buildUniversityHubSeoMeta(params: {
   universityName: string;
@@ -97,7 +166,17 @@ export function buildUniversityHubSeoMeta(params: {
   popularCourseCodes?: string[];
 }): { title: string; description: string } {
   const uniName = params.universityName.trim();
-  const title = `${uniName} Coursework Help, Tutoring & Assignment Support`;
+  const baseNoParens = uniName.replace(/\s*\([^)]+\)/g, '').trim() || uniName;
+  const compactUni = compactUniversityDisplayName(uniName, params.shortName);
+  const candidates = [
+    `${baseNoParens} Coursework Help & Tutoring`,
+    `${compactUni} Coursework Help & Tutoring`,
+    `${compactUni} Tutoring & Assignment Help`,
+  ];
+  const title =
+    candidates.find((c) => c.length <= SEO_TITLE_MAX_LENGTH) ||
+    fitSeoTitle(candidates[candidates.length - 1], SEO_TITLE_MAX_LENGTH);
+
   const courseList = (params.popularCourseCodes || []).slice(0, 3).join(', ');
   const countText =
     params.totalSupportedCourses && params.totalSupportedCourses > 0
@@ -114,7 +193,7 @@ export function buildUniversityHubSeoMeta(params: {
 
 /**
  * Dynamic SEO <title> & <meta name="description"> builder for /myuniversity/{school}/{course}.
- * Always includes university name, course code, and "Coursework Help, Tutoring & Assignment Support".
+ * Keeps titles crisp and <= 60 characters for optimal search snippets.
  */
 export function buildUniversityCourseSeoMeta(params: {
   universityName: string;
@@ -123,8 +202,19 @@ export function buildUniversityCourseSeoMeta(params: {
   lmsPlatform: string;
 }): { title: string; description: string } {
   const uniName = params.universityName.trim();
+  const baseNoParens = uniName.replace(/\s*\([^)]+\)/g, '').trim() || uniName;
+  const compactUni = compactUniversityDisplayName(uniName);
   const code = params.courseCode.trim();
-  const title = `${uniName} ${code}: Coursework Help, Tutoring & Assignment Support`;
+  const candidates = [
+    `${baseNoParens} ${code}: Coursework Help & Tutoring`,
+    `${compactUni} ${code}: Coursework Help & Tutoring`,
+    `${compactUni} ${code} Coursework & Tutoring Help`,
+    `${compactUni} ${code} Tutoring & Help`,
+  ];
+  const title =
+    candidates.find((c) => c.length <= SEO_TITLE_MAX_LENGTH) ||
+    fitSeoTitle(candidates[candidates.length - 1], SEO_TITLE_MAX_LENGTH);
+
   const rawDesc = `Need ${uniName} ${code} (${params.courseTitle}) coursework help? Get 1-on-1 tutoring & assignment support with ${params.lmsPlatform} rubric guidance.`;
   return {
     title,
@@ -134,6 +224,7 @@ export function buildUniversityCourseSeoMeta(params: {
 
 /**
  * Dynamic SEO <title> & <meta name="description"> builder for /myuniversity/{school}/{course}/{deliverable}.
+ * Keeps titles crisp, unique, and <= 60 characters for optimal search snippets.
  */
 export function buildUniversityDeliverableSeoMeta(params: {
   universityName: string;
@@ -143,9 +234,28 @@ export function buildUniversityDeliverableSeoMeta(params: {
   lmsPlatform: string;
 }): { title: string; description: string } {
   const uniName = params.universityName.trim();
+  const compactUni = compactUniversityDisplayName(uniName);
   const code = params.courseCode.trim();
-  const shortTitle = params.deliverableShortTitle.trim();
-  const title = `${uniName} ${code} ${shortTitle}: Coursework Help & Assignment Support`;
+  const shortTitle = params.deliverableShortTitle
+    .replace(/\bScikit-Learn\s+Learn\b/gi, 'Scikit-Learn')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const prefix = `${compactUni} ${code}: `;
+  let title = `${prefix}${shortTitle} Help`;
+  if (title.length > SEO_TITLE_MAX_LENGTH) {
+    const noHelp = `${prefix}${shortTitle}`;
+    if (noHelp.length <= SEO_TITLE_MAX_LENGTH) {
+      title = noHelp;
+    } else {
+      const budget = Math.max(16, SEO_TITLE_MAX_LENGTH - prefix.length - 5);
+      title = `${prefix}${trimAtWordBoundary(shortTitle, budget)} Help`;
+      if (title.length > SEO_TITLE_MAX_LENGTH) {
+        title = fitSeoTitle(noHelp, SEO_TITLE_MAX_LENGTH);
+      }
+    }
+  }
+
   const rawDesc = `Get ${uniName} ${code} (${params.courseTitle}) ${shortTitle} coursework help, tutoring & assignment support with ${params.lmsPlatform} rubric steps.`;
   return {
     title,

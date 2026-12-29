@@ -232,10 +232,18 @@ function renderUopxSsrMainHtml(page: UopxPageData): string {
     `
       : '';
 
+  const guideDateMetaHtml =
+    page.type === 'guide'
+      ? `<p class="preboot-meta-strip"><span>Published <time datetime="2026-09-15">September 15, 2026</time></span><span>Updated <time datetime="${escapeHtml(
+          page.lastmod || '2026-12-29'
+        )}">${escapeHtml(page.lastmod || '2026-12-29')}</time></span><span>By University Tutors Editorial Team</span></p>`
+      : '';
+
   return `
     <article class="preboot-article">
       ${breadcrumbNav}
       <h1>${escapeHtml(page.h1)}</h1>
+      ${guideDateMetaHtml}
       <p class="preboot-lead">${escapeHtml(page.heroSubtitle)}</p>
       ${hubDirectoryHtml}
       ${guideStepsHtml}

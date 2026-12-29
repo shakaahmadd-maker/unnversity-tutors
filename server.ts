@@ -80,7 +80,9 @@ import {
 } from './src/server/blogSyndicationService';
 import {
   getPageAnalyticsReport,
+  recordPageDuration,
   recordPageView,
+  renderLocationAnalyticsCsv,
   renderPageAnalyticsCsv,
 } from './src/server/pageAnalyticsService';
 import {
@@ -11617,24 +11619,59 @@ How would you like to begin working through this?`;
   // ==========================================
   // FIRST-PARTY PAGE TRAFFIC ANALYTICS API
   // ==========================================
+  const extractAnalyticsRequestContext = (req: express.Request) => {
+    let body: Record<string, any> = {};
+    if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+      body = req.body;
+    } else if (typeof req.body === 'string' && req.body.trim().startsWith('{')) {
+      try {
+        body = JSON.parse(req.body);
+      } catch {
+        body = {};
+      }
+    }
+
+    const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const clientIp = forwardedFor || req.ip || req.socket?.remoteAddress || 'unknown';
+    const userAgent = String(req.headers['user-agent'] || '');
+
+    const countryHeader = String(
+      req.headers['cf-ipcountry'] ||
+        req.headers['x-vercel-ip-country'] ||
+        req.headers['cloudfront-viewer-country'] ||
+        req.headers['x-appengine-country'] ||
+        req.headers['x-country-code'] ||
+        req.headers['x-geo-country'] ||
+        ''
+    ).trim();
+
+    const cityHeader = String(
+      req.headers['cf-ipcity'] ||
+        req.headers['x-vercel-ip-city'] ||
+        req.headers['cloudfront-viewer-city'] ||
+        req.headers['x-appengine-city'] ||
+        req.headers['x-geo-city'] ||
+        ''
+    ).trim();
+
+    const timezone = typeof body.timezone === 'string' ? body.timezone.trim().slice(0, 64) : undefined;
+
+    return {
+      body,
+      clientIp,
+      userAgent,
+      geo: {
+        countryCode: countryHeader || undefined,
+        city: cityHeader || undefined,
+        timezone,
+      },
+    };
+  };
 
   // POST /api/analytics/pageview - Lightweight, bot-filtered, privacy-friendly public page visit beacon
   app.post('/api/analytics/pageview', async (req, res) => {
     try {
-      let body: Record<string, any> = {};
-      if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
-        body = req.body;
-      } else if (typeof req.body === 'string' && req.body.trim().startsWith('{')) {
-        try {
-          body = JSON.parse(req.body);
-        } catch {
-          body = {};
-        }
-      }
-
-      const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-      const clientIp = forwardedFor || req.ip || req.socket?.remoteAddress || 'unknown';
-      const userAgent = String(req.headers['user-agent'] || '');
+      const { body, clientIp, userAgent, geo } = extractAnalyticsRequestContext(req);
 
       const result = await recordPageView(UPLOADS_DIR, {
         path: typeof body.path === 'string' ? body.path : '',
@@ -11642,24 +11679,48 @@ How would you like to begin working through this?`;
         deviceType: typeof body.deviceType === 'string' ? body.deviceType : undefined,
         userAgent,
         clientIp,
+        geo,
       });
 
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ ok: true, recorded: result.recorded });
     } catch {
-      // Never block or surface noisy errors to public visitors
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ ok: true, recorded: false });
     }
   });
 
-  // GET /api/admin/analytics/pages - Most visited pages, daily trends, section/language breakdown & referrers
+  // POST /api/analytics/duration - Active visible dwell-time beacon (flushed on SPA route change / tab hide)
+  app.post('/api/analytics/duration', async (req, res) => {
+    try {
+      const { body, clientIp, userAgent, geo } = extractAnalyticsRequestContext(req);
+      const durationSeconds = Number(body.durationSeconds);
+
+      const result = await recordPageDuration(UPLOADS_DIR, {
+        path: typeof body.path === 'string' ? body.path : '',
+        durationSeconds,
+        isNewSession: body.isNewSession !== false,
+        userAgent,
+        clientIp,
+        geo,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, recorded: result.recorded });
+    } catch {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, recorded: false });
+    }
+  });
+
+  // GET /api/admin/analytics/pages - Most visited pages, stay duration, visitor locations, trends & referrers
   app.get('/api/admin/analytics/pages', requirePermission('blog'), async (req, res) => {
     try {
       const range = typeof req.query.range === 'string' ? req.query.range : '30d';
       const section = typeof req.query.section === 'string' ? req.query.section : 'ALL';
       const language = typeof req.query.language === 'string' ? req.query.language : 'ALL';
       const search = typeof req.query.search === 'string' ? req.query.search : '';
+      const sortBy = typeof req.query.sortBy === 'string' ? req.query.sortBy : 'views';
       const limit = Number(req.query.limit) || 100;
 
       const report = await getPageAnalyticsReport(UPLOADS_DIR, {
@@ -11667,6 +11728,7 @@ How would you like to begin working through this?`;
         section,
         language,
         search,
+        sortBy,
         limit,
       });
 
@@ -11680,25 +11742,39 @@ How would you like to begin working through this?`;
     }
   });
 
-  // GET /api/admin/analytics/pages/export - 1-click CSV download of ranked page traffic
+  // GET /api/admin/analytics/pages/export - 1-click CSV download of ranked page traffic or visitor locations
   app.get('/api/admin/analytics/pages/export', requirePermission('blog'), async (req, res) => {
     try {
       const range = typeof req.query.range === 'string' ? req.query.range : '30d';
       const section = typeof req.query.section === 'string' ? req.query.section : 'ALL';
       const language = typeof req.query.language === 'string' ? req.query.language : 'ALL';
       const search = typeof req.query.search === 'string' ? req.query.search : '';
+      const sortBy = typeof req.query.sortBy === 'string' ? req.query.sortBy : 'views';
+      const exportType = String(req.query.type || 'pages').trim().toLowerCase();
 
       const report = await getPageAnalyticsReport(UPLOADS_DIR, {
         range,
         section,
         language,
         search,
+        sortBy,
         limit: 500,
       });
 
-      const csv = renderPageAnalyticsCsv(report.topPages);
       const dateStr = new Date().toISOString().slice(0, 10);
       const safeRange = report.range.replace(/[^a-z0-9]+/g, '') || '30d';
+
+      if (exportType === 'locations') {
+        const csv = renderLocationAnalyticsCsv(report.topLocations);
+        const filename = `university-tutors-visitor-locations-${safeRange}-${dateStr}.csv`;
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Export-Row-Count', String(report.topLocations.length));
+        return res.status(200).send(csv);
+      }
+
+      const csv = renderPageAnalyticsCsv(report.topPages);
       const safeSection = section.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'all';
       const safeLang = language.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'all';
       const filename = `university-tutors-page-traffic-${safeRange}-${safeSection}-${safeLang}-${dateStr}.csv`;
@@ -11905,6 +11981,8 @@ How would you like to begin working through this?`;
             res.setHeader('Content-Type', 'text/plain; charset=utf-8');
           } else if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, proxy-revalidate, max-age=0');
+            res.setHeader('CDN-Cache-Control', 'no-store');
+            res.setHeader('Surrogate-Control', 'no-store');
             res.setHeader('Pragma', 'no-cache');
             res.setHeader('Expires', '0');
             res.setHeader('Link', '</.well-known/ard.json>; rel="ard"; type="application/json"');
@@ -11916,6 +11994,51 @@ How would you like to begin working through this?`;
         },
       }));
 
+      const prodIndexHtmlPath = path.join(distPath, 'index.html');
+      const prodAssetsDir = path.join(distPath, 'assets');
+      let cachedProdIndexTemplate = '';
+      let cachedProdIndexMtimeMs = -1;
+      let cachedCurrentMainAssets: { js: string | null; css: string | null } = {
+        js: null,
+        css: null,
+      };
+
+      const loadFreshProdIndexTemplate = (): string => {
+        try {
+          if (!fs.existsSync(prodIndexHtmlPath)) return '';
+          const stat = fs.statSync(prodIndexHtmlPath);
+          if (stat.mtimeMs !== cachedProdIndexMtimeMs || !cachedProdIndexTemplate) {
+            cachedProdIndexTemplate = fs.readFileSync(prodIndexHtmlPath, 'utf-8');
+            cachedProdIndexMtimeMs = stat.mtimeMs;
+            const jsMatch = cachedProdIndexTemplate.match(/src=["']\/assets\/(index-[^"']+\.js)["']/i);
+            const cssMatch = cachedProdIndexTemplate.match(/href=["']\/assets\/(index-[^"']+\.css)["']/i);
+            cachedCurrentMainAssets = {
+              js: jsMatch ? path.join(prodAssetsDir, jsMatch[1]) : null,
+              css: cssMatch ? path.join(prodAssetsDir, cssMatch[1]) : null,
+            };
+          }
+          return cachedProdIndexTemplate;
+        } catch {
+          return cachedProdIndexTemplate;
+        }
+      };
+      loadFreshProdIndexTemplate();
+
+      // Graceful fallback for stale hashed main entry bundles (/assets/index-*.js or .css)
+      // requested by crawlers or browsers holding HTML from just before a deployment.
+      app.get(/^\/assets\/index-[A-Za-z0-9_-]+\.(js|css)$/, (req, res, next) => {
+        loadFreshProdIndexTemplate();
+        const ext = req.path.endsWith('.css') ? 'css' : 'js';
+        const fallbackFile = ext === 'css' ? cachedCurrentMainAssets.css : cachedCurrentMainAssets.js;
+        if (fallbackFile && fs.existsSync(fallbackFile)) {
+          res.setHeader('Content-Type', ext === 'css' ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, must-revalidate, max-age=0');
+          res.setHeader('CDN-Cache-Control', 'no-store');
+          return res.sendFile(fallbackFile);
+        }
+        return next();
+      });
+
       // Never return SPA HTML for unknown /.well-known/* discovery endpoints
       app.all('/.well-known/*', (req, res) => {
         return res.status(404).json({
@@ -11924,16 +12047,6 @@ How would you like to begin working through this?`;
           status: 404,
         });
       });
-
-      const prodIndexHtmlPath = path.join(distPath, 'index.html');
-      let cachedProdIndexTemplate = '';
-      try {
-        if (fs.existsSync(prodIndexHtmlPath)) {
-          cachedProdIndexTemplate = fs.readFileSync(prodIndexHtmlPath, 'utf-8');
-        }
-      } catch {
-        cachedProdIndexTemplate = '';
-      }
 
       app.get('*', async (req, res, next) => {
         if (isApiSubdomainRequest(req)) {
@@ -11951,13 +12064,13 @@ How would you like to begin working through this?`;
           return next();
         }
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, proxy-revalidate, max-age=0');
+        res.setHeader('CDN-Cache-Control', 'no-store');
+        res.setHeader('Surrogate-Control', 'no-store');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
         res.setHeader('Link', '</.well-known/ard.json>; rel="ard"; type="application/json"');
         try {
-          const templateHtml =
-            cachedProdIndexTemplate ||
-            (fs.existsSync(prodIndexHtmlPath) ? fs.readFileSync(prodIndexHtmlPath, 'utf-8') : '');
+          const templateHtml = loadFreshProdIndexTemplate();
           if (!templateHtml) {
             return res.sendFile(prodIndexHtmlPath);
           }

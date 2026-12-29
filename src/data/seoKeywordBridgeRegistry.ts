@@ -53,7 +53,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 1. Live Service Hub: 1-on-1 Live Tutoring & Homework Help
   '/services/1-on-1-live-tutoring': {
     path: '/services/1-on-1-live-tutoring',
-    seoTitle: 'Homework Help & 1-on-1 Live Online Tutoring | University Tutors',
+    seoTitle: '1-on-1 Live Online Tutoring & Homework Help | UniTutors',
     seoDescription:
       'Need help with homework? Book ethical 1-on-1 live online tutoring in Python, accounting, economics, math software, statistics, and engineering with vetted university tutors.',
     metaKeywords: [
@@ -188,7 +188,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 2. Live Service Hub: Assignment Guidance
   '/services/assignment-guidance': {
     path: '/services/assignment-guidance',
-    seoTitle: 'University Assignment Helper & 1-on-1 Assignment Guidance',
+    seoTitle: 'University Assignment Helper & 1-on-1 Guidance',
     seoDescription:
       'Get ethical university assignment help, rubric analysis, and structured outlines across coding, accounting, MBA, law, nursing, statistics, and lab reports with vetted mentors.',
     metaKeywords: [
@@ -322,7 +322,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 3. Live Service Hub: Coursework Track & Online Class Support
   '/services/coursework-track': {
     path: '/services/coursework-track',
-    seoTitle: 'Online Class Helper & Weekly Coursework Support | University Tutors',
+    seoTitle: 'Online Class Helper & Weekly Coursework Support',
     seoDescription:
       'Stay ahead in fast-paced online classes with weekly coursework coaching, LMS milestone planning, discussion prep, and structured exam readiness from vetted university tutors.',
     metaKeywords: [
@@ -427,7 +427,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 4. Live Service Hub: Essay & Reference Checks (Commercial Service Focus + Links to Blog Writing Guides)
   '/services/essay-reference-checks': {
     path: '/services/essay-reference-checks',
-    seoTitle: 'Academic Essay Editing, Rhetoric & Citation Review | University Tutors',
+    seoTitle: 'Academic Essay Editing & Citation Review | UniTutors',
     seoDescription:
       'Polish 500 to 3,000-word university essays with 1-on-1 thesis coaching, literary & argumentative structure reviews, and strict APA 7th, MLA 9th, Harvard, and Chicago citation checks.',
     metaKeywords: [
@@ -556,7 +556,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 5. Live Tool Hub: Academic Paraphraser (Phase 1 Bridge for 1.19M/mo Grammar Checker Cluster)
   '/tools/academic-paraphraser': {
     path: '/tools/academic-paraphraser',
-    seoTitle: 'Free Grammar Check, Academic Paraphraser & Tone Corrector',
+    seoTitle: 'Free Academic Paraphraser & Grammar Checker',
     seoDescription:
       'Check grammar clarity, refine sentence flow, and paraphrase university essays 100% free in your browser. Includes scholarly modes, AI-pattern burstiness check, and source originality scan.',
     metaKeywords: [
@@ -641,7 +641,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 6. Live Blog Hub: Academic Writing Guides & Study Frameworks
   '/blog': {
     path: '/blog',
-    seoTitle: 'Academic Writing Guides, Essay Styles & Study Blog | University Tutors',
+    seoTitle: 'Academic Writing Guides & Study Blog | University Tutors',
     seoDescription:
       'Free university guides on writing styles, PEEL paragraphs, descriptive & persuasive writing, reflection & reaction papers, APA/Harvard citations, and research methods.',
     metaKeywords: [
@@ -766,7 +766,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 7. Live Blog Post: Quantitative vs. Qualitative Research Methodologies
   '/blog/quantitative-vs-qualitative-research-methodologies-choosing-your-thesis-paradigm': {
     path: '/blog/quantitative-vs-qualitative-research-methodologies-choosing-your-thesis-paradigm',
-    seoTitle: 'Qualitative Research Methodology: Techniques, Design & Examples',
+    seoTitle: 'Qualitative Research Methodology: Design & Examples',
     seoDescription:
       'Understand qualitative vs. quantitative research methodology with clear qualitative techniques, study designs, data analysis methods, and real thesis examples.',
     metaKeywords: [
@@ -851,7 +851,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 8. Live Blog Post: Academic Integrity, Generative AI & Turnitin (Phase 1 Bridge for Plagiarism Checker)
   '/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guidelines-for-2026': {
     path: '/blog/academic-integrity-generative-ai-and-turnitin-ethical-citation-guidelines-for-2026',
-    seoTitle: 'Turnitin Similarity Report & Ethical Plagiarism Check Guide (2026)',
+    seoTitle: 'Turnitin Similarity Report & Plagiarism Guide (2026)',
     seoDescription:
       'Learn how Turnitin similarity reports work, how to check originality free before submission, and ethical AI & paraphrasing citation standards for 2026 university papers.',
     metaKeywords: [
@@ -935,7 +935,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 9. Live Blog Post: Mastering the Undergraduate Dissertation
   '/blog/mastering-the-undergraduate-dissertation-5-critical-roadmap-milestones': {
     path: '/blog/mastering-the-undergraduate-dissertation-5-critical-roadmap-milestones',
-    seoTitle: 'Undergraduate Dissertation & Thesis Roadmap: Structure & Help',
+    seoTitle: 'Undergraduate Dissertation Roadmap: Structure & Help',
     seoDescription:
       'Plan your undergraduate or Master’s dissertation with our 5-milestone roadmap—covering dissertation vs. research project differences, proposals, synthesis essays, and 1-on-1 coaching.',
     metaKeywords: [
@@ -1021,7 +1021,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 10. Homepage ('/') — Flagship High-Value Keyword Hub Distributing Authority Across All Core Pillars
   '/': {
     path: '/',
-    seoTitle: 'University Tutors | Homework Help, Assignment Guidance & Free Grammar Tools',
+    seoTitle: 'University Tutors | 1-on-1 Tutoring, Homework & Tools',
     seoDescription:
       'Get ethical 1-on-1 homework help, university assignment guidance, online class coaching, essay editing, and free online grammar check, citation & STEM tools.',
     metaKeywords: [
@@ -1155,7 +1155,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 11. Services Hub ('/services') — Commercial High-Value Tutoring & Assignment Directory
   '/services': {
     path: '/services',
-    seoTitle: 'Homework Help, Assignment Helper & Online Tutoring Services | University Tutors',
+    seoTitle: 'Online Tutoring & Assignment Services | University Tutors',
     seoDescription:
       'Compare ethical 1-on-1 homework help, university assignment guidance, online class coursework tracks, and academic essay editing across STEM, business, nursing, and law.',
     metaKeywords: [
@@ -1276,7 +1276,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 12. Tools Hub ('/tools') — High-Value Free Writing, Grammar, Math & Citation Tool Keywords
   '/tools': {
     path: '/tools',
-    seoTitle: 'Free Online Grammar Check, Math Software & Student Tools | University Tutors',
+    seoTitle: 'Free Math, Grammar & Student Tools | University Tutors',
     seoDescription:
       'Use 70+ free, 100% browser-private student tools: online grammar check & academic paraphraser, APA/MLA/Harvard citation generator, math software solvers, and coding & science calculators.',
     metaKeywords: [
@@ -1388,7 +1388,7 @@ export const SEO_KEYWORD_BRIDGE_REGISTRY: Record<string, PageKeywordBridgeConfig
   // 13. About Us ('/about') — Ethical Mentorship, Trust & Core Academic Pillars
   '/about': {
     path: '/about',
-    seoTitle: 'About University Tutors | Ethical Homework Help & 1-on-1 Academic Mentorship',
+    seoTitle: 'About University Tutors | Ethical 1-on-1 Academic Mentors',
     seoDescription:
       'Discover how University Tutors delivers ethical 1-on-1 homework help, Turnitin-safe assignment guidance, essay coaching, and free student tools worldwide.',
     metaKeywords: [

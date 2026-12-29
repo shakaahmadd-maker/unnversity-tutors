@@ -84,20 +84,54 @@ export function buildUopxStructuredData(page: UopxPageData): Record<string, any>
         name: 'University of Phoenix',
       },
     });
-  } else if (page.type === 'guide' && page.guideSteps && page.guideSteps.length > 0) {
+  } else if (page.type === 'guide') {
+    const publishedIso = '2026-09-15T00:00:00.000Z';
+    const modifiedIso = page.lastmod
+      ? `${page.lastmod}T00:00:00.000Z`
+      : '2026-12-29T00:00:00.000Z';
     schemas.push({
       '@context': 'https://schema.org',
-      '@type': 'HowTo',
-      name: page.h1,
+      '@type': 'Article',
+      headline: page.h1,
       description: page.metaDescription,
       url: page.canonicalUrl,
-      step: page.guideSteps.map((s) => ({
-        '@type': 'HowToStep',
-        position: s.stepNumber,
-        name: s.title,
-        text: `${s.summary} ${s.actionItems.join(' ')}`,
-      })),
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': page.canonicalUrl,
+      },
+      image: [`${UOPX_CANONICAL_BASE}/logo.webp`],
+      datePublished: publishedIso,
+      dateModified: modifiedIso,
+      author: {
+        '@type': 'Organization',
+        name: 'University Tutors Editorial Team',
+        url: `${UOPX_CANONICAL_BASE}/`,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'University Tutors',
+        url: `${UOPX_CANONICAL_BASE}/`,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${UOPX_CANONICAL_BASE}/logo.webp`,
+        },
+      },
     });
+    if (page.guideSteps && page.guideSteps.length > 0) {
+      schemas.push({
+        '@context': 'https://schema.org',
+        '@type': 'HowTo',
+        name: page.h1,
+        description: page.metaDescription,
+        url: page.canonicalUrl,
+        step: page.guideSteps.map((s) => ({
+          '@type': 'HowToStep',
+          position: s.stepNumber,
+          name: s.title,
+          text: `${s.summary} ${s.actionItems.join(' ')}`,
+        })),
+      });
+    }
   } else if (page.type === 'service' || page.type === 'subject') {
     schemas.push({
       '@context': 'https://schema.org',

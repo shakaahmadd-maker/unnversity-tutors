@@ -59,7 +59,9 @@ import {
   parseKeywordCsv,
 } from './utils/blogSlug';
 import {
+  buildCoreServiceHreflangLinks,
   buildRegionalHreflangLinks,
+  buildServicesHubHreflangLinks,
   HreflangAlternateLink,
 } from './data/supportedCountries';
 import { assignUniqueTutorSlugs, getTutorCanonicalSlug, matchesTutorSlugOrId } from './utils/tutorSlug';
@@ -480,6 +482,17 @@ export default function App() {
   const isInitialMountRef = useRef<boolean>(true);
   const lastTrackedPagePathRef = useRef<string | null>(null);
   const hasSentInitialReferrerRef = useRef<boolean>(false);
+  const activeStayRef = useRef<{
+    path: string | null;
+    visibleStartedAt: number | null;
+    accumulatedMs: number;
+    hasReportedSession: boolean;
+  }>({
+    path: null,
+    visibleStartedAt: null,
+    accumulatedMs: 0,
+    hasReportedSession: false,
+  });
   const [isIdleWidgetsReady, setIsIdleWidgetsReady] = useState<boolean>(false);
   const [shouldRenderFooter, setShouldRenderFooter] = useState<boolean>(false);
   const footerSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -528,6 +541,71 @@ export default function App() {
       window.removeEventListener('load', schedulePostLoad);
       if (idleHandle !== null && typeof cic === 'function') cic(idleHandle);
       if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+    };
+  }, []);
+
+  // Flush active visible stay duration when visitor switches tabs or leaves the site
+  useEffect(() => {
+    const getClientTimezone = (): string => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      } catch {
+        return '';
+      }
+    };
+
+    const flushVisibleStay = () => {
+      const stay = activeStayRef.current;
+      if (!stay.path) return;
+      const now = Date.now();
+      let totalMs = stay.accumulatedMs;
+      if (stay.visibleStartedAt !== null) {
+        totalMs += Math.max(0, now - stay.visibleStartedAt);
+        stay.visibleStartedAt = null;
+      }
+      stay.accumulatedMs = 0;
+
+      const seconds = Math.round(totalMs / 1000);
+      if (seconds < 1) return;
+
+      const isNewSession = !stay.hasReportedSession;
+      stay.hasReportedSession = true;
+
+      void apiFetch('/api/analytics/duration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: stay.path,
+          durationSeconds: Math.min(1800, seconds),
+          isNewSession,
+          timezone: getClientTimezone(),
+        }),
+        keepalive: true,
+      }).catch(() => {
+        // Silent non-blocking analytics beacon
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      const stay = activeStayRef.current;
+      if (!stay.path) return;
+      if (document.visibilityState === 'hidden') {
+        flushVisibleStay();
+      } else if (document.visibilityState === 'visible') {
+        stay.visibleStartedAt = Date.now();
+      }
+    };
+
+    const handlePageHide = () => {
+      flushVisibleStay();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      flushVisibleStay();
     };
   }, []);
 
@@ -727,11 +805,23 @@ export default function App() {
                   headline: kwPage.h1,
                   description: kwPage.seoDescription,
                   url: pageUrl,
-                  author: { '@type': 'Organization', name: 'University Tutors' },
+                  mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+                  image: ['https://university-tutors.com/logo.webp'],
+                  datePublished: '2026-09-15T00:00:00.000Z',
+                  dateModified: '2026-12-29T00:00:00.000Z',
+                  author: {
+                    '@type': 'Organization',
+                    name: 'University Tutors Editorial Team',
+                    url: 'https://university-tutors.com/',
+                  },
                   publisher: {
                     '@type': 'Organization',
                     name: 'University Tutors',
-                    url: 'https://university-tutors.com',
+                    url: 'https://university-tutors.com/',
+                    logo: {
+                      '@type': 'ImageObject',
+                      url: 'https://university-tutors.com/logo.webp',
+                    },
                   },
                 }
               : {
@@ -776,6 +866,7 @@ export default function App() {
         title = dService.seoTitle;
         description = dService.seoDescription;
         canonicalPath = dService.path;
+        hreflangLinks = buildCoreServiceHreflangLinks(dService.path);
         structuredData = {
           '@context': 'https://schema.org',
           '@type': 'Service',
@@ -850,25 +941,39 @@ export default function App() {
       } else if (activeView === 'services') {
         title = 'Academic Tutoring Services - University Tutors';
         canonicalPath = '/services';
+        hreflangLinks = buildServicesHubHreflangLinks();
       } else if (activeView === 'localized-de') {
         title = 'Online Nachhilfe & Akademisches Mentoring | University Tutors';
         canonicalPath = '/de/online-nachhilfe';
+        htmlLang = 'de';
+        hreflangLinks = buildRegionalHreflangLinks('online-tutoring');
       } else if (activeView === 'localized-fr') {
         title = 'Soutien Universitaire & Tutorat 1-on-1 | University Tutors';
         canonicalPath = '/fr/soutien-universitaire';
+        htmlLang = 'fr';
+        hreflangLinks = buildRegionalHreflangLinks('online-tutoring');
       } else if (activeView === 'localized-ar') {
         title = 'دروس خصوصية جامعية وإرشاد أكاديمي أونلاين | University Tutors';
         canonicalPath = '/ar/online-tutoring';
+        htmlLang = 'ar';
+        htmlDir = 'rtl';
+        hreflangLinks = buildRegionalHreflangLinks('online-tutoring');
       } else if (/^services-(de|fr|ar|es|it)$/i.test(activeView)) {
         const lang = activeView.replace('services-', '').toLowerCase();
         title = `University Tutoring & Academic Services (${lang.toUpperCase()}) | University Tutors`;
         canonicalPath = `/${lang}/services`;
+        htmlLang = lang;
+        htmlDir = lang === 'ar' ? 'rtl' : 'ltr';
+        hreflangLinks = buildServicesHubHreflangLinks();
       } else if (/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i.test(activeView)) {
         const m = activeView.match(/^service-(de|fr|ar|es|it)-([a-z0-9-]+)$/i)!;
         const lang = m[1].toLowerCase();
         const slug = m[2].toLowerCase();
         title = `Academic Tutoring Service (${lang.toUpperCase()}) | University Tutors`;
         canonicalPath = `/${lang}/services/${slug}`;
+        htmlLang = lang;
+        htmlDir = lang === 'ar' ? 'rtl' : 'ltr';
+        hreflangLinks = buildCoreServiceHreflangLinks(slug);
       } else if (activeView === 'about') {
         title = 'About Us - University Tutors Founding Mission';
         canonicalPath = '/about';
@@ -1248,13 +1353,44 @@ export default function App() {
           title = delivMeta.title;
           description = delivMeta.description;
           canonicalPath = `/myuniversity/university-of-phoenix/${subInfo.courseSlug}/${subInfo.slug}`;
+          ogType = 'article';
+          const delivUrl = `https://university-tutors.com${canonicalPath}`;
           structuredData = [
             {
               '@context': 'https://schema.org',
-              '@type': 'WebPage',
-              name: title,
+              '@type': 'Article',
+              headline: subInfo.title,
               description,
-              url: `https://university-tutors.com${canonicalPath}`,
+              url: delivUrl,
+              mainEntityOfPage: { '@type': 'WebPage', '@id': delivUrl },
+              image: ['https://university-tutors.com/logo.webp'],
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
+              author: {
+                '@type': 'Organization',
+                name: 'University Tutors Academic Team',
+                url: 'https://university-tutors.com/',
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'University Tutors',
+                url: 'https://university-tutors.com/',
+                logo: {
+                  '@type': 'ImageObject',
+                  url: 'https://university-tutors.com/logo.webp',
+                },
+              },
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'LearningResource',
+              name: subInfo.title,
+              description,
+              url: delivUrl,
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
+              educationalLevel: 'Graduate',
+              learningResourceType: subInfo.deliverableType,
             },
             buildUniversityBreadcrumbSchema({
               universityName: 'University of Phoenix',
@@ -1311,13 +1447,44 @@ export default function App() {
           title = gSub.seoTitle;
           description = gSub.metaDescription;
           canonicalPath = `/myuniversity/${gSub.uniSlug}/${gSub.courseSlug}/${gSub.slug}`;
+          ogType = 'article';
+          const gSubUrl = `https://university-tutors.com${canonicalPath}`;
           structuredData = [
             {
               '@context': 'https://schema.org',
-              '@type': 'WebPage',
-              name: title,
+              '@type': 'Article',
+              headline: gSub.title,
               description,
-              url: `https://university-tutors.com${canonicalPath}`,
+              url: gSubUrl,
+              mainEntityOfPage: { '@type': 'WebPage', '@id': gSubUrl },
+              image: ['https://university-tutors.com/logo.webp'],
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
+              author: {
+                '@type': 'Organization',
+                name: 'University Tutors Academic Team',
+                url: 'https://university-tutors.com/',
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'University Tutors',
+                url: 'https://university-tutors.com/',
+                logo: {
+                  '@type': 'ImageObject',
+                  url: 'https://university-tutors.com/logo.webp',
+                },
+              },
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'LearningResource',
+              name: gSub.title,
+              description,
+              url: gSubUrl,
+              datePublished: '2026-09-15T00:00:00.000Z',
+              dateModified: '2026-12-29T00:00:00.000Z',
+              educationalLevel: 'Higher Education',
+              learningResourceType: gSub.deliverableType,
             },
             buildUniversityBreadcrumbSchema({
               universityName: gParent?.university.name || gSub.uniSlug,
@@ -1542,8 +1709,64 @@ export default function App() {
           cleanTrackedPath.startsWith('/user-data') ||
           cleanTrackedPath.startsWith('/api');
 
-        if (!isPrivateOrErrorView && !isPrivatePath && lastTrackedPagePathRef.current !== cleanTrackedPath) {
+        const getClientTimezone = (): string => {
+          try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          } catch {
+            return '';
+          }
+        };
+
+        const flushPreviousPageStay = () => {
+          const prevStay = activeStayRef.current;
+          if (!prevStay.path) return;
+          const now = Date.now();
+          let totalMs = prevStay.accumulatedMs;
+          if (prevStay.visibleStartedAt !== null) {
+            totalMs += Math.max(0, now - prevStay.visibleStartedAt);
+          }
+          const seconds = Math.round(totalMs / 1000);
+          const prevPath = prevStay.path;
+          const isNewSession = !prevStay.hasReportedSession;
+
+          activeStayRef.current = {
+            path: null,
+            visibleStartedAt: null,
+            accumulatedMs: 0,
+            hasReportedSession: false,
+          };
+
+          if (seconds >= 1) {
+            void apiFetch('/api/analytics/duration', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                path: prevPath,
+                durationSeconds: Math.min(1800, seconds),
+                isNewSession,
+                timezone: getClientTimezone(),
+              }),
+              keepalive: true,
+            }).catch(() => {});
+          }
+        };
+
+        if (isPrivateOrErrorView || isPrivatePath) {
+          flushPreviousPageStay();
+          lastTrackedPagePathRef.current = null;
+        } else if (lastTrackedPagePathRef.current !== cleanTrackedPath) {
+          flushPreviousPageStay();
           lastTrackedPagePathRef.current = cleanTrackedPath;
+          activeStayRef.current = {
+            path: cleanTrackedPath,
+            visibleStartedAt:
+              typeof document === 'undefined' || document.visibilityState === 'visible'
+                ? Date.now()
+                : null,
+            accumulatedMs: 0,
+            hasReportedSession: false,
+          };
+
           const initialReferrer =
             !hasSentInitialReferrerRef.current && typeof document !== 'undefined'
               ? document.referrer || ''
@@ -1559,6 +1782,7 @@ export default function App() {
               path: cleanTrackedPath,
               referrer: initialReferrer,
               deviceType,
+              timezone: getClientTimezone(),
             }),
             keepalive: true,
           }).catch(() => {

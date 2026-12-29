@@ -2,10 +2,17 @@ import fs from 'fs';
 import path from 'path';
 import { gte, sql } from 'drizzle-orm';
 import { db, isDbConnected } from '../db/index';
-import { pageReferrerDaily, pageViewDaily } from '../db/schema';
+import { pageLocationDaily, pageReferrerDaily, pageViewDaily } from '../db/schema';
 import { classifyLiveUrl, isExcludedFromSitemap, SITEMAP_BASE_URL } from './sitemapGenerator';
 
 export type PageAnalyticsRange = 'today' | '7d' | '30d' | 'all';
+export type PageAnalyticsSortBy = 'views' | 'duration';
+
+export interface VisitorGeoHeaders {
+  countryCode?: string;
+  city?: string;
+  timezone?: string;
+}
 
 export interface PageViewRecordInput {
   path: string;
@@ -13,6 +20,16 @@ export interface PageViewRecordInput {
   deviceType?: string;
   userAgent?: string;
   clientIp?: string;
+  geo?: VisitorGeoHeaders;
+}
+
+export interface PageDurationRecordInput {
+  path: string;
+  durationSeconds: number;
+  isNewSession?: boolean;
+  userAgent?: string;
+  clientIp?: string;
+  geo?: VisitorGeoHeaders;
 }
 
 export interface PageAnalyticsTopPage {
@@ -24,11 +41,35 @@ export interface PageAnalyticsTopPage {
   views: number;
   mobileViews: number;
   desktopViews: number;
+  avgDurationSeconds: number;
+  maxDurationSeconds: number;
+  durationSessions: number;
   lastVisitedAt: string;
+}
+
+export interface PageAnalyticsCountryRow {
+  countryCode: string;
+  countryName: string;
+  views: number;
+  landingViews: number;
+  sharePct: number;
+  avgDurationSeconds: number;
+  topCities: string[];
+}
+
+export interface PageAnalyticsCityRow {
+  countryCode: string;
+  countryName: string;
+  city: string;
+  views: number;
+  landingViews: number;
+  sharePct: number;
+  avgDurationSeconds: number;
 }
 
 export interface PageAnalyticsReport {
   range: PageAnalyticsRange;
+  sortBy: PageAnalyticsSortBy;
   generatedAt: string;
   storageMode: 'postgres' | 'file_fallback';
   summary: {
@@ -41,11 +82,22 @@ export interface PageAnalyticsReport {
     last7DaysViews: number;
     topLanguage: string;
     topReferrer: string;
+    avgDurationSeconds: number;
+    landingAvgDurationSeconds: number;
+    landingLongestStaySeconds: number;
+    landingViews: number;
+    totalDurationSessions: number;
+    topCountryCode: string;
+    topCountryName: string;
+    topCountrySharePct: number;
+    uniqueCountries: number;
   };
   dailyTrend: Array<{ date: string; views: number }>;
-  bySection: Array<{ section: string; views: number; pages: number }>;
+  bySection: Array<{ section: string; views: number; pages: number; avgDurationSeconds: number }>;
   byLanguage: Array<{ language: string; views: number; pages: number }>;
   topReferrers: Array<{ source: string; views: number; sharePct: number }>;
+  topLocations: PageAnalyticsCountryRow[];
+  topCities: PageAnalyticsCityRow[];
   topPages: PageAnalyticsTopPage[];
   totalMatchingPages: number;
 }
@@ -59,6 +111,9 @@ interface PersistedPageViewRow {
   views: number;
   mobileViews: number;
   desktopViews: number;
+  totalDurationSeconds: number;
+  durationSessions: number;
+  maxDurationSeconds: number;
   lastVisitedAt: string;
 }
 
@@ -70,15 +125,30 @@ interface PersistedReferrerRow {
   lastVisitedAt: string;
 }
 
+interface PersistedLocationRow {
+  id: string;
+  dateKey: string;
+  countryCode: string;
+  countryName: string;
+  city: string;
+  views: number;
+  landingViews: number;
+  totalDurationSeconds: number;
+  durationSessions: number;
+  lastVisitedAt: string;
+}
+
 interface FallbackAnalyticsStore {
   pages: Record<string, PersistedPageViewRow>;
   referrers: Record<string, PersistedReferrerRow>;
+  locations: Record<string, PersistedLocationRow>;
   updatedAt: string;
 }
 
 const FALLBACK_FILE_NAME = 'persisted_page_analytics.json';
 const MAX_PATH_LENGTH = 240;
 const MAX_REFERRER_LENGTH = 512;
+const MAX_SINGLE_DURATION_SECONDS = 1800; // 30-minute active cap to prevent idle tab skew
 
 const BOT_USER_AGENT_REGEX =
   /bot|crawler|spider|slurp|mediapartners|adsbot|bingpreview|ahrefs|semrush|mj12bot|dotbot|petalbot|yandex|baiduspider|duckduckbot|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|slackbot|discordbot|applebot|gptbot|claudebot|bytespider|ccbot|screaming frog|headlesschrome|phantomjs|puppeteer|playwright|selenium|curl\/|wget\/|python-requests|python-urllib|go-http-client|axios\/|node-fetch|postmanruntime|insomnia|uptime|pingdom|statuscake|datadog|lighthouse|pagespeed|gtmetrix/i;
@@ -105,12 +175,102 @@ const EXTRA_PRIVATE_PREFIXES = [
   '/auto-blog',
 ];
 
+// Comprehensive IANA Timezone -> Country/City fallback when CDN geo headers are not present
+const TIMEZONE_LOCATION_MAP: Record<string, { countryCode: string; city: string }> = {
+  'America/New_York': { countryCode: 'US', city: 'New York' },
+  'America/Chicago': { countryCode: 'US', city: 'Chicago' },
+  'America/Denver': { countryCode: 'US', city: 'Denver' },
+  'America/Los_Angeles': { countryCode: 'US', city: 'Los Angeles' },
+  'America/Phoenix': { countryCode: 'US', city: 'Phoenix' },
+  'America/Detroit': { countryCode: 'US', city: 'Detroit' },
+  'America/Anchorage': { countryCode: 'US', city: 'Anchorage' },
+  'Pacific/Honolulu': { countryCode: 'US', city: 'Honolulu' },
+  'America/Toronto': { countryCode: 'CA', city: 'Toronto' },
+  'America/Vancouver': { countryCode: 'CA', city: 'Vancouver' },
+  'America/Montreal': { countryCode: 'CA', city: 'Montreal' },
+  'America/Edmonton': { countryCode: 'CA', city: 'Edmonton' },
+  'America/Winnipeg': { countryCode: 'CA', city: 'Winnipeg' },
+  'America/Halifax': { countryCode: 'CA', city: 'Halifax' },
+  'Europe/London': { countryCode: 'GB', city: 'London' },
+  'Europe/Dublin': { countryCode: 'IE', city: 'Dublin' },
+  'Europe/Berlin': { countryCode: 'DE', city: 'Berlin' },
+  'Europe/Zurich': { countryCode: 'CH', city: 'Zurich' },
+  'Europe/Vienna': { countryCode: 'AT', city: 'Vienna' },
+  'Europe/Paris': { countryCode: 'FR', city: 'Paris' },
+  'Europe/Madrid': { countryCode: 'ES', city: 'Madrid' },
+  'Europe/Rome': { countryCode: 'IT', city: 'Rome' },
+  'Europe/Lisbon': { countryCode: 'PT', city: 'Lisbon' },
+  'Europe/Amsterdam': { countryCode: 'NL', city: 'Amsterdam' },
+  'Europe/Brussels': { countryCode: 'BE', city: 'Brussels' },
+  'Europe/Stockholm': { countryCode: 'SE', city: 'Stockholm' },
+  'Europe/Oslo': { countryCode: 'NO', city: 'Oslo' },
+  'Europe/Copenhagen': { countryCode: 'DK', city: 'Copenhagen' },
+  'Europe/Helsinki': { countryCode: 'FI', city: 'Helsinki' },
+  'Europe/Warsaw': { countryCode: 'PL', city: 'Warsaw' },
+  'Europe/Prague': { countryCode: 'CZ', city: 'Prague' },
+  'Europe/Athens': { countryCode: 'GR', city: 'Athens' },
+  'Europe/Istanbul': { countryCode: 'TR', city: 'Istanbul' },
+  'Europe/Bucharest': { countryCode: 'RO', city: 'Bucharest' },
+  'Europe/Budapest': { countryCode: 'HU', city: 'Budapest' },
+  'Europe/Kyiv': { countryCode: 'UA', city: 'Kyiv' },
+  'Asia/Dubai': { countryCode: 'AE', city: 'Dubai' },
+  'Asia/Riyadh': { countryCode: 'SA', city: 'Riyadh' },
+  'Asia/Qatar': { countryCode: 'QA', city: 'Doha' },
+  'Asia/Kuwait': { countryCode: 'KW', city: 'Kuwait City' },
+  'Asia/Bahrain': { countryCode: 'BH', city: 'Manama' },
+  'Asia/Muscat': { countryCode: 'OM', city: 'Muscat' },
+  'Asia/Amman': { countryCode: 'JO', city: 'Amman' },
+  'Asia/Beirut': { countryCode: 'LB', city: 'Beirut' },
+  'Africa/Cairo': { countryCode: 'EG', city: 'Cairo' },
+  'Africa/Casablanca': { countryCode: 'MA', city: 'Casablanca' },
+  'Africa/Johannesburg': { countryCode: 'ZA', city: 'Johannesburg' },
+  'Africa/Lagos': { countryCode: 'NG', city: 'Lagos' },
+  'Africa/Nairobi': { countryCode: 'KE', city: 'Nairobi' },
+  'Asia/Karachi': { countryCode: 'PK', city: 'Karachi' },
+  'Asia/Kolkata': { countryCode: 'IN', city: 'Mumbai' },
+  'Asia/Calcutta': { countryCode: 'IN', city: 'Mumbai' },
+  'Asia/Dhaka': { countryCode: 'BD', city: 'Dhaka' },
+  'Asia/Colombo': { countryCode: 'LK', city: 'Colombo' },
+  'Asia/Singapore': { countryCode: 'SG', city: 'Singapore' },
+  'Asia/Kuala_Lumpur': { countryCode: 'MY', city: 'Kuala Lumpur' },
+  'Asia/Jakarta': { countryCode: 'ID', city: 'Jakarta' },
+  'Asia/Manila': { countryCode: 'PH', city: 'Manila' },
+  'Asia/Bangkok': { countryCode: 'TH', city: 'Bangkok' },
+  'Asia/Ho_Chi_Minh': { countryCode: 'VN', city: 'Ho Chi Minh City' },
+  'Asia/Hong_Kong': { countryCode: 'HK', city: 'Hong Kong' },
+  'Asia/Tokyo': { countryCode: 'JP', city: 'Tokyo' },
+  'Asia/Seoul': { countryCode: 'KR', city: 'Seoul' },
+  'Asia/Shanghai': { countryCode: 'CN', city: 'Shanghai' },
+  'Asia/Taipei': { countryCode: 'TW', city: 'Taipei' },
+  'Australia/Sydney': { countryCode: 'AU', city: 'Sydney' },
+  'Australia/Melbourne': { countryCode: 'AU', city: 'Melbourne' },
+  'Australia/Brisbane': { countryCode: 'AU', city: 'Brisbane' },
+  'Australia/Perth': { countryCode: 'AU', city: 'Perth' },
+  'Australia/Adelaide': { countryCode: 'AU', city: 'Adelaide' },
+  'Pacific/Auckland': { countryCode: 'NZ', city: 'Auckland' },
+  'America/Sao_Paulo': { countryCode: 'BR', city: 'Sao Paulo' },
+  'America/Mexico_City': { countryCode: 'MX', city: 'Mexico City' },
+  'America/Bogota': { countryCode: 'CO', city: 'Bogota' },
+  'America/Argentina/Buenos_Aires': { countryCode: 'AR', city: 'Buenos Aires' },
+  'America/Santiago': { countryCode: 'CL', city: 'Santiago' },
+  'America/Lima': { countryCode: 'PE', city: 'Lima' },
+};
+
+let regionDisplayNames: Intl.DisplayNames | null = null;
+try {
+  regionDisplayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+} catch {
+  regionDisplayNames = null;
+}
+
 // Bounded in-memory abuse protection (never persisted, zero PII stored)
 const ipHitWindow = new Map<string, { count: number; resetAt: number }>();
 const recentIpPathHits = new Map<string, number>();
+const durationHitWindow = new Map<string, { count: number; resetAt: number }>();
 const MAX_TRACKED_IPS = 4000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_PER_MIN = 60;
+const DURATION_RATE_LIMIT_MAX_PER_MIN = 90;
 const DEDUPE_SAME_PATH_MS = 5_000;
 
 function getUtcDateKey(date: Date = new Date()): string {
@@ -128,9 +288,18 @@ function getCutoffDateKey(range: PageAnalyticsRange): string | null {
 
 export function isBotUserAgent(userAgent?: string | null): boolean {
   const ua = String(userAgent || '').trim();
-  if (!ua) return true; // Empty UA is typically automated probe/script
+  if (!ua) return true;
   if (ua.length < 12) return true;
   return BOT_USER_AGENT_REGEX.test(ua);
+}
+
+export function isLandingRoute(section: string, routePath: string): boolean {
+  return (
+    routePath === '/' ||
+    section === 'Landing' ||
+    section === 'Country' ||
+    section === 'Service'
+  );
 }
 
 export function sanitizeTrackablePath(rawPath: unknown): string | null {
@@ -138,26 +307,21 @@ export function sanitizeTrackablePath(rawPath: unknown): string | null {
   const trimmed = rawPath.trim();
   if (!trimmed || trimmed.length > MAX_PATH_LENGTH) return null;
 
-  // Reject scheme-relative URLs, full URLs with host, whitespace, or control chars
   if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('//')) return null;
   if (/[\x00-\x1F\x7F\s\\]/.test(trimmed)) return null;
 
-  // Strip query string and hash cleanly
   const withoutHash = trimmed.split('#')[0];
   const withoutQuery = withoutHash.split('?')[0].trim();
   if (!withoutQuery || !withoutQuery.startsWith('/')) return null;
 
-  // Reject encoded control chars / traversal attempts
   if (/%(?:0[0-9a-f]|1[0-9a-f]|20|7f)/i.test(withoutQuery) || withoutQuery.includes('..')) {
     return null;
   }
 
-  // Collapse repeated slashes and strip trailing slash (except root '/')
   const collapsed = withoutQuery.replace(/\/{2,}/g, '/');
   const normalized = collapsed === '/' ? '/' : collapsed.replace(/\/+$/, '');
   const lower = normalized.toLowerCase();
 
-  // Exclude static asset extensions
   if (/\.(?:js|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|xml|txt|json|pdf|zip|mp4|webm)$/i.test(lower)) {
     return null;
   }
@@ -173,6 +337,85 @@ export function sanitizeTrackablePath(rawPath: unknown): string | null {
   }
 
   return lower;
+}
+
+function sanitizeCityName(rawCity?: unknown): string {
+  if (typeof rawCity !== 'string') return '';
+  let decoded = rawCity.trim();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // keep raw trimmed value
+  }
+  const clean = decoded
+    .replace(/[^A-Za-z0-9\s\-'.]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  if (!clean || clean.toLowerCase() === 'unknown' || clean === '-') return '';
+  return clean;
+}
+
+function resolveCountryNameFromIso(iso: string): string {
+  if (!iso || iso === 'ZZ') return 'Unknown';
+  try {
+    const resolved = regionDisplayNames?.of(iso);
+    if (resolved && resolved !== iso) return resolved;
+  } catch {
+    // ignore
+  }
+  return iso;
+}
+
+export function resolveVisitorLocation(geo?: VisitorGeoHeaders): {
+  countryCode: string;
+  countryName: string;
+  city: string;
+} {
+  // 1. Prefer trusted edge/proxy CDN country & city headers
+  const rawIso = String(geo?.countryCode || '').trim().toUpperCase();
+  const validIso =
+    /^[A-Z]{2}$/.test(rawIso) && rawIso !== 'XX' && rawIso !== 'T1' && rawIso !== 'ZZ'
+      ? rawIso
+      : '';
+  const headerCity = sanitizeCityName(geo?.city);
+
+  if (validIso) {
+    return {
+      countryCode: validIso,
+      countryName: resolveCountryNameFromIso(validIso),
+      city: headerCity,
+    };
+  }
+
+  // 2. Fallback to validated IANA timezone (works cleanly in local dev & proxies without CF headers)
+  const rawTz = String(geo?.timezone || '').trim();
+  if (rawTz && /^[A-Za-z0-9_\/+-]{2,64}$/.test(rawTz)) {
+    const exact = TIMEZONE_LOCATION_MAP[rawTz];
+    if (exact) {
+      return {
+        countryCode: exact.countryCode,
+        countryName: resolveCountryNameFromIso(exact.countryCode),
+        city: headerCity || exact.city,
+      };
+    }
+    const lowerTz = rawTz.toLowerCase();
+    if (lowerTz.startsWith('australia/')) {
+      return { countryCode: 'AU', countryName: 'Australia', city: headerCity || sanitizeCityName(rawTz.split('/')[1]?.replace(/_/g, ' ')) };
+    }
+    if (lowerTz.startsWith('us/')) {
+      return { countryCode: 'US', countryName: 'United States', city: headerCity };
+    }
+    if (lowerTz.startsWith('canada/')) {
+      return { countryCode: 'CA', countryName: 'Canada', city: headerCity };
+    }
+  }
+
+  return {
+    countryCode: 'ZZ',
+    countryName: 'Unknown',
+    city: '',
+  };
 }
 
 export function normalizeReferrerSource(rawReferrer?: unknown): string {
@@ -196,15 +439,10 @@ export function normalizeReferrerSource(rawReferrer?: unknown): string {
     return 'Direct';
   }
 
-  // Ignore internal/self-referrals
-  if (
-    host === 'university-tutors.com' ||
-    host.endsWith('.university-tutors.com')
-  ) {
+  if (host === 'university-tutors.com' || host.endsWith('.university-tutors.com')) {
     return 'Direct';
   }
 
-  // Friendly grouping for search engines, social, AI search, and syndication platforms
   if (host === 'google.com' || host.startsWith('google.') || host.endsWith('.google.com') || host.includes('.google.')) {
     return 'Google Search';
   }
@@ -235,7 +473,6 @@ export function normalizeReferrerSource(rawReferrer?: unknown): string {
   if (host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') return 'YouTube';
   if (host === 'quora.com' || host.endsWith('.quora.com')) return 'Quora';
 
-  // Return clean ASCII hostname capped to 64 chars
   const safeHost = host.replace(/[^a-z0-9.-]/g, '').slice(0, 64);
   return safeHost || 'Direct';
 }
@@ -255,7 +492,6 @@ function checkRateLimitAndDedupe(clientIp: string, normalizedPath: string): { al
   const now = Date.now();
   const ipKey = (clientIp || 'unknown').slice(0, 64);
 
-  // Evict stale entries if maps grow large
   if (ipHitWindow.size > MAX_TRACKED_IPS) {
     for (const [k, v] of ipHitWindow.entries()) {
       if (v.resetAt <= now) ipHitWindow.delete(k);
@@ -288,6 +524,27 @@ function checkRateLimitAndDedupe(clientIp: string, normalizedPath: string): { al
   return { allowed: true };
 }
 
+function checkDurationRateLimit(clientIp: string): boolean {
+  const now = Date.now();
+  const ipKey = (clientIp || 'unknown').slice(0, 64);
+  if (durationHitWindow.size > MAX_TRACKED_IPS) {
+    for (const [k, v] of durationHitWindow.entries()) {
+      if (v.resetAt <= now) durationHitWindow.delete(k);
+    }
+    if (durationHitWindow.size > MAX_TRACKED_IPS) durationHitWindow.clear();
+  }
+  const entry = durationHitWindow.get(ipKey);
+  if (!entry || entry.resetAt <= now) {
+    durationHitWindow.set(ipKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= DURATION_RATE_LIMIT_MAX_PER_MIN) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
 function getFallbackFilePath(uploadsDir: string): string {
   const resolvedBase = path.resolve(uploadsDir);
   return path.join(resolvedBase, FALLBACK_FILE_NAME);
@@ -303,6 +560,7 @@ function readFallbackStore(uploadsDir: string): FallbackAnalyticsStore {
         return {
           pages: parsed.pages && typeof parsed.pages === 'object' ? parsed.pages : {},
           referrers: parsed.referrers && typeof parsed.referrers === 'object' ? parsed.referrers : {},
+          locations: parsed.locations && typeof parsed.locations === 'object' ? parsed.locations : {},
           updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
         };
       }
@@ -310,7 +568,7 @@ function readFallbackStore(uploadsDir: string): FallbackAnalyticsStore {
   } catch {
     // start fresh on corrupt fallback
   }
-  return { pages: {}, referrers: {}, updatedAt: new Date().toISOString() };
+  return { pages: {}, referrers: {}, locations: {}, updatedAt: new Date().toISOString() };
 }
 
 function writeFallbackStore(uploadsDir: string, data: FallbackAnalyticsStore): void {
@@ -328,7 +586,7 @@ function writeFallbackStore(uploadsDir: string, data: FallbackAnalyticsStore): v
 export async function recordPageView(
   uploadsDir: string,
   input: PageViewRecordInput
-): Promise<{ recorded: boolean; reason?: string; path?: string }> {
+): Promise<{ recorded: boolean; reason?: string; path?: string; countryCode?: string }> {
   if (isBotUserAgent(input.userAgent)) {
     return { recorded: false, reason: 'bot_filtered' };
   }
@@ -350,9 +608,13 @@ export async function recordPageView(
   const mobileInc = deviceType === 'mobile' ? 1 : 0;
   const desktopInc = deviceType === 'desktop' ? 1 : 0;
   const referrerSource = normalizeReferrerSource(input.referrer);
+  const location = resolveVisitorLocation(input.geo);
+  const landingInc = isLandingRoute(section, normalizedPath) ? 1 : 0;
 
   const pageRowId = `${dateKey}::${normalizedPath}`;
   const refRowId = `${dateKey}::${referrerSource}`;
+  const locCityKey = location.city ? location.city.toLowerCase() : '_country';
+  const locRowId = `${dateKey}::${location.countryCode}::${locCityKey}`;
 
   if (isDbConnected() && db) {
     try {
@@ -367,6 +629,9 @@ export async function recordPageView(
           views: 1,
           mobileViews: mobileInc,
           desktopViews: desktopInc,
+          totalDurationSeconds: 0,
+          durationSessions: 0,
+          maxDurationSeconds: 0,
           lastVisitedAt: nowIso,
         })
         .onConflictDoUpdate({
@@ -398,13 +663,36 @@ export async function recordPageView(
           },
         });
 
-      return { recorded: true, path: normalizedPath };
+      await db
+        .insert(pageLocationDaily)
+        .values({
+          id: locRowId,
+          dateKey,
+          countryCode: location.countryCode,
+          countryName: location.countryName,
+          city: location.city,
+          views: 1,
+          landingViews: landingInc,
+          totalDurationSeconds: 0,
+          durationSessions: 0,
+          lastVisitedAt: nowIso,
+        })
+        .onConflictDoUpdate({
+          target: pageLocationDaily.id,
+          set: {
+            views: sql`${pageLocationDaily.views} + 1`,
+            landingViews: sql`${pageLocationDaily.landingViews} + ${landingInc}`,
+            countryName: location.countryName,
+            lastVisitedAt: nowIso,
+          },
+        });
+
+      return { recorded: true, path: normalizedPath, countryCode: location.countryCode };
     } catch (err: any) {
       console.warn('[PageAnalytics] DB write failed, falling back to file store:', err?.message || err);
     }
   }
 
-  // File fallback if DB is temporarily unavailable
   const store = readFallbackStore(uploadsDir);
   const existingPage = store.pages[pageRowId];
   if (existingPage) {
@@ -424,6 +712,9 @@ export async function recordPageView(
       views: 1,
       mobileViews: mobileInc,
       desktopViews: desktopInc,
+      totalDurationSeconds: 0,
+      durationSessions: 0,
+      maxDurationSeconds: 0,
       lastVisitedAt: nowIso,
     };
   }
@@ -442,9 +733,169 @@ export async function recordPageView(
     };
   }
 
+  const existingLoc = store.locations[locRowId];
+  if (existingLoc) {
+    existingLoc.views += 1;
+    existingLoc.landingViews += landingInc;
+    existingLoc.countryName = location.countryName;
+    existingLoc.lastVisitedAt = nowIso;
+  } else {
+    store.locations[locRowId] = {
+      id: locRowId,
+      dateKey,
+      countryCode: location.countryCode,
+      countryName: location.countryName,
+      city: location.city,
+      views: 1,
+      landingViews: landingInc,
+      totalDurationSeconds: 0,
+      durationSessions: 0,
+      lastVisitedAt: nowIso,
+    };
+  }
+
   store.updatedAt = nowIso;
   writeFallbackStore(uploadsDir, store);
-  return { recorded: true, path: normalizedPath };
+  return { recorded: true, path: normalizedPath, countryCode: location.countryCode };
+}
+
+export async function recordPageDuration(
+  uploadsDir: string,
+  input: PageDurationRecordInput
+): Promise<{ recorded: boolean; reason?: string; durationSeconds?: number }> {
+  if (isBotUserAgent(input.userAgent)) {
+    return { recorded: false, reason: 'bot_filtered' };
+  }
+
+  const normalizedPath = sanitizeTrackablePath(input.path);
+  if (!normalizedPath) {
+    return { recorded: false, reason: 'path_excluded' };
+  }
+
+  const rawDuration = Number(input.durationSeconds);
+  if (!Number.isFinite(rawDuration) || rawDuration < 1) {
+    return { recorded: false, reason: 'duration_too_short' };
+  }
+  const clampedSeconds = Math.min(MAX_SINGLE_DURATION_SECONDS, Math.max(1, Math.round(rawDuration)));
+
+  if (!checkDurationRateLimit(input.clientIp || 'unknown')) {
+    return { recorded: false, reason: 'rate_limited' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const dateKey = getUtcDateKey();
+  const { section, language } = classifyLiveUrl(normalizedPath);
+  const sessionInc = input.isNewSession === false ? 0 : 1;
+  const location = resolveVisitorLocation(input.geo);
+
+  const pageRowId = `${dateKey}::${normalizedPath}`;
+  const locCityKey = location.city ? location.city.toLowerCase() : '_country';
+  const locRowId = `${dateKey}::${location.countryCode}::${locCityKey}`;
+
+  if (isDbConnected() && db) {
+    try {
+      await db
+        .insert(pageViewDaily)
+        .values({
+          id: pageRowId,
+          dateKey,
+          path: normalizedPath,
+          section,
+          language,
+          views: 0,
+          mobileViews: 0,
+          desktopViews: 0,
+          totalDurationSeconds: clampedSeconds,
+          durationSessions: sessionInc,
+          maxDurationSeconds: clampedSeconds,
+          lastVisitedAt: nowIso,
+        })
+        .onConflictDoUpdate({
+          target: pageViewDaily.id,
+          set: {
+            totalDurationSeconds: sql`${pageViewDaily.totalDurationSeconds} + ${clampedSeconds}`,
+            durationSessions: sql`${pageViewDaily.durationSessions} + ${sessionInc}`,
+            maxDurationSeconds: sql`GREATEST(${pageViewDaily.maxDurationSeconds}, ${clampedSeconds})`,
+            lastVisitedAt: nowIso,
+          },
+        });
+
+      await db
+        .insert(pageLocationDaily)
+        .values({
+          id: locRowId,
+          dateKey,
+          countryCode: location.countryCode,
+          countryName: location.countryName,
+          city: location.city,
+          views: 0,
+          landingViews: 0,
+          totalDurationSeconds: clampedSeconds,
+          durationSessions: sessionInc,
+          lastVisitedAt: nowIso,
+        })
+        .onConflictDoUpdate({
+          target: pageLocationDaily.id,
+          set: {
+            totalDurationSeconds: sql`${pageLocationDaily.totalDurationSeconds} + ${clampedSeconds}`,
+            durationSessions: sql`${pageLocationDaily.durationSessions} + ${sessionInc}`,
+            lastVisitedAt: nowIso,
+          },
+        });
+
+      return { recorded: true, durationSeconds: clampedSeconds };
+    } catch (err: any) {
+      console.warn('[PageAnalytics] DB duration write failed, falling back to file store:', err?.message || err);
+    }
+  }
+
+  const store = readFallbackStore(uploadsDir);
+  const existingPage = store.pages[pageRowId];
+  if (existingPage) {
+    existingPage.totalDurationSeconds = (existingPage.totalDurationSeconds || 0) + clampedSeconds;
+    existingPage.durationSessions = (existingPage.durationSessions || 0) + sessionInc;
+    existingPage.maxDurationSeconds = Math.max(existingPage.maxDurationSeconds || 0, clampedSeconds);
+    existingPage.lastVisitedAt = nowIso;
+  } else {
+    store.pages[pageRowId] = {
+      id: pageRowId,
+      dateKey,
+      path: normalizedPath,
+      section,
+      language,
+      views: 0,
+      mobileViews: 0,
+      desktopViews: 0,
+      totalDurationSeconds: clampedSeconds,
+      durationSessions: sessionInc,
+      maxDurationSeconds: clampedSeconds,
+      lastVisitedAt: nowIso,
+    };
+  }
+
+  const existingLoc = store.locations[locRowId];
+  if (existingLoc) {
+    existingLoc.totalDurationSeconds = (existingLoc.totalDurationSeconds || 0) + clampedSeconds;
+    existingLoc.durationSessions = (existingLoc.durationSessions || 0) + sessionInc;
+    existingLoc.lastVisitedAt = nowIso;
+  } else {
+    store.locations[locRowId] = {
+      id: locRowId,
+      dateKey,
+      countryCode: location.countryCode,
+      countryName: location.countryName,
+      city: location.city,
+      views: 0,
+      landingViews: 0,
+      totalDurationSeconds: clampedSeconds,
+      durationSessions: sessionInc,
+      lastVisitedAt: nowIso,
+    };
+  }
+
+  store.updatedAt = nowIso;
+  writeFallbackStore(uploadsDir, store);
+  return { recorded: true, durationSeconds: clampedSeconds };
 }
 
 function buildDateRangeKeys(range: PageAnalyticsRange, observedDates: string[]): string[] {
@@ -461,10 +912,18 @@ function buildDateRangeKeys(range: PageAnalyticsRange, observedDates: string[]):
     }
     return keys;
   }
-  // 'all': show last 30 days or all observed dates sorted ascending (capped to 60 points for clean chart)
   const sorted = Array.from(new Set(observedDates)).sort();
   if (sorted.length === 0) return [getUtcDateKey(today)];
   return sorted.slice(-60);
+}
+
+export function formatDurationCompact(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds || 0));
+  if (s === 0) return '0s';
+  if (s < 60) return `${s}s`;
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
 }
 
 export async function getPageAnalyticsReport(
@@ -474,6 +933,7 @@ export async function getPageAnalyticsReport(
     section?: string;
     language?: string;
     search?: string;
+    sortBy?: string;
     limit?: number;
   }
 ): Promise<PageAnalyticsReport> {
@@ -482,6 +942,9 @@ export async function getPageAnalyticsReport(
     rawRange === 'today' || rawRange === '7d' || rawRange === '30d' || rawRange === 'all'
       ? rawRange
       : '30d';
+
+  const sortBy: PageAnalyticsSortBy =
+    String(options?.sortBy || 'views').trim().toLowerCase() === 'duration' ? 'duration' : 'views';
 
   const sectionFilter = String(options?.section || 'ALL').trim();
   const languageFilter = String(options?.language || 'ALL').trim().toLowerCase();
@@ -494,6 +957,7 @@ export async function getPageAnalyticsReport(
 
   let allPageRows: PersistedPageViewRow[] = [];
   let allRefRows: PersistedReferrerRow[] = [];
+  let allLocRows: PersistedLocationRow[] = [];
   let storageMode: 'postgres' | 'file_fallback' = 'file_fallback';
 
   if (isDbConnected() && db) {
@@ -513,8 +977,23 @@ export async function getPageAnalyticsReport(
         ? await db.select().from(pageReferrerDaily).where(gte(pageReferrerDaily.dateKey, cutoffDateKey))
         : await db.select().from(pageReferrerDaily);
 
-      allPageRows = dbPages;
+      const dbLocs = cutoffDateKey
+        ? await db.select().from(pageLocationDaily).where(gte(pageLocationDaily.dateKey, cutoffDateKey))
+        : await db.select().from(pageLocationDaily);
+
+      allPageRows = dbPages.map((r) => ({
+        ...r,
+        totalDurationSeconds: Number(r.totalDurationSeconds || 0),
+        durationSessions: Number(r.durationSessions || 0),
+        maxDurationSeconds: Number(r.maxDurationSeconds || 0),
+      }));
       allRefRows = dbRefs;
+      allLocRows = dbLocs.map((r) => ({
+        ...r,
+        landingViews: Number(r.landingViews || 0),
+        totalDurationSeconds: Number(r.totalDurationSeconds || 0),
+        durationSessions: Number(r.durationSessions || 0),
+      }));
       storageMode = 'postgres';
     } catch (err: any) {
       console.warn('[PageAnalytics] DB read failed, using fallback store:', err?.message || err);
@@ -523,11 +1002,21 @@ export async function getPageAnalyticsReport(
 
   if (storageMode === 'file_fallback') {
     const fallback = readFallbackStore(uploadsDir);
-    allPageRows = Object.values(fallback.pages);
+    allPageRows = Object.values(fallback.pages).map((r) => ({
+      ...r,
+      totalDurationSeconds: Number(r.totalDurationSeconds || 0),
+      durationSessions: Number(r.durationSessions || 0),
+      maxDurationSeconds: Number(r.maxDurationSeconds || 0),
+    }));
     allRefRows = Object.values(fallback.referrers);
+    allLocRows = Object.values(fallback.locations).map((r) => ({
+      ...r,
+      landingViews: Number(r.landingViews || 0),
+      totalDurationSeconds: Number(r.totalDurationSeconds || 0),
+      durationSessions: Number(r.durationSessions || 0),
+    }));
   }
 
-  // Compute global Today & Last 7 Days KPI totals (regardless of active range filter)
   let todayViews = 0;
   let last7DaysViews = 0;
   for (const row of allPageRows) {
@@ -535,7 +1024,6 @@ export async function getPageAnalyticsReport(
     if (row.dateKey >= last7CutoffKey) last7DaysViews += row.views;
   }
 
-  // Filter rows by active range
   const rangePageRows = cutoffDateKey
     ? allPageRows.filter((r) => r.dateKey >= cutoffDateKey)
     : allPageRows;
@@ -544,27 +1032,57 @@ export async function getPageAnalyticsReport(
     ? allRefRows.filter((r) => r.dateKey >= cutoffDateKey)
     : allRefRows;
 
-  // Aggregate daily trend across active range (unfiltered by section/search so overall pulse is visible, or filtered if section/lang chosen)
+  const rangeLocRows = cutoffDateKey
+    ? allLocRows.filter((r) => r.dateKey >= cutoffDateKey)
+    : allLocRows;
+
   const trendMap = new Map<string, number>();
-  const sectionAgg = new Map<string, { views: number; paths: Set<string> }>();
+  const sectionAgg = new Map<
+    string,
+    { views: number; paths: Set<string>; totalDurationSeconds: number; durationSessions: number }
+  >();
   const languageAgg = new Map<string, { views: number; paths: Set<string> }>();
 
   let totalViews = 0;
   let mobileViews = 0;
   let desktopViews = 0;
+  let totalDurationSeconds = 0;
+  let totalDurationSessions = 0;
+  let landingTotalDurationSeconds = 0;
+  let landingDurationSessions = 0;
+  let landingLongestStaySeconds = 0;
+  let landingViews = 0;
   const uniquePathsAll = new Set<string>();
 
   for (const row of rangePageRows) {
     totalViews += row.views;
     mobileViews += row.mobileViews;
     desktopViews += row.desktopViews;
+    totalDurationSeconds += row.totalDurationSeconds || 0;
+    totalDurationSessions += row.durationSessions || 0;
     uniquePathsAll.add(row.path);
+
+    if (isLandingRoute(row.section, row.path)) {
+      landingViews += row.views;
+      landingTotalDurationSeconds += row.totalDurationSeconds || 0;
+      landingDurationSessions += row.durationSessions || 0;
+      if ((row.maxDurationSeconds || 0) > landingLongestStaySeconds) {
+        landingLongestStaySeconds = row.maxDurationSeconds || 0;
+      }
+    }
 
     trendMap.set(row.dateKey, (trendMap.get(row.dateKey) || 0) + row.views);
 
-    const secEntry = sectionAgg.get(row.section) || { views: 0, paths: new Set<string>() };
+    const secEntry = sectionAgg.get(row.section) || {
+      views: 0,
+      paths: new Set<string>(),
+      totalDurationSeconds: 0,
+      durationSessions: 0,
+    };
     secEntry.views += row.views;
     secEntry.paths.add(row.path);
+    secEntry.totalDurationSeconds += row.totalDurationSeconds || 0;
+    secEntry.durationSessions += row.durationSessions || 0;
     sectionAgg.set(row.section, secEntry);
 
     const langKey = (row.language || 'en').toLowerCase();
@@ -574,7 +1092,6 @@ export async function getPageAnalyticsReport(
     languageAgg.set(langKey, langEntry);
   }
 
-  // Aggregate pages matching section/language/search filters
   const pageAgg = new Map<
     string,
     {
@@ -584,13 +1101,22 @@ export async function getPageAnalyticsReport(
       views: number;
       mobileViews: number;
       desktopViews: number;
+      totalDurationSeconds: number;
+      durationSessions: number;
+      maxDurationSeconds: number;
       lastVisitedAt: string;
     }
   >();
 
   for (const row of rangePageRows) {
-    if (sectionFilter && sectionFilter !== 'ALL' && row.section !== sectionFilter) continue;
-    if (languageFilter && languageFilter !== 'all' && (row.language || 'en').toLowerCase() !== languageFilter) continue;
+    if (sectionFilter === 'LANDING_ALL') {
+      if (!isLandingRoute(row.section, row.path)) continue;
+    } else if (sectionFilter && sectionFilter !== 'ALL' && row.section !== sectionFilter) {
+      continue;
+    }
+    if (languageFilter && languageFilter !== 'all' && (row.language || 'en').toLowerCase() !== languageFilter) {
+      continue;
+    }
     if (
       searchFilter &&
       !row.path.toLowerCase().includes(searchFilter) &&
@@ -604,6 +1130,9 @@ export async function getPageAnalyticsReport(
       existing.views += row.views;
       existing.mobileViews += row.mobileViews;
       existing.desktopViews += row.desktopViews;
+      existing.totalDurationSeconds += row.totalDurationSeconds || 0;
+      existing.durationSessions += row.durationSessions || 0;
+      existing.maxDurationSeconds = Math.max(existing.maxDurationSeconds, row.maxDurationSeconds || 0);
       if (row.lastVisitedAt > existing.lastVisitedAt) {
         existing.lastVisitedAt = row.lastVisitedAt;
       }
@@ -615,14 +1144,30 @@ export async function getPageAnalyticsReport(
         views: row.views,
         mobileViews: row.mobileViews,
         desktopViews: row.desktopViews,
+        totalDurationSeconds: row.totalDurationSeconds || 0,
+        durationSessions: row.durationSessions || 0,
+        maxDurationSeconds: row.maxDurationSeconds || 0,
         lastVisitedAt: row.lastVisitedAt,
       });
     }
   }
 
-  const sortedPages = Array.from(pageAgg.values()).sort(
-    (a, b) => b.views - a.views || b.lastVisitedAt.localeCompare(a.lastVisitedAt)
-  );
+  const enrichedPages = Array.from(pageAgg.values()).map((item) => ({
+    ...item,
+    avgDurationSeconds:
+      item.durationSessions > 0 ? Math.round(item.totalDurationSeconds / item.durationSessions) : 0,
+  }));
+
+  const sortedPages = enrichedPages.sort((a, b) => {
+    if (sortBy === 'duration') {
+      return (
+        b.avgDurationSeconds - a.avgDurationSeconds ||
+        b.views - a.views ||
+        b.lastVisitedAt.localeCompare(a.lastVisitedAt)
+      );
+    }
+    return b.views - a.views || b.avgDurationSeconds - a.avgDurationSeconds || b.lastVisitedAt.localeCompare(a.lastVisitedAt);
+  });
 
   const topPages: PageAnalyticsTopPage[] = sortedPages.slice(0, limit).map((item, idx) => ({
     rank: idx + 1,
@@ -633,6 +1178,9 @@ export async function getPageAnalyticsReport(
     views: item.views,
     mobileViews: item.mobileViews,
     desktopViews: item.desktopViews,
+    avgDurationSeconds: item.avgDurationSeconds,
+    maxDurationSeconds: item.maxDurationSeconds,
+    durationSessions: item.durationSessions,
     lastVisitedAt: item.lastVisitedAt,
   }));
 
@@ -652,8 +1200,117 @@ export async function getPageAnalyticsReport(
     .sort((a, b) => b.views - a.views)
     .slice(0, 12);
 
+  // Visitor Locations breakdown (Countries + Cities)
+  const countryAgg = new Map<
+    string,
+    {
+      countryCode: string;
+      countryName: string;
+      views: number;
+      landingViews: number;
+      totalDurationSeconds: number;
+      durationSessions: number;
+      cityCounts: Map<string, number>;
+    }
+  >();
+  const cityAgg = new Map<
+    string,
+    {
+      countryCode: string;
+      countryName: string;
+      city: string;
+      views: number;
+      landingViews: number;
+      totalDurationSeconds: number;
+      durationSessions: number;
+    }
+  >();
+
+  let totalLocViews = 0;
+  for (const row of rangeLocRows) {
+    const code = (row.countryCode || 'ZZ').toUpperCase();
+    const name = row.countryName || resolveCountryNameFromIso(code);
+    totalLocViews += row.views;
+
+    const cEntry = countryAgg.get(code) || {
+      countryCode: code,
+      countryName: name,
+      views: 0,
+      landingViews: 0,
+      totalDurationSeconds: 0,
+      durationSessions: 0,
+      cityCounts: new Map<string, number>(),
+    };
+    cEntry.views += row.views;
+    cEntry.landingViews += row.landingViews || 0;
+    cEntry.totalDurationSeconds += row.totalDurationSeconds || 0;
+    cEntry.durationSessions += row.durationSessions || 0;
+    if (row.city) {
+      cEntry.cityCounts.set(row.city, (cEntry.cityCounts.get(row.city) || 0) + row.views);
+    }
+    countryAgg.set(code, cEntry);
+
+    if (row.city) {
+      const cityKey = `${code}::${row.city.toLowerCase()}`;
+      const cityEntry = cityAgg.get(cityKey) || {
+        countryCode: code,
+        countryName: name,
+        city: row.city,
+        views: 0,
+        landingViews: 0,
+        totalDurationSeconds: 0,
+        durationSessions: 0,
+      };
+      cityEntry.views += row.views;
+      cityEntry.landingViews += row.landingViews || 0;
+      cityEntry.totalDurationSeconds += row.totalDurationSeconds || 0;
+      cityEntry.durationSessions += row.durationSessions || 0;
+      cityAgg.set(cityKey, cityEntry);
+    }
+  }
+
+  const topLocations: PageAnalyticsCountryRow[] = Array.from(countryAgg.values())
+    .sort((a, b) => b.views - a.views || b.totalDurationSeconds - a.totalDurationSeconds)
+    .slice(0, 25)
+    .map((c) => ({
+      countryCode: c.countryCode,
+      countryName: c.countryName,
+      views: c.views,
+      landingViews: c.landingViews,
+      sharePct: totalLocViews > 0 ? Math.round((c.views / totalLocViews) * 100) : 0,
+      avgDurationSeconds:
+        c.durationSessions > 0 ? Math.round(c.totalDurationSeconds / c.durationSessions) : 0,
+      topCities: Array.from(c.cityCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([cityName]) => cityName),
+    }));
+
+  const topCities: PageAnalyticsCityRow[] = Array.from(cityAgg.values())
+    .sort((a, b) => b.views - a.views || b.totalDurationSeconds - a.totalDurationSeconds)
+    .slice(0, 25)
+    .map((c) => ({
+      countryCode: c.countryCode,
+      countryName: c.countryName,
+      city: c.city,
+      views: c.views,
+      landingViews: c.landingViews,
+      sharePct: totalLocViews > 0 ? Math.round((c.views / totalLocViews) * 100) : 0,
+      avgDurationSeconds:
+        c.durationSessions > 0 ? Math.round(c.totalDurationSeconds / c.durationSessions) : 0,
+    }));
+
+  const knownCountries = topLocations.filter((c) => c.countryCode !== 'ZZ');
+  const primaryCountry = knownCountries[0] || topLocations[0];
+
   const bySection = Array.from(sectionAgg.entries())
-    .map(([section, data]) => ({ section, views: data.views, pages: data.paths.size }))
+    .map(([section, data]) => ({
+      section,
+      views: data.views,
+      pages: data.paths.size,
+      avgDurationSeconds:
+        data.durationSessions > 0 ? Math.round(data.totalDurationSeconds / data.durationSessions) : 0,
+    }))
     .sort((a, b) => b.views - a.views);
 
   const byLanguage = Array.from(languageAgg.entries())
@@ -668,6 +1325,7 @@ export async function getPageAnalyticsReport(
 
   return {
     range,
+    sortBy,
     generatedAt: new Date().toISOString(),
     storageMode,
     summary: {
@@ -680,11 +1338,26 @@ export async function getPageAnalyticsReport(
       last7DaysViews,
       topLanguage: byLanguage[0]?.language || 'en',
       topReferrer: topReferrers[0]?.source || 'Direct',
+      avgDurationSeconds:
+        totalDurationSessions > 0 ? Math.round(totalDurationSeconds / totalDurationSessions) : 0,
+      landingAvgDurationSeconds:
+        landingDurationSessions > 0
+          ? Math.round(landingTotalDurationSeconds / landingDurationSessions)
+          : 0,
+      landingLongestStaySeconds,
+      landingViews,
+      totalDurationSessions,
+      topCountryCode: primaryCountry?.countryCode || 'ZZ',
+      topCountryName: primaryCountry?.countryName || 'Not detected yet',
+      topCountrySharePct: primaryCountry?.sharePct || 0,
+      uniqueCountries: knownCountries.length,
     },
     dailyTrend,
     bySection,
     byLanguage,
     topReferrers,
+    topLocations,
+    topCities,
     topPages,
     totalMatchingPages: sortedPages.length,
   };
@@ -707,6 +1380,10 @@ export function renderPageAnalyticsCsv(pages: PageAnalyticsTopPage[]): string {
     'Section',
     'Language',
     'Total Visits',
+    'Avg Time on Page',
+    'Avg Time on Page (sec)',
+    'Longest Stay (sec)',
+    'Measured Sessions',
     'Mobile Visits',
     'Desktop Visits',
     'Last Visited (UTC)',
@@ -721,9 +1398,42 @@ export function renderPageAnalyticsCsv(pages: PageAnalyticsTopPage[]): string {
         escapeCsvCell(p.section),
         escapeCsvCell(p.language.toUpperCase()),
         escapeCsvCell(p.views),
+        escapeCsvCell(formatDurationCompact(p.avgDurationSeconds)),
+        escapeCsvCell(p.avgDurationSeconds),
+        escapeCsvCell(p.maxDurationSeconds),
+        escapeCsvCell(p.durationSessions),
         escapeCsvCell(p.mobileViews),
         escapeCsvCell(p.desktopViews),
         escapeCsvCell(p.lastVisitedAt),
+      ].join(',')
+    );
+  }
+  return lines.join('\r\n');
+}
+
+export function renderLocationAnalyticsCsv(locations: PageAnalyticsCountryRow[]): string {
+  const headers = [
+    'Country Code',
+    'Country',
+    'Total Visits',
+    'Landing Page Visits',
+    'Share (%)',
+    'Avg Time on Page',
+    'Avg Time on Page (sec)',
+    'Top Cities',
+  ];
+  const lines = [headers.join(',')];
+  for (const loc of locations) {
+    lines.push(
+      [
+        escapeCsvCell(loc.countryCode),
+        escapeCsvCell(loc.countryName),
+        escapeCsvCell(loc.views),
+        escapeCsvCell(loc.landingViews),
+        escapeCsvCell(loc.sharePct),
+        escapeCsvCell(formatDurationCompact(loc.avgDurationSeconds)),
+        escapeCsvCell(loc.avgDurationSeconds),
+        escapeCsvCell(loc.topCities.join('; ')),
       ].join(',')
     );
   }

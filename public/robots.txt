@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /assets/
+Allow: /registerSW.js
 Allow: /sitemap.xml
 Disallow: /api/
 Disallow: /admin
@@ -15,7 +16,8 @@ Disallow: /tutor/dashboard
 Disallow: /auth
 Disallow: /login
 Disallow: /signup
-Disallow: /register
+Disallow: /register$
+Disallow: /register/
 Disallow: /reset-password
 Disallow: /verify-email
 Disallow: /v/
