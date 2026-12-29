@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Share, PlusSquare, CheckCircle, Smartphone } from 'lucide-react';
+import { Download, Share } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -73,9 +73,13 @@ export default function PWAInstallButton() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-fade-in">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-gray-100 text-left">
             <div className="flex items-center gap-3 mb-3">
-              <div className="p-2.5 bg-orange-100 text-orange-700 rounded-xl">
-                {isIOS ? <PlusSquare className="w-6 h-6" /> : <Smartphone className="w-6 h-6" />}
-              </div>
+              <img
+                src="/pwa-192x192.png?v=3"
+                alt="University Tutors App Icon"
+                width={48}
+                height={48}
+                className="w-12 h-12 rounded-xl border border-orange-100 shadow-xs shrink-0 object-contain bg-white"
+              />
               <div>
                 <h3 className="text-base font-bold text-gray-900">
                   {isIOS ? 'Install on iPhone & iPad' : 'Install University Tutors App'}
