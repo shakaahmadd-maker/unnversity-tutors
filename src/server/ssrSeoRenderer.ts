@@ -99,6 +99,7 @@ export interface SsrRenderParams {
     blogs: any[];
     tutors: any[];
   }>;
+  resolveMissingBlogBySlug?: (slugOrId: string, language?: string) => Promise<any | null>;
 }
 
 export interface SsrRenderResult {
@@ -997,6 +998,7 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     templateHtml,
     loadMergedPublicTutorCatalog,
     loadSitemapDatabaseRecords,
+    resolveMissingBlogBySlug,
   } = params;
   const normalizedPath = normalizePathname(reqPath);
   const lowerPath = normalizedPath.toLowerCase();
@@ -1466,13 +1468,28 @@ export async function renderSeoHtml(params: SsrRenderParams): Promise<SsrRenderR
     // Enforce strict Hybrid Anti-Duplicate Rule:
     // Only match a blog whose language matches the requested route prefix ('en' for /blog/:slug,
     // 'de'/'fr'/'ar' strictly for genuinely translated native-language articles).
-    const matchedBlog =
+    let matchedBlog =
       allBlogs.find(
         (b) => normalizeBlogLanguage(b.language) === requestedLang && matchesBlogSlugOrId(b, rawSlug)
       ) ||
       (requestedLang === 'en'
         ? DEFAULT_20_BLOGS.find((b) => matchesBlogSlugOrId(b, rawSlug))
         : undefined);
+
+    if (!matchedBlog && resolveMissingBlogBySlug) {
+      try {
+        const fetched = await resolveMissingBlogBySlug(rawSlug, requestedLang);
+        if (
+          fetched &&
+          isBlogPublished(fetched) &&
+          normalizeBlogLanguage(fetched.language) === requestedLang
+        ) {
+          matchedBlog = fetched;
+        }
+      } catch {
+        // non-fatal upstream single-blog lookup fallback
+      }
+    }
 
     if (matchedBlog) {
       const blogLang = normalizeBlogLanguage(matchedBlog.language);

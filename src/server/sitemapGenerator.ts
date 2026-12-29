@@ -23,7 +23,7 @@ import {
 
 export const SITEMAP_BASE_URL = 'https://university-tutors.com';
 export const SITEMAP_MAX_URLS_PER_FILE = 1000;
-const SITEMAP_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache
+const SITEMAP_CACHE_TTL_MS = 60 * 1000; // 60-second cache so newly published auto-blogs appear immediately in sitemaps
 const STATIC_CONTENT_LASTMOD_ISO = new Date().toISOString();
 
 export type SitemapChangeFreq =

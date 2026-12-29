@@ -1050,6 +1050,181 @@ export async function createApp(options: CreateAppOptions = {}) {
     console.warn('[AutoBlog] Notice hydrating disk-persisted blogs:', err?.message || err);
   }
 
+  // Resolve upstream backend API origin for split-container deployments where the frontend SSR
+  // container (university-tutors.com) runs without direct PostgreSQL access while the API container
+  // (api.university-tutors.com) holds the live database of auto-generated blogs and approved tutors.
+  const resolveUpstreamApiOrigin = (): string | null => {
+    if (readRuntimeEnv('DISABLE_UPSTREAM_API_SYNC') === 'true') return null;
+    const rawCandidates = [
+      readRuntimeEnv('BACKEND_API_URL'),
+      readRuntimeEnv('API_BASE_URL'),
+      readRuntimeEnv('VITE_API_BASE_URL'),
+      readRuntimeEnv('VITE_API_URL'),
+      'https://api.university-tutors.com',
+    ];
+    for (const raw of rawCandidates) {
+      const cleaned = String(raw || '').trim().replace(/\/+$/, '');
+      if (!cleaned || !/^https?:\/\//i.test(cleaned)) continue;
+      try {
+        const parsed = new URL(cleaned);
+        const host = parsed.hostname.toLowerCase();
+        if (
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          host === '0.0.0.0' ||
+          host === 'university-tutors.com' ||
+          host === 'www.university-tutors.com'
+        ) {
+          continue;
+        }
+        return parsed.origin;
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  };
+
+  const UPSTREAM_API_ORIGIN = resolveUpstreamApiOrigin();
+  const UPSTREAM_BLOGS_TTL_MS = 30_000;
+  const UPSTREAM_TUTORS_TTL_MS = 60_000;
+  let upstreamBlogsCache: { items: Array<Record<string, any>>; fetchedAt: number } = {
+    items: [],
+    fetchedAt: 0,
+  };
+  let upstreamBlogsInFlight: Promise<Array<Record<string, any>>> | null = null;
+  let upstreamTutorsCache: { items: Array<Record<string, any>>; fetchedAt: number } = {
+    items: [],
+    fetchedAt: 0,
+  };
+  let upstreamTutorsInFlight: Promise<Array<Record<string, any>>> | null = null;
+
+  const fetchJsonWithTimeout = async (url: string, timeoutMs = 4000): Promise<any | null> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          'X-SSR-Upstream-Fetch': '1',
+          'User-Agent': 'UniversityTutors-SSR-Sync/1.0',
+        },
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      return await res.json().catch(() => null);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const fetchUpstreamPublishedBlogs = async (forceRefresh = false): Promise<Array<Record<string, any>>> => {
+    if (isDbConnected() || !UPSTREAM_API_ORIGIN) return [];
+    const now = Date.now();
+    if (!forceRefresh && upstreamBlogsCache.items.length > 0 && now - upstreamBlogsCache.fetchedAt < UPSTREAM_BLOGS_TTL_MS) {
+      return upstreamBlogsCache.items;
+    }
+    if (upstreamBlogsInFlight) {
+      return upstreamBlogsInFlight;
+    }
+
+    upstreamBlogsInFlight = (async () => {
+      try {
+        const collected: Array<Record<string, any>> = [];
+        const seenIds = new Set<string>();
+        const pageSize = 200;
+        const maxPages = 10;
+
+        for (let page = 1; page <= maxPages; page++) {
+          const data = await fetchJsonWithTimeout(
+            `${UPSTREAM_API_ORIGIN}/api/blogs?limit=${pageSize}&page=${page}`,
+            4500
+          );
+          const pageRows = Array.isArray(data?.blogs) ? data.blogs : [];
+          if (pageRows.length === 0) break;
+          for (const row of pageRows) {
+            if (row && row.id && row.title && !seenIds.has(String(row.id))) {
+              seenIds.add(String(row.id));
+              collected.push(row);
+              memoryStore.setBlog(row as any);
+            }
+          }
+          const reportedTotal = Number(data?.total || 0);
+          if (pageRows.length < pageSize || (reportedTotal > 0 && collected.length >= reportedTotal)) {
+            break;
+          }
+        }
+
+        if (collected.length > 0) {
+          upstreamBlogsCache = { items: collected, fetchedAt: Date.now() };
+          return collected;
+        }
+        return upstreamBlogsCache.items;
+      } finally {
+        upstreamBlogsInFlight = null;
+      }
+    })();
+
+    return upstreamBlogsInFlight;
+  };
+
+  const fetchUpstreamSingleBlogBySlug = async (
+    slugOrId: string,
+    language?: string
+  ): Promise<Record<string, any> | null> => {
+    if (isDbConnected() || !UPSTREAM_API_ORIGIN) return null;
+    const cleanTarget = String(slugOrId || '').trim();
+    if (!cleanTarget) return null;
+    const langQuery = language ? `?language=${encodeURIComponent(language)}` : '';
+    const data = await fetchJsonWithTimeout(
+      `${UPSTREAM_API_ORIGIN}/api/blogs/${encodeURIComponent(cleanTarget)}${langQuery}`,
+      3500
+    );
+    const blog = data?.blog;
+    if (!blog || !blog.id || !blog.title || !isBlogPublished(blog)) {
+      return null;
+    }
+    memoryStore.setBlog(blog as any);
+    const existingIdx = upstreamBlogsCache.items.findIndex((b) => String(b.id) === String(blog.id));
+    if (existingIdx >= 0) {
+      upstreamBlogsCache.items[existingIdx] = blog;
+    } else {
+      upstreamBlogsCache.items = [blog, ...upstreamBlogsCache.items];
+    }
+    invalidateSitemapCache();
+    return blog;
+  };
+
+  const fetchUpstreamApprovedTutors = async (forceRefresh = false): Promise<Array<Record<string, any>>> => {
+    if (isDbConnected() || !UPSTREAM_API_ORIGIN) return [];
+    const now = Date.now();
+    if (!forceRefresh && upstreamTutorsCache.items.length > 0 && now - upstreamTutorsCache.fetchedAt < UPSTREAM_TUTORS_TTL_MS) {
+      return upstreamTutorsCache.items;
+    }
+    if (upstreamTutorsInFlight) {
+      return upstreamTutorsInFlight;
+    }
+
+    upstreamTutorsInFlight = (async () => {
+      try {
+        const data = await fetchJsonWithTimeout(`${UPSTREAM_API_ORIGIN}/api/tutors`, 4500);
+        const rows = Array.isArray(data) ? data : Array.isArray(data?.tutors) ? data.tutors : [];
+        if (rows.length > 0) {
+          upstreamTutorsCache = { items: rows, fetchedAt: Date.now() };
+          return rows;
+        }
+        return upstreamTutorsCache.items;
+      } finally {
+        upstreamTutorsInFlight = null;
+      }
+    })();
+
+    return upstreamTutorsInFlight;
+  };
+
   const verifyAndWarmLiveBlog = async (
     blog: Record<string, any>
   ): Promise<{ inSitemap: boolean; liveVerified: boolean; totalSitemapUrls?: number }> => {
@@ -1059,9 +1234,35 @@ export async function createApp(options: CreateAppOptions = {}) {
       const canonicalPath = getBlogCanonicalPath(blog as any);
       const expectedLoc = `https://university-tutors.com${canonicalPath}`;
       const inSitemap = payload.entries.some((entry) => entry.loc === expectedLoc);
+
+      // In production, also warm the public frontend SSR container immediately so its cache
+      // picks up the brand-new post on the spot before Googlebot crawls it.
+      let liveVerified = inSitemap;
+      if (NODE_ENV === 'production') {
+        try {
+          const warmController = new AbortController();
+          const warmTimer = setTimeout(() => warmController.abort(), 4000);
+          try {
+            const warmRes = await fetch(expectedLoc, {
+              method: 'GET',
+              headers: {
+                'User-Agent': 'UniversityTutors-Live-Verifier/1.0',
+                'Cache-Control': 'no-cache',
+              },
+              signal: warmController.signal,
+            });
+            liveVerified = warmRes.status === 200;
+          } finally {
+            clearTimeout(warmTimer);
+          }
+        } catch {
+          // non-fatal frontend warmup
+        }
+      }
+
       return {
         inSitemap,
-        liveVerified: inSitemap,
+        liveVerified,
         totalSitemapUrls: payload.entries.length,
       };
     } catch (err: any) {
@@ -5926,6 +6127,19 @@ export async function createApp(options: CreateAppOptions = {}) {
       } catch (dbErr) {
         console.warn('[API] Notice querying tutors table:', dbErr);
       }
+    } else {
+      // 6. Split-container frontend fallback: pull approved live tutors from upstream API
+      try {
+        const upstreamTutors = await fetchUpstreamApprovedTutors();
+        for (const ut of upstreamTutors) {
+          if (!ut || !ut.id) continue;
+          const { passwordHash: _, email: _e, phoneNumber: _p, ...safeUt } = ut;
+          tutorMap.set(ut.id, { ...(tutorMap.get(ut.id) || {}), ...safeUt, role: 'tutor' });
+          dbAndRegisteredIds.add(ut.id);
+        }
+      } catch {
+        // non-fatal upstream tutor sync
+      }
     }
 
     let preparedTutors = Array.from(tutorMap.values())
@@ -10200,11 +10414,19 @@ How would you like to begin working through this?`;
         }
       }
 
+      if (!isDbConnected() && req.headers['x-ssr-upstream-fetch'] !== '1') {
+        await fetchUpstreamPublishedBlogs();
+      }
+
       let memBlogs = memoryStore.getBlogs(category as string | undefined);
       if (memBlogs.length === 0) {
         memBlogs = memoryStore.resetDefaultBlogs();
       }
-      const visibleMemBlogs = filterRows(memBlogs.map(normalizeBlogRowForResponse));
+      const visibleMemBlogs = filterRows(memBlogs.map(normalizeBlogRowForResponse)).sort((a, b) => {
+        const ta = new Date(a.publishedAt || a.createdAt || a.updatedAt || 0).getTime() || 0;
+        const tb = new Date(b.publishedAt || b.createdAt || b.updatedAt || 0).getTime() || 0;
+        return tb - ta;
+      });
 
       return res.status(200).json({
         success: true,
@@ -10285,6 +10507,16 @@ How would you like to begin working through this?`;
         );
       if (memBlog) {
         return res.status(200).json({ blog: memBlog });
+      }
+
+      if (!isDbConnected() && req.headers['x-ssr-upstream-fetch'] !== '1') {
+        const upstreamBlog = await fetchUpstreamSingleBlogBySlug(target, requestedLang || undefined);
+        if (upstreamBlog) {
+          const normalized = normalizeBlogRowForResponse(upstreamBlog);
+          if (matchesRequested(normalized)) {
+            return res.status(200).json({ blog: normalized });
+          }
+        }
       }
 
       return res.status(404).json({ error: 'Blog post not found' });
@@ -11229,6 +11461,20 @@ How would you like to begin working through this?`;
       // non-fatal disk merge
     }
 
+    if (!dbBlogsLoaded && !isDbConnected()) {
+      try {
+        const upstreamBlogs = await fetchUpstreamPublishedBlogs();
+        for (const b of upstreamBlogs) {
+          if (b && b.id) {
+            const pub = toPublicBlogRecord(b);
+            if (pub) blogMap.set(pub.id, pub);
+          }
+        }
+      } catch {
+        // non-fatal upstream blog sync
+      }
+    }
+
     const sortedBlogs = Array.from(blogMap.values()).sort((a, b) => {
       const ta = new Date(a.publishedAt || a.createdAt || a.updatedAt || 0).getTime() || 0;
       const tb = new Date(b.publishedAt || b.createdAt || b.updatedAt || 0).getTime() || 0;
@@ -12112,6 +12358,7 @@ How would you like to begin working through this?`;
             templateHtml: transformedTemplate,
             loadMergedPublicTutorCatalog,
             loadSitemapDatabaseRecords,
+            resolveMissingBlogBySlug: fetchUpstreamSingleBlogBySlug,
           });
           res.status(rendered.statusCode);
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -12284,6 +12531,7 @@ How would you like to begin working through this?`;
             templateHtml,
             loadMergedPublicTutorCatalog,
             loadSitemapDatabaseRecords,
+            resolveMissingBlogBySlug: fetchUpstreamSingleBlogBySlug,
           });
           res.status(rendered.statusCode).setHeader('Content-Type', 'text/html; charset=utf-8');
           if (rendered.xRobotsTag) {
