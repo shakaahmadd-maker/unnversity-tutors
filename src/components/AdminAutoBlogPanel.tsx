@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   FileUp,
@@ -63,6 +64,28 @@ interface QueueItem {
   blogStatus?: AutoBlogMode | null;
 }
 
+const DEFAULT_PER_LANGUAGE_DAILY_LIMITS: Record<BlogLanguage, number> = {
+  en: 2,
+  de: 1,
+  fr: 1,
+  ar: 1,
+  es: 1,
+  it: 1,
+  pt: 1,
+  ga: 1,
+};
+
+const GROWTH_PER_LANGUAGE_DAILY_LIMITS: Record<BlogLanguage, number> = {
+  en: 3,
+  de: 2,
+  fr: 2,
+  ar: 2,
+  es: 2,
+  it: 2,
+  pt: 2,
+  ga: 2,
+};
+
 interface AutoBlogEditorialRules {
   minInternalLinks: number;
   maxInternalLinks: number;
@@ -79,6 +102,7 @@ interface AutoBlogEditorialRules {
   autoScheduleEnabled: boolean;
   scheduleIntervalMinutes: number;
   languageRotationEnabled: boolean;
+  perLanguageDailyLimits: Record<BlogLanguage, number>;
 }
 
 const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
@@ -97,6 +121,7 @@ const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
   autoScheduleEnabled: true,
   scheduleIntervalMinutes: 60,
   languageRotationEnabled: true,
+  perLanguageDailyLimits: { ...DEFAULT_PER_LANGUAGE_DAILY_LIMITS },
 };
 
 interface AutoBlogSchedulerStatus {
@@ -117,6 +142,7 @@ interface AutoBlogSettings {
   editorialRules?: AutoBlogEditorialRules;
   updatedAt: string;
   generatedToday: number;
+  generatedTodayByLanguage?: Record<BlogLanguage, number>;
   cronConfigured: boolean;
   aiImageModelConfigured: boolean;
   scheduler?: AutoBlogSchedulerStatus;
@@ -236,6 +262,21 @@ export default function AdminAutoBlogPanel({
   const [showImporter, setShowImporter] = useState(true);
   const [showCronHelper, setShowCronHelper] = useState(false);
   const [copiedCron, setCopiedCron] = useState(false);
+  const [showUrlExportPanel, setShowUrlExportPanel] = useState(false);
+  const [urlAuditSummary, setUrlAuditSummary] = useState<{
+    totalLiveUrls: number;
+    totalInSitemap: number;
+    totalDraftBlogs: number;
+    shardCount: number;
+    bySection: Record<string, number>;
+    byLanguage: Record<string, number>;
+  } | null>(null);
+  const [isLoadingUrlSummary, setIsLoadingUrlSummary] = useState(false);
+  const [isExportingUrls, setIsExportingUrls] = useState(false);
+  const [exportSection, setExportSection] = useState('ALL');
+  const [exportLanguage, setExportLanguage] = useState('ALL');
+  const [exportIncludeDrafts, setExportIncludeDrafts] = useState(true);
+  const [copiedSitemapUrl, setCopiedSitemapUrl] = useState(false);
 
   const [covers, setCovers] = useState<GraphicalBlogCover[]>([]);
   const [showCoverLibrary, setShowCoverLibrary] = useState(false);
@@ -310,6 +351,10 @@ export default function AdminAutoBlogPanel({
           setRulesDraft({
             ...DEFAULT_EDITORIAL_RULES,
             ...(data.settings.editorialRules || {}),
+            perLanguageDailyLimits: {
+              ...DEFAULT_PER_LANGUAGE_DAILY_LIMITS,
+              ...(data.settings.editorialRules?.perLanguageDailyLimits || {}),
+            },
           });
         }
       }
@@ -589,12 +634,21 @@ export default function AdminAutoBlogPanel({
       Math.min(2500, Math.round(Number(candidate.targetWordCount) || 1300))
     );
 
+    const normalizedPerLang = {} as Record<BlogLanguage, number>;
+    for (const lang of SUPPORTED_BLOG_LANGUAGES) {
+      const val = Number(candidate.perLanguageDailyLimits?.[lang]);
+      normalizedPerLang[lang] = Number.isFinite(val)
+        ? Math.max(0, Math.min(15, Math.round(val)))
+        : DEFAULT_PER_LANGUAGE_DAILY_LIMITS[lang];
+    }
+
     const payload: AutoBlogEditorialRules = {
       ...candidate,
       minInternalLinks: minLinks,
       maxInternalLinks: maxLinks,
       targetWordCount,
       customInstructions: candidate.customInstructions.trim().slice(0, 1200),
+      perLanguageDailyLimits: normalizedPerLang,
     };
 
     setIsSavingSettings(true);
@@ -612,11 +666,15 @@ export default function AdminAutoBlogPanel({
         setRulesDraft({
           ...DEFAULT_EDITORIAL_RULES,
           ...(data.settings.editorialRules || payload),
+          perLanguageDailyLimits: {
+            ...DEFAULT_PER_LANGUAGE_DAILY_LIMITS,
+            ...(data.settings.editorialRules?.perLanguageDailyLimits || normalizedPerLang),
+          },
         });
       }
       setBanner({
         type: 'success',
-        text: `Editorial & internal linking rules saved (${minLinks}–${maxLinks} verified site links, ~${targetWordCount} words, Blog Studio formatting).`,
+        text: `Editorial, linking & per-language campaign daily limits saved (${minLinks}–${maxLinks} verified site links, ~${targetWordCount} words).`,
       });
     } catch (err: any) {
       setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
@@ -792,6 +850,85 @@ export default function AdminAutoBlogPanel({
     }
   };
 
+  const loadLiveUrlSummary = useCallback(async () => {
+    setIsLoadingUrlSummary(true);
+    try {
+      const res = await apiFetch('/api/admin/seo/live-urls', {
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.summary) {
+        setUrlAuditSummary(data.summary);
+      }
+    } catch {
+      // non-fatal preview load
+    } finally {
+      setIsLoadingUrlSummary(false);
+    }
+  }, []);
+
+  const handleToggleUrlExportPanel = () => {
+    setShowUrlExportPanel((prev) => {
+      const next = !prev;
+      if (next && !urlAuditSummary) {
+        void loadLiveUrlSummary();
+      }
+      return next;
+    });
+  };
+
+  const handleDownloadLiveUrlsCsv = async () => {
+    setIsExportingUrls(true);
+    setBanner(null);
+    try {
+      const params = new URLSearchParams({
+        section: exportSection,
+        language: exportLanguage,
+        includeDrafts: String(exportIncludeDrafts),
+      });
+      const res = await apiFetch(`/api/admin/seo/live-urls/export?${params.toString()}`, {
+        credentials: 'include',
+        timeoutMs: 30_000,
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson?.error || `HTTP ${res.status} exporting live URLs`);
+      }
+      const csvTextOut = await res.text();
+      const rowCount = res.headers.get('X-Export-Row-Count');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const filename = `university-tutors-live-urls-${exportSection.toLowerCase()}-${exportLanguage.toLowerCase()}-${dateStr}.csv`;
+      const blob = new Blob([csvTextOut], { type: 'text/csv;charset=utf-8;' });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+
+      setBanner({
+        type: 'success',
+        text: `Downloaded ${filename}${rowCount ? ` (${Number(rowCount).toLocaleString()} URLs)` : ''}. Open in Google Sheets or Excel to compare with Google Search Console.`,
+      });
+    } catch (err: any) {
+      setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
+    } finally {
+      setIsExportingUrls(false);
+    }
+  };
+
+  const handleCopySitemapUrl = async () => {
+    try {
+      await navigator.clipboard.writeText('https://university-tutors.com/sitemap.xml');
+      setCopiedSitemapUrl(true);
+      setTimeout(() => setCopiedSitemapUrl(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   return (
     <div className="space-y-5 text-left" id="admin-auto-blog-workspace">
       {/* Top Navy Brand Header & Global Controls */}
@@ -863,6 +1000,19 @@ export default function AdminAutoBlogPanel({
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#F97316]" />
               <span>Writing &amp; Link Rules</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleUrlExportPanel}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                showUrlExportPanel
+                  ? 'bg-[#F97316]/20 border-[#F97316] text-orange-200'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+            >
+              <Download className="w-3.5 h-3.5 text-[#F97316]" />
+              <span>Export Live URLs (CSV)</span>
             </button>
 
             <button
@@ -1139,6 +1289,146 @@ export default function AdminAutoBlogPanel({
         </div>
       )}
 
+      {/* Collapsible Live URLs CSV Export Panel (Search Console Audit) */}
+      {showUrlExportPanel && (
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/80">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Download className="w-4 h-4 text-[#F97316]" />
+                <h3 className="text-sm font-bold text-[#1B2432]">
+                  Export Live URLs for Google Search Console Audit (CSV)
+                </h3>
+                {urlAuditSummary && (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
+                    {urlAuditSummary.totalLiveUrls.toLocaleString()} Live URLs • {urlAuditSummary.shardCount} Sitemap Shards
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-600">
+                Download every live route directly from your sitemap engine + database (with section, language, status, sitemap shard, and last-modified date).
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopySitemapUrl()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-[#F97316] text-xs font-semibold text-[#1B2432] cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 text-[#F97316]" />
+                <span>{copiedSitemapUrl ? 'Copied sitemap.xml!' : 'Copy sitemap.xml URL'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadLiveUrlSummary()}
+                disabled={isLoadingUrlSummary}
+                className="p-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-slate-600 cursor-pointer"
+                title="Refresh live URL counts"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingUrlSummary ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-4 text-xs">
+            {isLoadingUrlSummary && !urlAuditSummary ? (
+              <div className="py-4 text-center text-slate-500 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
+                <span>Counting live routes &amp; sitemap URLs...</span>
+              </div>
+            ) : (
+              urlAuditSummary && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {Object.entries(urlAuditSummary.bySection).map(([sec, count]) => (
+                    <span
+                      key={sec}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                    >
+                      <span>{sec}:</span>
+                      <strong className="text-[#1B2432]">{count.toLocaleString()}</strong>
+                    </span>
+                  ))}
+                  {urlAuditSummary.totalDraftBlogs > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-[11px]">
+                      <span>Draft Blogs (Excluded from Sitemap):</span>
+                      <strong>{urlAuditSummary.totalDraftBlogs}</strong>
+                    </span>
+                  )}
+                </div>
+              )
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <div>
+                <label htmlFor="seo-export-section" className="block font-bold text-[#1B2432] mb-1">
+                  URL Section
+                </label>
+                <select
+                  id="seo-export-section"
+                  value={exportSection}
+                  onChange={(e) => setExportSection(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                >
+                  <option value="ALL">All Live URLs (Full Site)</option>
+                  <option value="Blog">Blog Posts Only</option>
+                  <option value="ServicesAndGuides">Services &amp; SEO Guides</option>
+                  <option value="Tool">Free Student Tools</option>
+                  <option value="University">Universities &amp; Courses</option>
+                  <option value="Country">Country Tutoring Pages</option>
+                  <option value="Tutor">Public Tutor Profiles</option>
+                  <option value="Landing">Core Landing Pages</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="seo-export-language" className="block font-bold text-[#1B2432] mb-1">
+                  Language Filter
+                </label>
+                <select
+                  id="seo-export-language"
+                  value={exportLanguage}
+                  onChange={(e) => setExportLanguage(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                >
+                  <option value="ALL">All Languages</option>
+                  {SUPPORTED_BLOG_LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {BLOG_LANGUAGE_META[lang].flag} {BLOG_LANGUAGE_META[lang].nativeLabel} ({lang.toUpperCase()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 py-2 cursor-pointer text-slate-700 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={exportIncludeDrafts}
+                  onChange={(e) => setExportIncludeDrafts(e.target.checked)}
+                  className="accent-[#F97316] rounded"
+                />
+                <span>Include Draft Blogs (flagged NO in sitemap)</span>
+              </label>
+
+              <div>
+                <button
+                  type="button"
+                  disabled={isExportingUrls}
+                  onClick={() => void handleDownloadLiveUrlsCsv()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#F97316] hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                >
+                  {isExportingUrls ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isExportingUrls ? 'Exporting CSV...' : 'Download Live URLs CSV'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Collapsible Cron Helper Panel */}
       {showCronHelper && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
@@ -1358,6 +1648,10 @@ export default function AdminAutoBlogPanel({
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[11px] font-semibold text-slate-700">
                     ~{activeRules.targetWordCount.toLocaleString()} words
                   </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+                    <Globe className="w-3 h-3" />
+                    Per-campaign daily caps
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-600">
                   Matches Blog Studio layout (lead hook, numbered H2/H3 sections, bold lead-in bullets
@@ -1570,6 +1864,121 @@ export default function AdminAutoBlogPanel({
                         <span>Related Published Blog Posts (<code className="text-[10px]">/blog/*</code>)</span>
                       </label>
                     </div>
+                  </div>
+                </div>
+
+                {/* Per-Language Campaign Daily Limits (Warm-Up / Growth Control) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-[#1B2432] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-[#F97316]" />
+                        <span>Per-Language Campaign Daily Limits (Articles / Day)</span>
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Control how many articles each language campaign can publish per day (set <strong className="text-slate-700">0</strong> to pause a language). Combined total is also capped by your global Daily Limit ({settings.dailyPostLimit}/day).
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRulesDraft((prev) => ({
+                            ...prev,
+                            perLanguageDailyLimits: { ...DEFAULT_PER_LANGUAGE_DAILY_LIMITS },
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                        title="Recommended Weeks 1–3 SEO warm-up: EN 2/day, other languages 1/day"
+                      >
+                        Warm-Up Safe (1/lang)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRulesDraft((prev) => ({
+                            ...prev,
+                            perLanguageDailyLimits: { ...GROWTH_PER_LANGUAGE_DAILY_LIMITS },
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-800 text-[11px] font-bold cursor-pointer"
+                        title="Steady growth after indexing: EN 3/day, other languages 2/day"
+                      >
+                        Growth Pace (2/lang)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {SUPPORTED_BLOG_LANGUAGES.map((lang) => {
+                      const meta = BLOG_LANGUAGE_META[lang];
+                      const cap =
+                        rulesDraft.perLanguageDailyLimits?.[lang] ??
+                        DEFAULT_PER_LANGUAGE_DAILY_LIMITS[lang];
+                      const todayCount = settings.generatedTodayByLanguage?.[lang] || 0;
+                      const isPaused = cap === 0;
+                      return (
+                        <div
+                          key={lang}
+                          className={`rounded-lg border p-2.5 space-y-1.5 ${
+                            isPaused
+                              ? 'bg-slate-100/80 border-slate-200 opacity-75'
+                              : 'bg-white border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-[#1B2432] text-[11px] truncate">
+                              {meta.flag} {lang.toUpperCase()} · {meta.nativeLabel}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                isPaused
+                                  ? 'bg-slate-200 text-slate-600'
+                                  : todayCount >= cap
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {isPaused ? 'Paused' : `${todayCount}/${cap}`}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-[10px] font-mono text-slate-400 truncate">
+                              {meta.urlPrefix}/
+                            </span>
+                            <select
+                              aria-label={`${meta.label} daily limit`}
+                              value={cap}
+                              onChange={(e) => {
+                                const nextVal = Math.max(
+                                  0,
+                                  Math.min(15, parseInt(e.target.value, 10) || 0)
+                                );
+                                setRulesDraft((prev) => ({
+                                  ...prev,
+                                  perLanguageDailyLimits: {
+                                    ...DEFAULT_PER_LANGUAGE_DAILY_LIMITS,
+                                    ...(prev.perLanguageDailyLimits || {}),
+                                    [lang]: nextVal,
+                                  },
+                                }));
+                              }}
+                              className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 font-bold text-[#1B2432] text-[11px] focus:outline-none focus:border-[#F97316]"
+                            >
+                              <option value={0}>0 (Paused)</option>
+                              <option value={1}>1 / day</option>
+                              <option value={2}>2 / day</option>
+                              <option value={3}>3 / day</option>
+                              <option value={4}>4 / day</option>
+                              <option value={5}>5 / day</option>
+                              <option value={8}>8 / day</option>
+                              <option value={10}>10 / day</option>
+                              <option value={15}>15 / day</option>
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 

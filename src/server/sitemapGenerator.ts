@@ -580,3 +580,239 @@ export async function getOrBuildSitemapPayload(
 
   return cachedSitemap;
 }
+
+export type LiveUrlAuditSection =
+  | 'Landing'
+  | 'Service'
+  | 'SEO Guide'
+  | 'Tool'
+  | 'University'
+  | 'Country'
+  | 'Tutor'
+  | 'Blog'
+  | 'Legal';
+
+export interface LiveUrlAuditRecord {
+  url: string;
+  path: string;
+  section: LiveUrlAuditSection;
+  language: string;
+  status: 'PUBLISHED' | 'DRAFT';
+  inSitemap: 'YES' | 'NO';
+  sitemapShard: string;
+  lastModified: string;
+  title: string;
+}
+
+export interface LiveUrlAuditSummary {
+  totalLiveUrls: number;
+  totalInSitemap: number;
+  totalDraftBlogs: number;
+  shardCount: number;
+  bySection: Record<string, number>;
+  byLanguage: Record<string, number>;
+}
+
+const LEGAL_PATHS = new Set(['/privacy', '/terms', '/google-disclosure', '/data-deletion']);
+const CSV_KEYWORD_PATH_SET = new Set(
+  CSV_KEYWORD_PAGES.map((p) => String(p?.path || '').trim().toLowerCase()).filter(Boolean)
+);
+
+export function classifyLiveUrl(routePath: string): { section: LiveUrlAuditSection; language: string } {
+  const clean = ('/' + String(routePath || '').replace(/^\/+/, '')).replace(/\/+$/, '') || '/';
+  const lower = clean.toLowerCase();
+
+  const nativeBlogMatch = lower.match(/^\/(de|fr|ar|es|it|pt|ga)\/blog\/[^/]+$/);
+  if (nativeBlogMatch) {
+    return { section: 'Blog', language: nativeBlogMatch[1] };
+  }
+  if (lower.startsWith('/blog/')) {
+    return { section: 'Blog', language: 'en' };
+  }
+  if (lower === '/blog') {
+    return { section: 'Landing', language: 'en' };
+  }
+  const nativeServiceMatch = lower.match(/^\/(de|fr|ar|es|it)\/services(?:\/[^/]+)?$/);
+  if (nativeServiceMatch) {
+    return { section: 'Service', language: nativeServiceMatch[1] };
+  }
+  if (lower === '/de/online-nachhilfe') return { section: 'Landing', language: 'de' };
+  if (lower === '/fr/soutien-universitaire') return { section: 'Landing', language: 'fr' };
+  if (lower === '/ar/online-tutoring') return { section: 'Landing', language: 'ar' };
+
+  if (lower.startsWith('/tutor/')) return { section: 'Tutor', language: 'en' };
+  if (lower.startsWith('/tools/') || lower === '/tools') return { section: 'Tool', language: 'en' };
+  if (lower.startsWith('/myuniversity')) return { section: 'University', language: 'en' };
+  if (lower.startsWith('/online-tutoring-')) return { section: 'Country', language: 'en' };
+  if (LEGAL_PATHS.has(lower)) return { section: 'Legal', language: 'en' };
+  if (CSV_KEYWORD_PATH_SET.has(lower)) return { section: 'SEO Guide', language: 'en' };
+  if (
+    lower === '/services' ||
+    lower.startsWith('/services/') ||
+    lower.endsWith('-tutoring') ||
+    lower.endsWith('-help') ||
+    lower.endsWith('-tutors')
+  ) {
+    return { section: 'Service', language: 'en' };
+  }
+  return { section: 'Landing', language: 'en' };
+}
+
+export function buildLiveUrlAuditInventory(params: {
+  blogs: SitemapBlogInput[];
+  draftBlogs?: SitemapBlogInput[];
+  tutors: SitemapTutorInput[];
+}): {
+  records: LiveUrlAuditRecord[];
+  summary: LiveUrlAuditSummary;
+} {
+  const entries = buildAllSitemapEntries({
+    blogs: params.blogs,
+    tutors: params.tutors,
+  });
+  const shardCount = Math.max(1, Math.ceil(entries.length / SITEMAP_MAX_URLS_PER_FILE));
+  const usesShards = entries.length > SITEMAP_MAX_URLS_PER_FILE;
+
+  // Build lookup from canonical blog URL -> title so blog rows carry readable titles
+  const blogTitleByLoc = new Map<string, string>();
+  const usedBlogKeys = new Set<string>();
+  for (const blog of params.blogs) {
+    if (!blog || !blog.id || !blog.title) continue;
+    if (blog.isPublished === false) continue;
+    if (
+      blog.status &&
+      ['draft', 'archived', 'deleted', 'unpublished'].includes(String(blog.status).toLowerCase())
+    ) {
+      continue;
+    }
+    const lang = normalizeBlogLanguage(blog.language);
+    let slug = getBlogCanonicalSlug(blog);
+    let dedupeKey = `${lang}:${slug}`;
+    if (usedBlogKeys.has(dedupeKey)) {
+      slug = `${slug}-${String(blog.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
+      dedupeKey = `${lang}:${slug}`;
+    }
+    usedBlogKeys.add(dedupeKey);
+    const blogPath =
+      lang === 'en' ? `/blog/${encodeURIComponent(slug)}` : `/${lang}/blog/${encodeURIComponent(slug)}`;
+    const loc = toCanonicalLoc(blogPath);
+    if (loc) blogTitleByLoc.set(loc, String(blog.title || '').trim());
+  }
+
+  const records: LiveUrlAuditRecord[] = [];
+  const bySection: Record<string, number> = {};
+  const byLanguage: Record<string, number> = {};
+
+  entries.forEach((entry, index) => {
+    let routePath = '/';
+    try {
+      routePath = new URL(entry.loc).pathname || '/';
+    } catch {
+      routePath = '/';
+    }
+    const { section, language } = classifyLiveUrl(routePath);
+    const shardName = usesShards
+      ? `sitemap-${Math.floor(index / SITEMAP_MAX_URLS_PER_FILE) + 1}.xml`
+      : 'sitemap.xml';
+
+    records.push({
+      url: entry.loc,
+      path: routePath,
+      section,
+      language,
+      status: 'PUBLISHED',
+      inSitemap: 'YES',
+      sitemapShard: shardName,
+      lastModified: entry.lastmod || STATIC_CONTENT_LASTMOD_ISO,
+      title: blogTitleByLoc.get(entry.loc) || '',
+    });
+
+    bySection[section] = (bySection[section] || 0) + 1;
+    byLanguage[language] = (byLanguage[language] || 0) + 1;
+  });
+
+  // Append DRAFT blog rows (flagged as DRAFT / inSitemap = NO) for complete audit visibility
+  let totalDraftBlogs = 0;
+  const seenDraftUrls = new Set<string>();
+  for (const draft of params.draftBlogs || []) {
+    if (!draft || !draft.id || !draft.title) continue;
+    const lang = normalizeBlogLanguage(draft.language);
+    const slug = getBlogCanonicalSlug(draft);
+    const blogPath =
+      lang === 'en' ? `/blog/${encodeURIComponent(slug)}` : `/${lang}/blog/${encodeURIComponent(slug)}`;
+    const fullUrl = `${SITEMAP_BASE_URL}${blogPath}`;
+    if (seenDraftUrls.has(fullUrl)) continue;
+    seenDraftUrls.add(fullUrl);
+    totalDraftBlogs += 1;
+
+    records.push({
+      url: fullUrl,
+      path: blogPath,
+      section: 'Blog',
+      language: lang,
+      status: 'DRAFT',
+      inSitemap: 'NO',
+      sitemapShard: 'none',
+      lastModified:
+        formatW3CDate(draft.updatedAt || draft.publishedAt || draft.createdAt) ||
+        STATIC_CONTENT_LASTMOD_ISO,
+      title: String(draft.title || '').trim(),
+    });
+  }
+
+  return {
+    records,
+    summary: {
+      totalLiveUrls: entries.length,
+      totalInSitemap: entries.length,
+      totalDraftBlogs,
+      shardCount,
+      bySection,
+      byLanguage,
+    },
+  };
+}
+
+function escapeCsvCell(raw: unknown): string {
+  let str = String(raw ?? '').replace(/\r?\n/g, ' ').trim();
+  // Neutralize CSV formula injection in Excel / Google Sheets
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function renderLiveUrlAuditCsv(records: LiveUrlAuditRecord[]): string {
+  const header = [
+    'url',
+    'path',
+    'section',
+    'language',
+    'status',
+    'inSitemap',
+    'sitemapShard',
+    'lastModified',
+    'title',
+  ].join(',');
+
+  const rows = records.map((r) =>
+    [
+      escapeCsvCell(r.url),
+      escapeCsvCell(r.path),
+      escapeCsvCell(r.section),
+      escapeCsvCell(r.language),
+      escapeCsvCell(r.status),
+      escapeCsvCell(r.inSitemap),
+      escapeCsvCell(r.sitemapShard),
+      escapeCsvCell(r.lastModified),
+      escapeCsvCell(r.title),
+    ].join(',')
+  );
+
+  // Prefix UTF-8 BOM so Excel displays Arabic/Spanish/German/Irish titles cleanly
+  return `\uFEFF${header}\n${rows.join('\n')}\n`;
+}
+

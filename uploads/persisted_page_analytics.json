@@ -1,0 +1,25 @@
+{
+  "pages": {
+    "2026-12-29::/services/assignment-guidance": {
+      "id": "2026-12-29::/services/assignment-guidance",
+      "dateKey": "2026-12-29",
+      "path": "/services/assignment-guidance",
+      "section": "Service",
+      "language": "en",
+      "views": 1,
+      "mobileViews": 0,
+      "desktopViews": 1,
+      "lastVisitedAt": "2026-12-29T14:26:38.136Z"
+    }
+  },
+  "referrers": {
+    "2026-12-29::Google Search": {
+      "id": "2026-12-29::Google Search",
+      "dateKey": "2026-12-29",
+      "source": "Google Search",
+      "views": 1,
+      "lastVisitedAt": "2026-12-29T14:26:38.136Z"
+    }
+  },
+  "updatedAt": "2026-12-29T14:26:38.136Z"
+}

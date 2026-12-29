@@ -60,6 +60,17 @@ export interface BlogKeywordQueueItem {
   blogStatus?: AutoBlogMode | null;
 }
 
+export const DEFAULT_PER_LANGUAGE_DAILY_LIMITS: Record<BlogLanguage, number> = {
+  en: 2,
+  de: 1,
+  fr: 1,
+  ar: 1,
+  es: 1,
+  it: 1,
+  pt: 1,
+  ga: 1,
+};
+
 export interface AutoBlogEditorialRules {
   minInternalLinks: number;
   maxInternalLinks: number;
@@ -76,6 +87,7 @@ export interface AutoBlogEditorialRules {
   autoScheduleEnabled: boolean;
   scheduleIntervalMinutes: number;
   languageRotationEnabled: boolean;
+  perLanguageDailyLimits: Record<BlogLanguage, number>;
 }
 
 export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
@@ -94,6 +106,7 @@ export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
   autoScheduleEnabled: true,
   scheduleIntervalMinutes: 60,
   languageRotationEnabled: true,
+  perLanguageDailyLimits: { ...DEFAULT_PER_LANGUAGE_DAILY_LIMITS },
 };
 
 export interface AutoBlogSchedulerStatus {
@@ -114,6 +127,7 @@ export interface AutoBlogSettingsRecord {
   editorialRules: AutoBlogEditorialRules;
   updatedAt: string;
   generatedToday: number;
+  generatedTodayByLanguage: Record<BlogLanguage, number>;
   cronConfigured: boolean;
   aiImageModelConfigured: boolean;
   scheduler: AutoBlogSchedulerStatus;
@@ -273,6 +287,20 @@ export function normalizeEditorialRules(raw?: unknown): AutoBlogEditorialRules {
     1440
   );
 
+  const rawPerLang =
+    obj.perLanguageDailyLimits && typeof obj.perLanguageDailyLimits === 'object'
+      ? (obj.perLanguageDailyLimits as Record<string, unknown>)
+      : {};
+  const perLanguageDailyLimits = {} as Record<BlogLanguage, number>;
+  for (const lang of SUPPORTED_BLOG_LANGUAGES) {
+    perLanguageDailyLimits[lang] = parseIntClamped(
+      rawPerLang[lang],
+      DEFAULT_PER_LANGUAGE_DAILY_LIMITS[lang],
+      0,
+      15
+    );
+  }
+
   return {
     minInternalLinks: minLinks,
     maxInternalLinks: maxLinks,
@@ -292,6 +320,7 @@ export function normalizeEditorialRules(raw?: unknown): AutoBlogEditorialRules {
       obj.languageRotationEnabled,
       DEFAULT_EDITORIAL_RULES.languageRotationEnabled
     ),
+    perLanguageDailyLimits,
   };
 }
 
@@ -602,8 +631,27 @@ function getTodayUtcPrefix(): string {
   return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 }
 
-async function countGeneratedToday(uploadsDir: string): Promise<number> {
+function createEmptyLanguageCounts(): Record<BlogLanguage, number> {
+  return {
+    en: 0,
+    de: 0,
+    fr: 0,
+    ar: 0,
+    es: 0,
+    it: 0,
+    pt: 0,
+    ga: 0,
+  };
+}
+
+async function countGeneratedTodayStats(uploadsDir: string): Promise<{
+  total: number;
+  byLanguage: Record<BlogLanguage, number>;
+}> {
   const todayPrefix = getTodayUtcPrefix();
+  const byLanguage = createEmptyLanguageCounts();
+  let total = 0;
+
   if (isDbConnected() && db) {
     try {
       const rows = await withDbTimeout(
@@ -611,33 +659,48 @@ async function countGeneratedToday(uploadsDir: string): Promise<number> {
           .select({
             status: blogKeywordQueue.status,
             blogPostId: blogKeywordQueue.blogPostId,
+            language: blogKeywordQueue.language,
             updatedAt: blogKeywordQueue.updatedAt,
           })
           .from(blogKeywordQueue),
         8000,
         'Count auto-blog generated today'
       );
-      return rows.filter(
-        (r) =>
+      for (const r of rows) {
+        if (
           Boolean(r.blogPostId) &&
           (r.status === 'PUBLISHED' || r.status === 'DRAFT_READY') &&
           String(r.updatedAt || '').startsWith(todayPrefix)
-      ).length;
+        ) {
+          total += 1;
+          const lang = normalizeBlogLanguage(r.language);
+          byLanguage[lang] = (byLanguage[lang] || 0) + 1;
+        }
+      }
+      return { total, byLanguage };
     } catch (err: any) {
       console.warn('[AutoBlog] Notice counting today rows in DB:', err?.message || err);
     }
   }
   const fallback = readFallbackStore(uploadsDir);
-  return fallback.queue.filter(
-    (r) =>
+  for (const r of fallback.queue) {
+    if (
       Boolean(r.blogPostId) &&
       (r.status === 'PUBLISHED' || r.status === 'DRAFT_READY') &&
       String(r.updatedAt || '').startsWith(todayPrefix)
-  ).length;
+    ) {
+      total += 1;
+      const lang = normalizeBlogLanguage((r as any).language);
+      byLanguage[lang] = (byLanguage[lang] || 0) + 1;
+    }
+  }
+  return { total, byLanguage };
 }
 
 export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogSettingsRecord> {
-  const generatedToday = await countGeneratedToday(uploadsDir);
+  const todayStats = await countGeneratedTodayStats(uploadsDir);
+  const generatedToday = todayStats.total;
+  const generatedTodayByLanguage = todayStats.byLanguage;
   const cronConfigured = Boolean((process.env.CRON_SECRET || '').trim());
   // Paid AI cover image generation is disabled; auto-blog uses the $0 graphical cover library.
   const aiImageModelConfigured = false;
@@ -657,6 +720,7 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
           editorialRules: rules,
           updatedAt: rows[0].updatedAt,
           generatedToday,
+          generatedTodayByLanguage,
           cronConfigured,
           aiImageModelConfigured,
           scheduler: buildSchedulerStatusSnapshot(rules),
@@ -671,13 +735,14 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
         updatedAt: now,
       };
       await db.insert(autoBlogSettings).values(defaults).onConflictDoNothing();
-      const defaultRules = { ...DEFAULT_EDITORIAL_RULES };
+      const defaultRules = normalizeEditorialRules(DEFAULT_EDITORIAL_RULES);
       return {
         autoBlogMode: defaults.autoBlogMode,
         dailyPostLimit: defaults.dailyPostLimit,
         editorialRules: defaultRules,
         updatedAt: defaults.updatedAt,
         generatedToday,
+        generatedTodayByLanguage,
         cronConfigured,
         aiImageModelConfigured,
         scheduler: buildSchedulerStatusSnapshot(defaultRules),
@@ -695,6 +760,7 @@ export async function getAutoBlogSettings(uploadsDir: string): Promise<AutoBlogS
     editorialRules: fallbackRules,
     updatedAt: fallback.settings.updatedAt,
     generatedToday,
+    generatedTodayByLanguage,
     cronConfigured,
     aiImageModelConfigured,
     scheduler: buildSchedulerStatusSnapshot(fallbackRules),
@@ -767,16 +833,16 @@ export async function updateAutoBlogSettings(
   };
   writeFallbackStore(uploadsDir, fallback);
 
-  // If the admin raised the daily limit above today's count (or re-enabled auto-schedule),
-  // clear any stale "Daily limit reached" status immediately so the UI & scheduler resume cleanly.
+  // If the admin raised the daily limit or campaign caps above today's count (or re-enabled auto-schedule),
+  // clear any stale "limit reached" status immediately so the UI & scheduler resume cleanly.
   if (
     nextRules.autoScheduleEnabled &&
     !schedulerState.runningNow &&
     current.generatedToday < nextLimit &&
-    (schedulerState.lastStatus === 'skipped' || /daily limit reached/i.test(schedulerState.lastMessage))
+    (schedulerState.lastStatus === 'skipped' || /limit reached/i.test(schedulerState.lastMessage))
   ) {
     schedulerState.lastStatus = 'idle';
-    schedulerState.lastMessage = `Daily limit updated (${current.generatedToday}/${nextLimit}) — ready for next scheduled run.`;
+    schedulerState.lastMessage = `Campaign limits updated (${current.generatedToday}/${nextLimit} today) — ready for next scheduled run.`;
     schedulerState.nextPlannedAtMs = Date.now() + 60_000;
   }
 
@@ -2426,8 +2492,9 @@ function pickBalancedNextPending<T extends { language?: string | null; priority:
 async function lockNextPendingQueueItem(
   uploadsDir: string,
   specificQueueId?: string,
-  languageRotationEnabled = true
-): Promise<BlogKeywordQueueItem | null> {
+  languageRotationEnabled = true,
+  eligibleLanguages?: Set<BlogLanguage> | null
+): Promise<{ item: BlogKeywordQueueItem | null; skippedByLanguageCap: boolean }> {
   const now = new Date().toISOString();
   const staleCutoffIso = new Date(Date.now() - STALE_GENERATING_MS).toISOString();
 
@@ -2449,6 +2516,7 @@ async function lockNextPendingQueueItem(
       );
 
       let target: any | null = null;
+      let skippedByLanguageCap = false;
       if (specificQueueId) {
         const candidates = await withDbTimeout(
           db
@@ -2467,12 +2535,18 @@ async function lockNextPendingQueueItem(
             .from(blogKeywordQueue)
             .where(eq(blogKeywordQueue.status, 'PENDING'))
             .orderBy(desc(blogKeywordQueue.priority), asc(blogKeywordQueue.createdAt))
-            .limit(100),
+            .limit(150),
           8000,
           'Select PENDING keyword rows'
         );
+        const filteredPending = eligibleLanguages
+          ? pendingRows.filter((row) => eligibleLanguages.has(normalizeBlogLanguage(row.language)))
+          : pendingRows;
+        if (pendingRows.length > 0 && filteredPending.length === 0) {
+          skippedByLanguageCap = true;
+        }
         let lastLang: BlogLanguage | null = null;
-        if (languageRotationEnabled && pendingRows.length > 1) {
+        if (languageRotationEnabled && filteredPending.length > 1) {
           const recentDone = await withDbTimeout(
             db
               .select({ language: blogKeywordQueue.language, status: blogKeywordQueue.status })
@@ -2489,10 +2563,10 @@ async function lockNextPendingQueueItem(
             lastLang = normalizeBlogLanguage(lastGenerated.language);
           }
         }
-        target = pickBalancedNextPending(pendingRows, lastLang, languageRotationEnabled);
+        target = pickBalancedNextPending(filteredPending, lastLang, languageRotationEnabled);
       }
 
-      if (!target) return null;
+      if (!target) return { item: null, skippedByLanguageCap };
       if (target.status === 'GENERATING') {
         throw new Error('Selected keyword row is already generating.');
       }
@@ -2507,25 +2581,28 @@ async function lockNextPendingQueueItem(
         8000,
         'Lock keyword row to GENERATING'
       );
-      if (locked.length === 0) return null;
+      if (locked.length === 0) return { item: null, skippedByLanguageCap: false };
       const r = locked[0];
       return {
-        id: r.id,
-        focusKeyword: r.focusKeyword,
-        shortTail: r.shortTail,
-        longTail: r.longTail,
-        semanticLsi: r.semanticLsi,
-        clusterName: r.clusterName,
-        language: normalizeBlogLanguage((r as any).language),
-        targetCountry: (r as any).targetCountry || null,
-        targetServiceUrl: r.targetServiceUrl,
-        priority: r.priority,
-        status: 'GENERATING',
-        blogPostId: r.blogPostId,
-        imagePrompt: r.imagePrompt,
-        errorLog: null,
-        createdAt: r.createdAt,
-        updatedAt: r.updatedAt,
+        skippedByLanguageCap: false,
+        item: {
+          id: r.id,
+          focusKeyword: r.focusKeyword,
+          shortTail: r.shortTail,
+          longTail: r.longTail,
+          semanticLsi: r.semanticLsi,
+          clusterName: r.clusterName,
+          language: normalizeBlogLanguage((r as any).language),
+          targetCountry: (r as any).targetCountry || null,
+          targetServiceUrl: r.targetServiceUrl,
+          priority: r.priority,
+          status: 'GENERATING',
+          blogPostId: r.blogPostId,
+          imagePrompt: r.imagePrompt,
+          errorLog: null,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt,
+        },
       };
     } catch (err: any) {
       if (err?.message?.includes('already generating')) throw err;
@@ -2542,20 +2619,27 @@ async function lockNextPendingQueueItem(
     }
   }
   let chosen: BlogKeywordQueueItem | null = null;
+  let skippedByLanguageCap = false;
   if (specificQueueId) {
     chosen = fallback.queue.find((r) => r.id === specificQueueId) || null;
   } else {
     const pendingSorted = fallback.queue
       .filter((r) => r.status === 'PENDING')
       .sort((a, b) => b.priority - a.priority || a.createdAt.localeCompare(b.createdAt));
+    const filteredPending = eligibleLanguages
+      ? pendingSorted.filter((row) => eligibleLanguages.has(normalizeBlogLanguage((row as any).language)))
+      : pendingSorted;
+    if (pendingSorted.length > 0 && filteredPending.length === 0) {
+      skippedByLanguageCap = true;
+    }
     const lastGenerated = [...fallback.queue]
       .filter((r) => r.status === 'PUBLISHED' || r.status === 'DRAFT_READY')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     const lastLang = lastGenerated ? normalizeBlogLanguage((lastGenerated as any).language) : null;
-    chosen = pickBalancedNextPending(pendingSorted, lastLang, languageRotationEnabled);
+    chosen = pickBalancedNextPending(filteredPending, lastLang, languageRotationEnabled);
   }
 
-  if (!chosen) return null;
+  if (!chosen) return { item: null, skippedByLanguageCap };
   if (chosen.status === 'GENERATING') {
     throw new Error('Selected keyword row is already generating.');
   }
@@ -2564,9 +2648,12 @@ async function lockNextPendingQueueItem(
   chosen.updatedAt = now;
   writeFallbackStore(uploadsDir, fallback);
   return {
-    ...chosen,
-    language: normalizeBlogLanguage((chosen as any).language),
-    targetCountry: (chosen as any).targetCountry || null,
+    skippedByLanguageCap: false,
+    item: {
+      ...chosen,
+      language: normalizeBlogLanguage((chosen as any).language),
+      targetCountry: (chosen as any).targetCountry || null,
+    },
   };
 }
 
@@ -2668,18 +2755,36 @@ export async function runAutoBlogJob(
     };
   }
 
-  const lockedItem = await lockNextPendingQueueItem(
+  // Enforce per-language daily campaign caps on automated/non-bypass runs
+  let eligibleLanguages: Set<BlogLanguage> | null = null;
+  if (!options?.bypassDailyLimit && !options?.queueId) {
+    eligibleLanguages = new Set<BlogLanguage>();
+    const limits = settings.editorialRules.perLanguageDailyLimits || DEFAULT_PER_LANGUAGE_DAILY_LIMITS;
+    for (const lang of SUPPORTED_BLOG_LANGUAGES) {
+      const cap = limits[lang] ?? DEFAULT_PER_LANGUAGE_DAILY_LIMITS[lang];
+      const used = settings.generatedTodayByLanguage?.[lang] || 0;
+      if (cap > 0 && used < cap) {
+        eligibleLanguages.add(lang);
+      }
+    }
+  }
+
+  const lockResult = await lockNextPendingQueueItem(
     hooks.uploadsDir,
     options?.queueId,
-    settings.editorialRules.languageRotationEnabled
+    settings.editorialRules.languageRotationEnabled,
+    eligibleLanguages
   );
+  const lockedItem = lockResult.item;
   if (!lockedItem) {
     return {
       success: true,
       skipped: true,
       reason: options?.queueId
         ? 'Queue item not found.'
-        : 'No PENDING keywords in queue.',
+        : lockResult.skippedByLanguageCap
+          ? 'Per-language daily campaign limit reached (or paused at 0) for all pending language campaigns. Resumes tomorrow.'
+          : 'No PENDING keywords in queue.',
     };
   }
 

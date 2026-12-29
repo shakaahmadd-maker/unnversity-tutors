@@ -384,3 +384,34 @@ export const autoBlogSettings = pgTable('auto_blog_settings', {
   editorialRules: text('editorial_rules'), // JSON stringified AutoBlogEditorialRules
   updatedAt: text('updated_at').notNull(),
 });
+
+// 17. First-Party Daily Aggregated Page View Analytics (Privacy-Friendly, No PII/Cookies)
+export const pageViewDaily = pgTable('page_view_daily', {
+  id: text('id').primaryKey(), // `${dateKey}::${path}`
+  dateKey: text('date_key').notNull(), // YYYY-MM-DD (UTC)
+  path: text('path').notNull(), // Clean normalized public route path, e.g. /blog/slug or /services/assignment-guidance
+  section: text('section').notNull().default('Landing'), // Blog | Service | SEO Guide | Tool | University | Country | Tutor | Landing | Legal
+  language: text('language').notNull().default('en'), // en | de | fr | ar | es | it | pt | ga
+  views: integer('views').notNull().default(0),
+  mobileViews: integer('mobile_views').notNull().default(0),
+  desktopViews: integer('desktop_views').notNull().default(0),
+  lastVisitedAt: text('last_visited_at').notNull(),
+}, (table) => [
+  index('idx_page_view_daily_date_key').on(table.dateKey),
+  index('idx_page_view_daily_path').on(table.path),
+  index('idx_page_view_daily_section').on(table.section),
+  index('idx_page_view_daily_language').on(table.language),
+]);
+
+// 18. First-Party Daily Aggregated Referrer Sources (No PII)
+export const pageReferrerDaily = pgTable('page_referrer_daily', {
+  id: text('id').primaryKey(), // `${dateKey}::${source}`
+  dateKey: text('date_key').notNull(), // YYYY-MM-DD (UTC)
+  source: text('source').notNull(), // e.g. Google Search, Direct, WordPress, Blogger, Hashnode, Dev.to, Pinterest
+  views: integer('views').notNull().default(0),
+  lastVisitedAt: text('last_visited_at').notNull(),
+}, (table) => [
+  index('idx_page_referrer_daily_date_key').on(table.dateKey),
+  index('idx_page_referrer_daily_source').on(table.source),
+]);
+

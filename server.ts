@@ -28,8 +28,10 @@ import { TRENDING_TUTORS_500, TRENDING_TUTORS_200 } from './src/data/trendingTut
 import { CURATED_SPECIALIZED_TUTORS } from './src/data/tutorsDirectoryData';
 import {
   API_ROBOTS_TXT_CONTENT,
+  buildLiveUrlAuditInventory,
   getOrBuildSitemapPayload,
   invalidateSitemapCache,
+  renderLiveUrlAuditCsv,
   ROBOTS_TXT_CONTENT,
   SitemapBlogInput,
   SitemapTutorInput,
@@ -76,6 +78,11 @@ import {
   testSyndicationPlatformConnection,
   updateSyndicationConfig,
 } from './src/server/blogSyndicationService';
+import {
+  getPageAnalyticsReport,
+  recordPageView,
+  renderPageAnalyticsCsv,
+} from './src/server/pageAnalyticsService';
 import {
   assignUniqueTutorSlugs,
   getTutorCanonicalSlug,
@@ -11493,6 +11500,219 @@ How would you like to begin working through this?`;
     } catch (err: any) {
       console.error('[SITEMAP] Error generating sitemap shard:', err?.message || err);
       return res.status(500).type('text/plain').send('Failed to generate sitemap shard');
+    }
+  });
+
+  const loadDraftBlogsForAudit = async (): Promise<SitemapBlogInput[]> => {
+    const draftMap = new Map<string, SitemapBlogInput>();
+    const addIfDraft = (row: any) => {
+      if (!row || !row.id || !row.title) return;
+      if (isBlogPublished(row)) return;
+      draftMap.set(String(row.id), {
+        id: String(row.id),
+        title: String(row.title),
+        slug: row.slug || null,
+        language: normalizeBlogLanguage(row.language),
+        status: 'DRAFT',
+        isPublished: false,
+        publishedAt: row.publishedAt,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt || row.createdAt,
+      });
+    };
+    if (isDbConnected() && db) {
+      try {
+        const dbRows = await withDbTimeout(
+          db.select().from(blogs).orderBy(desc(blogs.updatedAt)),
+          8000,
+          'Audit query draft blogs'
+        );
+        for (const r of dbRows) addIfDraft(r);
+      } catch {
+        // fallback to memoryStore
+      }
+    }
+    for (const mem of memoryStore.getBlogs()) {
+      addIfDraft(mem);
+    }
+    return Array.from(draftMap.values());
+  };
+
+  // GET /api/admin/seo/live-urls - Summary counts of all live URLs by section & language for Search Console audit
+  app.get('/api/admin/seo/live-urls', requirePermission('blog'), async (_req, res) => {
+    try {
+      const [{ blogs: publishedBlogs, tutors }, draftBlogs] = await Promise.all([
+        loadSitemapDatabaseRecords(),
+        loadDraftBlogsForAudit(),
+      ]);
+      const { summary } = buildLiveUrlAuditInventory({
+        blogs: publishedBlogs,
+        draftBlogs,
+        tutors,
+      });
+      return res.status(200).json({
+        success: true,
+        sitemapUrl: 'https://university-tutors.com/sitemap.xml',
+        summary,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Failed to compute live URL inventory.',
+      });
+    }
+  });
+
+  // GET /api/admin/seo/live-urls/export - 1-click CSV download of all live URLs (optional section/language/drafts filters)
+  app.get('/api/admin/seo/live-urls/export', requirePermission('blog'), async (req, res) => {
+    try {
+      const sectionParam = String(req.query.section || 'ALL').trim();
+      const languageParam = String(req.query.language || 'ALL').trim().toLowerCase();
+      const includeDrafts = String(req.query.includeDrafts || 'true').trim().toLowerCase() !== 'false';
+
+      const [{ blogs: publishedBlogs, tutors }, draftBlogs] = await Promise.all([
+        loadSitemapDatabaseRecords(),
+        includeDrafts ? loadDraftBlogsForAudit() : Promise.resolve([]),
+      ]);
+
+      const { records } = buildLiveUrlAuditInventory({
+        blogs: publishedBlogs,
+        draftBlogs: includeDrafts ? draftBlogs : [],
+        tutors,
+      });
+
+      const filtered = records.filter((r) => {
+        if (sectionParam && sectionParam !== 'ALL') {
+          if (sectionParam === 'ServicesAndGuides') {
+            if (r.section !== 'Service' && r.section !== 'SEO Guide') return false;
+          } else if (r.section.toLowerCase() !== sectionParam.toLowerCase()) {
+            return false;
+          }
+        }
+        if (languageParam && languageParam !== 'all' && r.language.toLowerCase() !== languageParam) {
+          return false;
+        }
+        return true;
+      });
+
+      const csv = renderLiveUrlAuditCsv(filtered);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const safeSection = sectionParam.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'all';
+      const safeLang = languageParam.replace(/[^a-z0-9]+/g, '') || 'all';
+      const filename = `university-tutors-live-urls-${safeSection}-${safeLang}-${dateStr}.csv`;
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Export-Row-Count', String(filtered.length));
+      return res.status(200).send(csv);
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Failed to export live URLs CSV.',
+      });
+    }
+  });
+
+  // ==========================================
+  // FIRST-PARTY PAGE TRAFFIC ANALYTICS API
+  // ==========================================
+
+  // POST /api/analytics/pageview - Lightweight, bot-filtered, privacy-friendly public page visit beacon
+  app.post('/api/analytics/pageview', async (req, res) => {
+    try {
+      let body: Record<string, any> = {};
+      if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+        body = req.body;
+      } else if (typeof req.body === 'string' && req.body.trim().startsWith('{')) {
+        try {
+          body = JSON.parse(req.body);
+        } catch {
+          body = {};
+        }
+      }
+
+      const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const clientIp = forwardedFor || req.ip || req.socket?.remoteAddress || 'unknown';
+      const userAgent = String(req.headers['user-agent'] || '');
+
+      const result = await recordPageView(UPLOADS_DIR, {
+        path: typeof body.path === 'string' ? body.path : '',
+        referrer: typeof body.referrer === 'string' ? body.referrer : undefined,
+        deviceType: typeof body.deviceType === 'string' ? body.deviceType : undefined,
+        userAgent,
+        clientIp,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, recorded: result.recorded });
+    } catch {
+      // Never block or surface noisy errors to public visitors
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, recorded: false });
+    }
+  });
+
+  // GET /api/admin/analytics/pages - Most visited pages, daily trends, section/language breakdown & referrers
+  app.get('/api/admin/analytics/pages', requirePermission('blog'), async (req, res) => {
+    try {
+      const range = typeof req.query.range === 'string' ? req.query.range : '30d';
+      const section = typeof req.query.section === 'string' ? req.query.section : 'ALL';
+      const language = typeof req.query.language === 'string' ? req.query.language : 'ALL';
+      const search = typeof req.query.search === 'string' ? req.query.search : '';
+      const limit = Number(req.query.limit) || 100;
+
+      const report = await getPageAnalyticsReport(UPLOADS_DIR, {
+        range,
+        section,
+        language,
+        search,
+        limit,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ success: true, ...report });
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Failed to load page traffic analytics.',
+      });
+    }
+  });
+
+  // GET /api/admin/analytics/pages/export - 1-click CSV download of ranked page traffic
+  app.get('/api/admin/analytics/pages/export', requirePermission('blog'), async (req, res) => {
+    try {
+      const range = typeof req.query.range === 'string' ? req.query.range : '30d';
+      const section = typeof req.query.section === 'string' ? req.query.section : 'ALL';
+      const language = typeof req.query.language === 'string' ? req.query.language : 'ALL';
+      const search = typeof req.query.search === 'string' ? req.query.search : '';
+
+      const report = await getPageAnalyticsReport(UPLOADS_DIR, {
+        range,
+        section,
+        language,
+        search,
+        limit: 500,
+      });
+
+      const csv = renderPageAnalyticsCsv(report.topPages);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const safeRange = report.range.replace(/[^a-z0-9]+/g, '') || '30d';
+      const safeSection = section.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'all';
+      const safeLang = language.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'all';
+      const filename = `university-tutors-page-traffic-${safeRange}-${safeSection}-${safeLang}-${dateStr}.csv`;
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Export-Row-Count', String(report.topPages.length));
+      return res.status(200).send(csv);
+    } catch (err: any) {
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Failed to export page traffic CSV.',
+      });
     }
   });
 

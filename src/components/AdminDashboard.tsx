@@ -39,7 +39,8 @@ import {
   Activity,
   Maximize2,
   Minimize2,
-  ClipboardList
+  ClipboardList,
+  BarChart3
 } from 'lucide-react';
 import { 
   User, Blog, FAQ, Assignment, Payment, SupportTicket, UserRole, Chat, Message,
@@ -54,6 +55,7 @@ import AdminSubAdminsPanel from './AdminSubAdminsPanel';
 import AdminFormSubmissionsPanel from './AdminFormSubmissionsPanel';
 import AdminBlogStudio, { BlogStudioSavePayload } from './AdminBlogStudio';
 import AdminAutoBlogPanel from './AdminAutoBlogPanel';
+import { AdminPageAnalyticsPanel } from './AdminPageAnalyticsPanel';
 import {
   ADMIN_MODULE_DEFINITIONS,
   ADMIN_TAB_TO_ROUTE_PATH,
@@ -198,6 +200,7 @@ type AdminTab =
   | 'faqs'
   | 'blogs'
   | 'auto_blog'
+  | 'page_analytics'
   | 'subjects'
   | 'assignments'
   | 'form_submissions'
@@ -510,7 +513,7 @@ export default function AdminDashboard({
   useEffect(() => {
     if (deniedRouteAttempt) return;
     if (!canAccessAdminTab(currentUser, activeTab)) return;
-    if (onLoadTab && activeTab !== 'subadmins' && activeTab !== 'form_submissions' && activeTab !== 'auto_blog') {
+    if (onLoadTab && activeTab !== 'subadmins' && activeTab !== 'form_submissions' && activeTab !== 'auto_blog' && activeTab !== 'page_analytics') {
       onLoadTab(activeTab);
     }
     if (activeTab === 'activity_log' && hasModulePermission(currentUser, 'settings')) {
@@ -920,6 +923,7 @@ export default function AdminDashboard({
     { id: 'activity_log', group: 'Reference & Platform', label: 'Live Audit Log Tracker' },
     { id: 'blogs', group: 'Reference & Platform', label: 'Blog Manager' },
     { id: 'auto_blog', group: 'Reference & Platform', label: 'Auto-Blog Queue' },
+    { id: 'page_analytics', group: 'Reference & Platform', label: 'Page Traffic Analytics' },
     { id: 'faqs', group: 'Reference & Platform', label: 'QA Helpdesk Center' },
     { id: 'subjects', group: 'Reference & Platform', label: 'Syllabus Subjects' },
   ];
@@ -1205,6 +1209,7 @@ export default function AdminDashboard({
                 { id: 'activity_log' as AdminTab, label: 'Live Audit Log Tracker', icon: <TrendingDown className="w-4 h-4" /> },
                 { id: 'blogs' as AdminTab, label: 'Blog Manager', icon: <BookOpen className="w-4 h-4" /> },
                 { id: 'auto_blog' as AdminTab, label: 'Auto-Blog Queue', icon: <Sparkles className="w-4 h-4" /> },
+                { id: 'page_analytics' as AdminTab, label: 'Page Traffic Analytics', icon: <BarChart3 className="w-4 h-4" /> },
                 { id: 'faqs' as AdminTab, label: 'QA Helpdesk Center', icon: <HelpCircle className="w-4 h-4" /> },
                 { id: 'subjects' as AdminTab, label: 'Syllabus Subjects', icon: <Settings className="w-4 h-4" /> },
               ].filter((tab) => canAccessAdminTab(currentUser, tab.id));
@@ -3755,6 +3760,9 @@ export default function AdminDashboard({
               }}
             />
           )}
+
+          {/* FIRST-PARTY PAGE TRAFFIC ANALYTICS */}
+          {activeTab === 'page_analytics' && <AdminPageAnalyticsPanel />}
 
           {/* CONTENT MANAGER (BLOGS / BLOG STUDIO) */}
           {activeTab === 'blogs' && (

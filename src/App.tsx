@@ -478,6 +478,8 @@ export default function App() {
   const [activeToasts, setActiveToasts] = useState<ToastNotification[]>([]);
   const seenMessageIdsRef = useRef<Set<string>>(new Set(store.messages.map((m) => m.id)));
   const isInitialMountRef = useRef<boolean>(true);
+  const lastTrackedPagePathRef = useRef<string | null>(null);
+  const hasSentInitialReferrerRef = useRef<boolean>(false);
   const [isIdleWidgetsReady, setIsIdleWidgetsReady] = useState<boolean>(false);
   const [shouldRenderFooter, setShouldRenderFooter] = useState<boolean>(false);
   const footerSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -1516,6 +1518,53 @@ export default function App() {
           htmlDir,
           structuredData,
         });
+
+        // First-party, privacy-friendly public page view tracking (no cookies/PII, excludes admin/private/404 views)
+        const isPrivateOrErrorView =
+          activeView === 'dashboard' ||
+          activeView === 'admin-login' ||
+          activeView === 'auth' ||
+          activeView === 'verify-email' ||
+          activeView === 'user-data' ||
+          activeView === 'not-found' ||
+          (activeView === 'tutor-profile' && !selectedTutorProfile && isLoadingTutorProfile);
+
+        const cleanTrackedPath = (canonicalPath || '/').split('?')[0].split('#')[0].trim().toLowerCase() || '/';
+        const isPrivatePath =
+          cleanTrackedPath.startsWith('/admin') ||
+          cleanTrackedPath.startsWith('/dashboard') ||
+          cleanTrackedPath.startsWith('/auth') ||
+          cleanTrackedPath.startsWith('/login') ||
+          cleanTrackedPath.startsWith('/signup') ||
+          cleanTrackedPath.startsWith('/student') ||
+          cleanTrackedPath.startsWith('/tutor/dashboard') ||
+          cleanTrackedPath.startsWith('/chat') ||
+          cleanTrackedPath.startsWith('/user-data') ||
+          cleanTrackedPath.startsWith('/api');
+
+        if (!isPrivateOrErrorView && !isPrivatePath && lastTrackedPagePathRef.current !== cleanTrackedPath) {
+          lastTrackedPagePathRef.current = cleanTrackedPath;
+          const initialReferrer =
+            !hasSentInitialReferrerRef.current && typeof document !== 'undefined'
+              ? document.referrer || ''
+              : '';
+          hasSentInitialReferrerRef.current = true;
+          const deviceType =
+            typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop';
+
+          void apiFetch('/api/analytics/pageview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              path: cleanTrackedPath,
+              referrer: initialReferrer,
+              deviceType,
+            }),
+            keepalive: true,
+          }).catch(() => {
+            // Silent non-blocking analytics beacon
+          });
+        }
       }
     };
 

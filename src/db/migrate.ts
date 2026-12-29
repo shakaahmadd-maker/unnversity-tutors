@@ -126,6 +126,30 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
       "updated_at" text NOT NULL
     );`,
     `ALTER TABLE "auto_blog_settings" ADD COLUMN IF NOT EXISTS "editorial_rules" text;`,
+    `CREATE TABLE IF NOT EXISTS "page_view_daily" (
+      "id" text PRIMARY KEY NOT NULL,
+      "date_key" text NOT NULL,
+      "path" text NOT NULL,
+      "section" text NOT NULL DEFAULT 'Landing',
+      "language" text NOT NULL DEFAULT 'en',
+      "views" integer NOT NULL DEFAULT 0,
+      "mobile_views" integer NOT NULL DEFAULT 0,
+      "desktop_views" integer NOT NULL DEFAULT 0,
+      "last_visited_at" text NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS "idx_page_view_daily_date_key" ON "page_view_daily" ("date_key");`,
+    `CREATE INDEX IF NOT EXISTS "idx_page_view_daily_path" ON "page_view_daily" ("path");`,
+    `CREATE INDEX IF NOT EXISTS "idx_page_view_daily_section" ON "page_view_daily" ("section");`,
+    `CREATE INDEX IF NOT EXISTS "idx_page_view_daily_language" ON "page_view_daily" ("language");`,
+    `CREATE TABLE IF NOT EXISTS "page_referrer_daily" (
+      "id" text PRIMARY KEY NOT NULL,
+      "date_key" text NOT NULL,
+      "source" text NOT NULL,
+      "views" integer NOT NULL DEFAULT 0,
+      "last_visited_at" text NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS "idx_page_referrer_daily_date_key" ON "page_referrer_daily" ("date_key");`,
+    `CREATE INDEX IF NOT EXISTS "idx_page_referrer_daily_source" ON "page_referrer_daily" ("source");`,
   ];
 
   for (const sql of statements) {
