@@ -10623,11 +10623,20 @@ How would you like to begin working through this?`;
   app.post('/api/admin/auto-blog/queue/import', requirePermission('blog'), async (req, res) => {
     try {
       const user = (req as any).user;
-      const { csvText, rows } = req.body || {};
+      const { csvText, rows, defaultLanguage, defaultTargetCountry, defaultClusterName } = req.body || {};
       const parsedRows = Array.isArray(rows)
-        ? rows
+        ? rows.map((r: any) => ({
+            ...r,
+            language: r?.language || defaultLanguage,
+            targetCountry: r?.targetCountry || defaultTargetCountry,
+            clusterName: r?.clusterName || defaultClusterName,
+          }))
         : typeof csvText === 'string'
-          ? parseBulkKeywordText(csvText)
+          ? parseBulkKeywordText(csvText, {
+              language: typeof defaultLanguage === 'string' ? defaultLanguage : undefined,
+              targetCountry: typeof defaultTargetCountry === 'string' ? defaultTargetCountry : undefined,
+              clusterName: typeof defaultClusterName === 'string' ? defaultClusterName : undefined,
+            })
           : [];
 
       if (parsedRows.length === 0) {
@@ -11247,7 +11256,7 @@ How would you like to begin working through this?`;
   });
 
   // 301 Permanent Redirect from legacy/ID blog paths (/blog/<id> or /:lang/blog/<id>) to canonical blog path
-  app.get(['/blog/:slugOrId', '/:lang(de|fr|ar)/blog/:slugOrId'], async (req, res, next) => {
+  app.get(['/blog/:slugOrId', '/:lang(de|fr|ar|es|it|pt|ga)/blog/:slugOrId'], async (req, res, next) => {
     try {
       let rawParam = req.params.slugOrId || '';
       try {

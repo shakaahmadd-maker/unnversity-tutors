@@ -560,6 +560,10 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
       de: { name: 'German (de)', standard: 'Hausarbeit & Bachelorarbeit Standards (EUR €)' },
       fr: { name: 'French (fr)', standard: 'Mémoire & Thèse Universitaire Standards (EUR €)' },
       ar: { name: 'Arabic (ar)', standard: 'Gulf & MENA Coursework Standards (RTL)' },
+      es: { name: 'Spanish (es)', standard: 'TFG / TFM & Ensayos Universitarios' },
+      it: { name: 'Italian (it)', standard: 'Tesi di Laurea & Esami Universitari' },
+      pt: { name: 'Portuguese (pt)', standard: 'TCC, Monografia & Normas ABNT / APA' },
+      ga: { name: 'Irish (ga)', standard: 'Aistí & Scrúduithe Ollscoile (Éire)' },
     };
 
     const info = langNames[targetLang];
@@ -1696,6 +1700,10 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                     { lang: 'de' as BlogLanguage, label: '🇩🇪 German (de)', note: 'Hausarbeit / Bachelorarbeit (EUR €)' },
                     { lang: 'fr' as BlogLanguage, label: '🇫🇷 French (fr)', note: 'Mémoire / Thèse (EUR €)' },
                     { lang: 'ar' as BlogLanguage, label: '🇸🇦 Arabic (ar)', note: 'Gulf / MENA Coursework (RTL)' },
+                    { lang: 'es' as BlogLanguage, label: '🇪🇸 Spanish (es)', note: 'TFG / TFM / Ensayos Universitarios' },
+                    { lang: 'it' as BlogLanguage, label: '🇮🇹 Italian (it)', note: 'Tesi di Laurea & Esami Universitari' },
+                    { lang: 'pt' as BlogLanguage, label: '🇵🇹 Portuguese (pt)', note: 'TCC / Monografia / ABNT & APA' },
+                    { lang: 'ga' as BlogLanguage, label: '🇮🇪 Irish (ga)', note: 'Gaeilge / Ollscoil in Éirinn' },
                     { lang: 'en' as BlogLanguage, label: '🇬🇧 English (en)', note: 'Global Academic Standard' },
                   ].map((item) => (
                     <button
@@ -2729,6 +2737,10 @@ export const AdminBlogStudio: React.FC<AdminBlogStudioProps> = ({
                 <option value="de">German (Deutsch) — /de/blog/:slug</option>
                 <option value="fr">French (Français) — /fr/blog/:slug</option>
                 <option value="ar">Arabic (العربية — RTL) — /ar/blog/:slug</option>
+                <option value="es">Spanish (Español) — /es/blog/:slug</option>
+                <option value="it">Italian (Italiano) — /it/blog/:slug</option>
+                <option value="pt">Portuguese (Português) — /pt/blog/:slug</option>
+                <option value="ga">Irish (Gaeilge) — /ga/blog/:slug</option>
               </select>
               {language !== 'en' && (
                 <p className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-relaxed">

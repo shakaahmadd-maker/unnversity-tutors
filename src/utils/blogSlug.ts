@@ -1,7 +1,7 @@
 import type { BlogLanguage, BlogStatus } from '../types';
 
-export const SUPPORTED_BLOG_LANGUAGES: readonly BlogLanguage[] = ['en', 'de', 'fr', 'ar'] as const;
-export const NATIVE_BLOG_LANGUAGES: readonly Exclude<BlogLanguage, 'en'>[] = ['de', 'fr', 'ar'] as const;
+export const SUPPORTED_BLOG_LANGUAGES: readonly BlogLanguage[] = ['en', 'de', 'fr', 'ar', 'es', 'it', 'pt', 'ga'] as const;
+export const NATIVE_BLOG_LANGUAGES: readonly Exclude<BlogLanguage, 'en'>[] = ['de', 'fr', 'ar', 'es', 'it', 'pt', 'ga'] as const;
 
 export const BLOG_LANGUAGE_META: Record<
   BlogLanguage,
@@ -51,6 +51,42 @@ export const BLOG_LANGUAGE_META: Record<
     hreflang: 'ar',
     urlPrefix: '/ar/blog',
   },
+  es: {
+    code: 'es',
+    label: 'Spanish (Español)',
+    nativeLabel: 'Español',
+    flag: '🇪🇸',
+    dir: 'ltr',
+    hreflang: 'es',
+    urlPrefix: '/es/blog',
+  },
+  it: {
+    code: 'it',
+    label: 'Italian (Italiano)',
+    nativeLabel: 'Italiano',
+    flag: '🇮🇹',
+    dir: 'ltr',
+    hreflang: 'it',
+    urlPrefix: '/it/blog',
+  },
+  pt: {
+    code: 'pt',
+    label: 'Portuguese (Português)',
+    nativeLabel: 'Português',
+    flag: '🇵🇹',
+    dir: 'ltr',
+    hreflang: 'pt',
+    urlPrefix: '/pt/blog',
+  },
+  ga: {
+    code: 'ga',
+    label: 'Irish (Gaeilge)',
+    nativeLabel: 'Gaeilge',
+    flag: '🇮🇪',
+    dir: 'ltr',
+    hreflang: 'ga',
+    urlPrefix: '/ga/blog',
+  },
 };
 
 export interface BlogSlugCandidate {
@@ -63,9 +99,25 @@ export interface BlogSlugCandidate {
 
 export function normalizeBlogLanguage(lang?: string | null): BlogLanguage {
   const cleaned = String(lang || 'en').toLowerCase().trim();
-  if (cleaned === 'de' || cleaned === 'fr' || cleaned === 'ar') {
+  if (
+    cleaned === 'de' ||
+    cleaned === 'fr' ||
+    cleaned === 'ar' ||
+    cleaned === 'es' ||
+    cleaned === 'it' ||
+    cleaned === 'pt' ||
+    cleaned === 'ga'
+  ) {
     return cleaned;
   }
+  // Friendly aliases from CSV imports (e.g. "spanish", "irish", "portuguese", "german", "arabic", "french", "italian")
+  if (cleaned === 'german' || cleaned === 'deutsch') return 'de';
+  if (cleaned === 'french' || cleaned === 'français' || cleaned === 'francais') return 'fr';
+  if (cleaned === 'arabic' || cleaned === 'العربية') return 'ar';
+  if (cleaned === 'spanish' || cleaned === 'español' || cleaned === 'espanol') return 'es';
+  if (cleaned === 'italian' || cleaned === 'italiano') return 'it';
+  if (cleaned === 'portuguese' || cleaned === 'português' || cleaned === 'portugues') return 'pt';
+  if (cleaned === 'irish' || cleaned === 'gaeilge' || cleaned === 'ie') return 'ga';
   return 'en';
 }
 
@@ -145,7 +197,7 @@ export function parseBlogRoutePath(
     .replace(/^\/+|\/+$/g, '');
   if (!raw) return null;
 
-  const nativeMatch = raw.match(/^(de|fr|ar)\/blog\/([^/]+)$/i);
+  const nativeMatch = raw.match(/^(de|fr|ar|es|it|pt|ga)\/blog\/([^/]+)$/i);
   if (nativeMatch) {
     const language = normalizeBlogLanguage(nativeMatch[1]);
     let slugOrId = nativeMatch[2];
@@ -181,7 +233,7 @@ export function matchesBlogSlugOrId(blog: BlogSlugCandidate, slugOrId: string): 
   const target = decoded
     .toLowerCase()
     .trim()
-    .replace(/^\/?(?:(?:de|fr|ar)\/)?(?:blog|our-blog)\//, '')
+    .replace(/^\/?(?:(?:de|fr|ar|es|it|pt|ga)\/)?(?:blog|our-blog)\//, '')
     .replace(/^\/+|\/+$/g, '');
   if (!target) return false;
 

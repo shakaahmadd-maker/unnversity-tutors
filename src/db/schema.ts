@@ -351,14 +351,16 @@ export const serviceSectionAssets = pgTable('service_section_assets', {
   uniqueIndex('idx_service_section_assets_section_key').on(table.sectionKey),
 ]);
 
-// 15. Blog Keyword Queue Table (RankYak-Style Auto-Blogging Pipeline)
+// 15. Blog Keyword Queue Table (RankYak-Style Multi-Language Auto-Blogging Pipeline)
 export const blogKeywordQueue = pgTable('blog_keyword_queue', {
   id: text('id').primaryKey(),
   focusKeyword: text('focus_keyword').notNull(),
   shortTail: text('short_tail'),
   longTail: text('long_tail'), // comma-separated long-tail keywords
   semanticLsi: text('semantic_lsi'), // NLP / LSI semantic terms
-  clusterName: text('cluster_name'), // e.g. "University of Phoenix", "Working Students"
+  clusterName: text('cluster_name'), // e.g. "University of Phoenix", "Ireland Exams", "Germany DACH"
+  language: text('language').notNull().default('en'), // 'en' | 'de' | 'fr' | 'ar' | 'es' | 'it' | 'pt' | 'ga'
+  targetCountry: text('target_country'), // e.g. "Ireland", "Spain", "Germany", "UAE / Saudi Arabia"
   targetServiceUrl: text('target_service_url'), // e.g. "/myuniversity" or service/tool page
   priority: integer('priority').notNull().default(0),
   status: text('status').notNull().default('PENDING'), // 'PENDING' | 'GENERATING' | 'PUBLISHED' | 'DRAFT_READY' | 'FAILED'
@@ -370,6 +372,7 @@ export const blogKeywordQueue = pgTable('blog_keyword_queue', {
 }, (table) => [
   uniqueIndex('idx_blog_keyword_queue_focus_keyword').on(table.focusKeyword),
   index('idx_blog_keyword_queue_status_priority').on(table.status, table.priority),
+  index('idx_blog_keyword_queue_language').on(table.language),
   index('idx_blog_keyword_queue_created_at').on(table.createdAt),
 ]);
 

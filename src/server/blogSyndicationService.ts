@@ -2,7 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
-import { getBlogCanonicalPath } from '../utils/blogSlug';
+import {
+  BLOG_LANGUAGE_META,
+  getBlogCanonicalPath,
+  normalizeBlogLanguage,
+  SUPPORTED_BLOG_LANGUAGES,
+} from '../utils/blogSlug';
+import type { BlogLanguage } from '../types';
 
 export type SyndicationPlatformId =
   | 'wordpress'
@@ -16,6 +22,7 @@ export type SyndicationPlatformId =
 export type SyndicationContentMode = 'FULL_CANONICAL' | 'SUMMARY_BACKLINK';
 export type SyndicationPublishMode = 'DRAFT' | 'PUBLISHED';
 export type SyndicationTopicFilter = 'ALL' | 'STEM_TECH' | 'HOMEWORK_EXAMS' | 'CUSTOM';
+export type SyndicationLanguageFilter = 'ALL' | BlogLanguage;
 export type SyndicationJobStatus =
   | 'SCHEDULED'
   | 'PROCESSING'
@@ -32,6 +39,7 @@ export interface SyndicationPlatformConfig {
   delayMinutes: number;
   dailyLimit: number;
   topicFilter: SyndicationTopicFilter;
+  languageFilter: SyndicationLanguageFilter;
   customFilterKeywords: string;
 }
 
@@ -80,6 +88,7 @@ export interface SyndicationBlogInput {
   longTailKeywords?: string | null;
   lsiKeywords?: string | null;
   nlpEntities?: string | null;
+  language?: BlogLanguage | string | null;
   status?: string | null;
 }
 
@@ -118,6 +127,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 15,
       dailyLimit: 3,
       topicFilter: 'ALL',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -135,6 +145,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 15,
       dailyLimit: 3,
       topicFilter: 'ALL',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -152,6 +163,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 20,
       dailyLimit: 3,
       topicFilter: 'STEM_TECH',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -169,6 +181,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 20,
       dailyLimit: 3,
       topicFilter: 'STEM_TECH',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -186,6 +199,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 15,
       dailyLimit: 3,
       topicFilter: 'ALL',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -203,6 +217,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 15,
       dailyLimit: 5,
       topicFilter: 'ALL',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -220,6 +235,7 @@ const PLATFORM_DEFINITIONS: PlatformDefinition[] = [
       delayMinutes: 5,
       dailyLimit: 10,
       topicFilter: 'ALL',
+      languageFilter: 'ALL',
       customFilterKeywords: '',
     },
   },
@@ -291,6 +307,14 @@ function normalizePlatformConfig(
         ? 'SUMMARY_BACKLINK'
         : def.defaults.contentMode;
 
+  const rawLangFilter = String(raw?.languageFilter || '').trim();
+  const languageFilter: SyndicationLanguageFilter =
+    rawLangFilter === 'ALL'
+      ? 'ALL'
+      : SUPPORTED_BLOG_LANGUAGES.includes(rawLangFilter.toLowerCase() as BlogLanguage)
+        ? (rawLangFilter.toLowerCase() as BlogLanguage)
+        : def.defaults.languageFilter;
+
   return {
     id,
     enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : def.defaults.enabled,
@@ -299,6 +323,7 @@ function normalizePlatformConfig(
     delayMinutes: Number.isFinite(delayNum) ? Math.max(0, Math.min(240, Math.round(delayNum))) : def.defaults.delayMinutes,
     dailyLimit: Number.isFinite(dailyNum) ? Math.max(1, Math.min(25, Math.round(dailyNum))) : def.defaults.dailyLimit,
     topicFilter,
+    languageFilter,
     customFilterKeywords:
       typeof raw?.customFilterKeywords === 'string'
         ? raw.customFilterKeywords.trim().slice(0, 300)
@@ -606,6 +631,15 @@ function doesBlogMatchTopicFilter(blog: SyndicationBlogInput, cfg: SyndicationPl
   return true;
 }
 
+function doesBlogMatchLanguageFilter(
+  blog: SyndicationBlogInput,
+  cfg: SyndicationPlatformConfig
+): boolean {
+  if (!cfg.languageFilter || cfg.languageFilter === 'ALL') return true;
+  const blogLang = normalizeBlogLanguage(blog.language);
+  return blogLang === cfg.languageFilter;
+}
+
 function getPrimaryBaseUrl(): string {
   const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
   if (configured && /^https?:\/\//i.test(configured) && !/localhost|127\.0\.0\.1/i.test(configured)) {
@@ -757,6 +791,8 @@ async function buildSyndicationPayloadContent(
   }
 
   // SUMMARY_BACKLINK mode: write a fresh, unique 250-320 word summary so there is ZERO duplicate content
+  const blogLang = normalizeBlogLanguage(blog.language);
+  const langMeta = BLOG_LANGUAGE_META[blogLang];
   let uniqueSummaryMd = '';
   const ai = getGeminiClient();
   if (ai) {
@@ -764,11 +800,13 @@ async function buildSyndicationPayloadContent(
       const prompt = [
         `Rewrite the core ideas of this University-Tutors study guide into a fresh, unique 250-320 word syndicated overview for an external blog.`,
         `Rules:`,
+        `- Write 100% natively in ${langMeta.label} (${langMeta.nativeLabel}) to match the source article's language.`,
         `- Use completely fresh phrasing (do NOT copy sentences verbatim) so there is zero duplicate-content risk.`,
-        `- Include: 1 brief opening hook paragraph, 1 short H2 "## Key Takeaways" with 4 concise bullet points, and 1 short closing paragraph inviting students to read the complete guide.`,
-        `- Include a natural markdown link to the full guide: [Read the full guide on University-Tutors](${canonicalUrl}).`,
+        `- Include: 1 brief opening hook paragraph, 1 short H2 (localized "Key Takeaways" in ${langMeta.nativeLabel}) with 4 concise bullet points, and 1 short closing paragraph inviting students to read the complete guide.`,
+        `- Include a natural markdown link to the full guide using this exact URL: ${canonicalUrl}.`,
         `- Output clean Markdown only (no JSON, no code fences, no H1).`,
         ``,
+        `Language: ${langMeta.label} (${blogLang})`,
         `Title: ${blog.title}`,
         `Category: ${blog.category || 'Academic Support'}`,
         `Focus Keyword: ${blog.focusKeyword || blog.title}`,
@@ -780,7 +818,7 @@ async function buildSyndicationPayloadContent(
         model: SYNDICATION_MODEL,
         input: prompt,
         system_instruction:
-          'You are an academic SEO editor creating original, reader-friendly syndicated summaries that drive students to the full guide on university-tutors.com.',
+          'You are a multilingual academic SEO editor creating original, reader-friendly syndicated summaries in the exact language of the source article to drive students to the full guide on university-tutors.com.',
         store: false,
       });
       const out = (interaction.output_text || '').trim();
@@ -1210,9 +1248,10 @@ async function publishToWebhook(
     contentMode,
     article: {
       id: blog.id,
+      language: normalizeBlogLanguage(blog.language),
       title: blog.title,
       seoTitle: blog.seoTitle || blog.title,
-      slug: blog.slug || getBlogCanonicalPath(blog).replace(/^\/blog\//, ''),
+      slug: blog.slug || getBlogCanonicalPath(blog).replace(/^\/(?:[a-z]{2}\/)?blog\//, ''),
       canonicalUrl,
       coverImageUrl: buildAbsoluteCoverUrl(blog.image),
       category: blog.category || 'Academic Support',
@@ -1397,7 +1436,7 @@ export function enqueueSyndicationForBlog(
     : ALL_SYNDICATION_PLATFORMS;
 
   const canonicalUrl = buildCanonicalBlogUrl(blog);
-  const slug = blog.slug || getBlogCanonicalPath(blog).replace(/^\/blog\//, '');
+  const slug = blog.slug || getBlogCanonicalPath(blog).replace(/^\/(?:[a-z]{2}\/)?blog\//, '');
   const created: SyndicationJobRecord[] = [];
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
@@ -1409,6 +1448,7 @@ export function enqueueSyndicationForBlog(
     if (!options?.force && !cfg.enabled) continue;
     if (!envStatus.configured) continue;
     if (!options?.force && !doesBlogMatchTopicFilter(blog, cfg)) continue;
+    if (!options?.force && !doesBlogMatchLanguageFilter(blog, cfg)) continue;
     if (!options?.force && countSentToday(store.jobs, id) >= cfg.dailyLimit) continue;
 
     // Avoid duplicate active/completed job for same blog + platform unless retrying via explicit force

@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, getFriendlyErrorMessage } from '../lib/apiClient';
+import { BLOG_LANGUAGE_META, SUPPORTED_BLOG_LANGUAGES } from '../utils/blogSlug';
+import type { BlogLanguage } from '../types';
 
 export type SyndicationPlatformId =
   | 'wordpress'
@@ -29,6 +31,7 @@ export type SyndicationPlatformId =
 type SyndicationContentMode = 'FULL_CANONICAL' | 'SUMMARY_BACKLINK';
 type SyndicationPublishMode = 'DRAFT' | 'PUBLISHED';
 type SyndicationTopicFilter = 'ALL' | 'STEM_TECH' | 'HOMEWORK_EXAMS' | 'CUSTOM';
+type SyndicationLanguageFilter = 'ALL' | BlogLanguage;
 type SyndicationJobStatus =
   | 'SCHEDULED'
   | 'PROCESSING'
@@ -53,6 +56,7 @@ interface PlatformStatus {
   delayMinutes: number;
   dailyLimit: number;
   topicFilter: SyndicationTopicFilter;
+  languageFilter: SyndicationLanguageFilter;
   customFilterKeywords: string;
 }
 
@@ -641,25 +645,48 @@ export default function AdminBlogSyndicationPanel({
                     </label>
                   </div>
 
-                  {/* Topic Routing + Action Footer */}
+                  {/* Topic & Language Routing + Action Footer */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-slate-500">Topics:</span>
-                      <select
-                        value={p.topicFilter}
-                        disabled={isSaving}
-                        onChange={(e) =>
-                          void handleUpdatePlatform(p.id, {
-                            topicFilter: e.target.value as SyndicationTopicFilter,
-                          })
-                        }
-                        className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-[#1B2432] font-semibold focus:outline-none focus:border-[#F97316]"
-                      >
-                        <option value="ALL">All Articles</option>
-                        <option value="STEM_TECH">STEM / Math / Coding</option>
-                        <option value="HOMEWORK_EXAMS">Homework / Exams / Writing</option>
-                        <option value="CUSTOM">Custom Keywords</option>
-                      </select>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        <span className="font-semibold text-slate-500">Topics:</span>
+                        <select
+                          value={p.topicFilter}
+                          disabled={isSaving}
+                          onChange={(e) =>
+                            void handleUpdatePlatform(p.id, {
+                              topicFilter: e.target.value as SyndicationTopicFilter,
+                            })
+                          }
+                          className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-[#1B2432] font-semibold focus:outline-none focus:border-[#F97316]"
+                        >
+                          <option value="ALL">All Articles</option>
+                          <option value="STEM_TECH">STEM / Math / Coding</option>
+                          <option value="HOMEWORK_EXAMS">Homework / Exams / Writing</option>
+                          <option value="CUSTOM">Custom Keywords</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <span className="font-semibold text-slate-500">Lang:</span>
+                        <select
+                          value={p.languageFilter || 'ALL'}
+                          disabled={isSaving}
+                          onChange={(e) =>
+                            void handleUpdatePlatform(p.id, {
+                              languageFilter: e.target.value as SyndicationLanguageFilter,
+                            })
+                          }
+                          className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-[#1B2432] font-semibold focus:outline-none focus:border-[#F97316]"
+                        >
+                          <option value="ALL">All Languages</option>
+                          {SUPPORTED_BLOG_LANGUAGES.map((lang) => (
+                            <option key={lang} value={lang}>
+                              {BLOG_LANGUAGE_META[lang].flag} {BLOG_LANGUAGE_META[lang].nativeLabel} ({lang.toUpperCase()})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">

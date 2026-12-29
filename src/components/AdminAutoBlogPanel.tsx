@@ -10,6 +10,7 @@ import {
   Edit3,
   ExternalLink,
   FileUp,
+  Globe,
   Image as ImageIcon,
   Link2,
   Loader2,
@@ -27,10 +28,17 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch, getFriendlyErrorMessage } from '../lib/apiClient';
+import {
+  BLOG_LANGUAGE_META,
+  normalizeBlogLanguage,
+  SUPPORTED_BLOG_LANGUAGES,
+} from '../utils/blogSlug';
+import type { BlogLanguage } from '../types';
 import AdminBlogSyndicationPanel from './AdminBlogSyndicationPanel';
 
 type QueueStatus = 'PENDING' | 'GENERATING' | 'PUBLISHED' | 'DRAFT_READY' | 'FAILED';
 type StatusFilter = 'ALL' | QueueStatus;
+type LanguageFilter = 'ALL' | BlogLanguage;
 type AutoBlogMode = 'DRAFT' | 'PUBLISHED';
 
 interface QueueItem {
@@ -41,6 +49,8 @@ interface QueueItem {
   semanticLsi: string | null;
   clusterName: string | null;
   targetServiceUrl: string | null;
+  language: BlogLanguage;
+  targetCountry: string | null;
   priority: number;
   status: QueueStatus;
   blogPostId: string | null;
@@ -68,6 +78,7 @@ interface AutoBlogEditorialRules {
   customInstructions: string;
   autoScheduleEnabled: boolean;
   scheduleIntervalMinutes: number;
+  languageRotationEnabled: boolean;
 }
 
 const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
@@ -85,6 +96,7 @@ const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
   customInstructions: '',
   autoScheduleEnabled: true,
   scheduleIntervalMinutes: 60,
+  languageRotationEnabled: true,
 };
 
 interface AutoBlogSchedulerStatus {
@@ -134,10 +146,45 @@ interface AdminAutoBlogPanelProps {
   onOpenBlogInStudio?: (blogId: string) => void;
 }
 
-const SAMPLE_CSV = `focusKeyword,shortTail,longTail,semanticLsi,clusterName,targetServiceUrl,priority
-university of phoenix ldr 531 leadership paper,ldr 531 guide,"how to structure ldr 531 leadership paper, ldr 531 rubric tips","organizational leadership, APA 7th edition, executive summary, rubric alignment",University of Phoenix,/myuniversity,10
-how working students manage online coursework,working student tips,"balancing full time job and online degree, weekly coursework planner","time blocking, asynchronous modules, academic coaching, milestone tracking",Working Students,/services/coursework-track,8
-apa 7th edition literature review outline,apa literature review,"how to synthesize peer reviewed articles, apa 7th citation checklist","scholarly sources, thematic synthesis, annotated bibliography, academic integrity",Academic Writing,/services/essay-reference-checks,5`;
+const TARGET_COUNTRY_PRESETS = [
+  'United States',
+  'United Kingdom',
+  'Ireland',
+  'Canada',
+  'Australia',
+  'Germany',
+  'Austria',
+  'Switzerland',
+  'France',
+  'Belgium',
+  'UAE',
+  'Saudi Arabia',
+  'Qatar',
+  'Spain',
+  'Mexico',
+  'Italy',
+  'Portugal',
+  'Brazil',
+  'Global',
+];
+
+const DEFAULT_COUNTRY_BY_LANG: Record<BlogLanguage, string> = {
+  en: 'United States',
+  de: 'Germany',
+  fr: 'France',
+  ar: 'UAE',
+  es: 'Spain',
+  it: 'Italy',
+  pt: 'Portugal',
+  ga: 'Ireland',
+};
+
+const SAMPLE_CSV = `focusKeyword,shortTail,longTail,semanticLsi,clusterName,targetServiceUrl,priority,language,targetCountry
+how to write a literature review for irish universities,literature review ireland,"trinity college dublin dissertation guide, ucd literature review rubric","Harvard referencing, peer reviewed journals, QQI academic standards, thesis structure",Ireland Universities,/services/essay-reference-checks,10,en,Ireland
+treoir staidéir don ardteistiméireacht agus ollscoil,staidéar gaeilge,"conas aiste ollscoile a scríobh as gaeilge, ullmhúchán scrúduithe ollscoile","Ardteistiméireacht, CAO, scríbhneoireacht acadúil, taighde ollscoile",Ireland Gaeilge,/services/1-on-1-live-tutoring,9,ga,Ireland
+hausarbeit richtig strukturieren universität,hausarbeit hilfe,"wissenschaftliche hausarbeit schreiben leitfaden, literaturverzeichnis APA deutsch","Bachelorarbeit, ECTS Module, wissenschaftliches Arbeiten, Zitierregeln",Germany Academic,/de/services,8,de,Germany
+cómo estructurar un trabajo de fin de grado tfg,guía tfg universidad,"como redactar un tfg paso a paso, normas apa 7 universidad españa","metodología académica, revisión bibliográfica, defensa TFG, grado universitario",Spain TFG,/es/services,8,es,Spain
+كيف تكتب خطة بحث جامعي متميزة,خطة البحث الجامعي,"خطوات كتابة مشروع التخرج الجامعي, توثيق المراجع العلمية APA","البحث العلمي, الدراسات السابقة, منهجية البحث, جامعات الخليج",Gulf Arabic,/ar/services,7,ar,UAE`;
 
 const STATUS_BADGE_STYLES: Record<QueueStatus, string> = {
   PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -171,6 +218,7 @@ export default function AdminAutoBlogPanel({
   });
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isImporting, setIsImporting] = useState(false);
@@ -182,6 +230,9 @@ export default function AdminAutoBlogPanel({
   const [showRulesPanel, setShowRulesPanel] = useState(false);
 
   const [csvText, setCsvText] = useState('');
+  const [importLanguage, setImportLanguage] = useState<BlogLanguage>('en');
+  const [importCountry, setImportCountry] = useState('United States');
+  const [importClusterName, setImportClusterName] = useState('');
   const [showImporter, setShowImporter] = useState(true);
   const [showCronHelper, setShowCronHelper] = useState(false);
   const [copiedCron, setCopiedCron] = useState(false);
@@ -214,6 +265,8 @@ export default function AdminAutoBlogPanel({
     semanticLsi: '',
     clusterName: '',
     targetServiceUrl: '',
+    language: 'en' as BlogLanguage,
+    targetCountry: '',
     priority: '0',
     status: 'PENDING' as QueueStatus,
   });
@@ -334,19 +387,42 @@ export default function AdminAutoBlogPanel({
     }
   };
 
+  const languageCounts = useMemo(() => {
+    const map: Record<LanguageFilter, number> = {
+      ALL: items.length,
+      en: 0,
+      de: 0,
+      fr: 0,
+      ar: 0,
+      es: 0,
+      it: 0,
+      pt: 0,
+      ga: 0,
+    };
+    for (const item of items) {
+      const lang = normalizeBlogLanguage(item.language);
+      map[lang] = (map[lang] || 0) + 1;
+    }
+    return map;
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+      const itemLang = normalizeBlogLanguage(item.language);
+      if (languageFilter !== 'ALL' && itemLang !== languageFilter) return false;
       if (!q) return true;
       return (
         item.focusKeyword.toLowerCase().includes(q) ||
         (item.clusterName || '').toLowerCase().includes(q) ||
+        (item.targetCountry || '').toLowerCase().includes(q) ||
+        itemLang.includes(q) ||
         (item.shortTail || '').toLowerCase().includes(q) ||
         (item.targetServiceUrl || '').toLowerCase().includes(q)
       );
     });
-  }, [items, statusFilter, searchQuery]);
+  }, [items, statusFilter, languageFilter, searchQuery]);
 
   const handleCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -377,7 +453,12 @@ export default function AdminAutoBlogPanel({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csvText }),
+        body: JSON.stringify({
+          csvText,
+          defaultLanguage: importLanguage,
+          defaultTargetCountry: importCountry.trim() || undefined,
+          defaultClusterName: importClusterName.trim() || undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -455,6 +536,7 @@ export default function AdminAutoBlogPanel({
   const handleUpdateAutoSchedule = async (patch: {
     autoScheduleEnabled?: boolean;
     scheduleIntervalMinutes?: number;
+    languageRotationEnabled?: boolean;
   }) => {
     if (isSavingSettings) return;
     const baseRules: AutoBlogEditorialRules = {
@@ -482,9 +564,14 @@ export default function AdminAutoBlogPanel({
       }
       setBanner({
         type: 'success',
-        text: baseRules.autoScheduleEnabled
-          ? `Automatic publishing is ON (runs every ${baseRules.scheduleIntervalMinutes} min up to ${settings.dailyPostLimit} posts/day).`
-          : 'Automatic publishing paused. You can still generate posts manually anytime.',
+        text:
+          typeof patch.languageRotationEnabled === 'boolean'
+            ? patch.languageRotationEnabled
+              ? 'Balanced Multi-Language Rotation is ON — the scheduler will cycle fairly across all active language campaigns.'
+              : 'Language rotation set to Strict Priority — the scheduler will pick the highest-priority pending keyword regardless of language.'
+            : baseRules.autoScheduleEnabled
+              ? `Automatic publishing is ON (runs every ${baseRules.scheduleIntervalMinutes} min up to ${settings.dailyPostLimit} posts/day).`
+              : 'Automatic publishing paused. You can still generate posts manually anytime.',
       });
     } catch (err: any) {
       setBanner({ type: 'error', text: getFriendlyErrorMessage(err) });
@@ -652,6 +739,8 @@ export default function AdminAutoBlogPanel({
       semanticLsi: item.semanticLsi || '',
       clusterName: item.clusterName || '',
       targetServiceUrl: item.targetServiceUrl || '',
+      language: normalizeBlogLanguage(item.language),
+      targetCountry: item.targetCountry || '',
       priority: String(item.priority),
       status: item.status,
     });
@@ -673,6 +762,8 @@ export default function AdminAutoBlogPanel({
           semanticLsi: editForm.semanticLsi,
           clusterName: editForm.clusterName,
           targetServiceUrl: editForm.targetServiceUrl,
+          language: editForm.language,
+          targetCountry: editForm.targetCountry.trim() || null,
           priority: parseInt(editForm.priority, 10) || 0,
           status: editForm.status,
         }),
@@ -704,23 +795,23 @@ export default function AdminAutoBlogPanel({
   return (
     <div className="space-y-5 text-left" id="admin-auto-blog-workspace">
       {/* Top Navy Brand Header & Global Controls */}
-      <div className="rounded-2xl bg-[#1B2432] text-white p-5 sm:p-6 shadow-sm border border-slate-800">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
+      <div className="rounded-2xl bg-[#1B2432] text-white p-5 sm:p-6 shadow-sm border border-slate-800 overflow-hidden">
+        <div className="space-y-4">
+          <div className="space-y-1.5 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Self-Hosted SEO Content Engine</span>
             </div>
             <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
               Auto-Blog Keyword Queue &amp; Publisher
             </h2>
-            <p className="text-xs text-slate-300 max-w-2xl">
+            <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
               Queue target keywords, generate structured articles with verified internal links via Free-Tier compatible Gemini 3.5 Flash Lite,
-              auto-pick topic-matched <span className="text-orange-300 font-semibold">$0 cover graphics</span>, and ping IndexNow on publish.
+              auto-pick topic-matched <span className="text-orange-300 font-semibold">$0 cover graphics</span>, syndicate to external platforms, and ping IndexNow on publish.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => handleGenerateNow()}
@@ -914,6 +1005,40 @@ export default function AdminAutoBlogPanel({
                 >
                   {isSavingSettings ? 'Saving...' : 'Save'}
                 </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Languages:
+                </span>
+                <div className="inline-flex rounded-lg bg-slate-900/90 p-0.5 border border-slate-700">
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleUpdateAutoSchedule({ languageRotationEnabled: true })}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      (settings.editorialRules?.languageRotationEnabled ?? true)
+                        ? 'bg-[#F97316] text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Cycle fairly across all active language campaigns"
+                  >
+                    Balanced
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={() => void handleUpdateAutoSchedule({ languageRotationEnabled: false })}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                      !(settings.editorialRules?.languageRotationEnabled ?? true)
+                        ? 'bg-slate-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Always pick highest priority regardless of language"
+                  >
+                    Priority
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1503,9 +1628,11 @@ export default function AdminAutoBlogPanel({
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
           <div>
-            <h3 className="text-sm font-bold text-[#1B2432]">Bulk Keyword Importer (CSV Upload or Paste)</h3>
+            <h3 className="text-sm font-bold text-[#1B2432]">
+              Multi-Language Campaign Keyword Importer (CSV Upload or Paste)
+            </h3>
             <p className="text-[11px] text-slate-500">
-              Columns: <code className="text-slate-700">focusKeyword, shortTail, longTail, semanticLsi, clusterName, targetServiceUrl, priority</code> (duplicates skipped automatically)
+              Columns: <code className="text-slate-700">focusKeyword, shortTail, longTail, semanticLsi, clusterName, targetServiceUrl, priority, language, targetCountry</code> (or pick defaults below)
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1532,7 +1659,7 @@ export default function AdminAutoBlogPanel({
               }}
               className="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-semibold text-orange-700 cursor-pointer"
             >
-              Load Sample
+              Load Multi-Lang Sample
             </button>
             <button
               type="button"
@@ -1546,16 +1673,77 @@ export default function AdminAutoBlogPanel({
 
         {showImporter && (
           <div className="p-4 sm:p-5 space-y-3">
+            {/* Campaign Language & Target Country Defaults */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+              <div>
+                <label htmlFor="autoblog-import-lang" className="block font-bold text-[#1B2432] mb-1">
+                  Campaign Language (Default)
+                </label>
+                <select
+                  id="autoblog-import-lang"
+                  value={importLanguage}
+                  onChange={(e) => {
+                    const nextLang = normalizeBlogLanguage(e.target.value);
+                    setImportLanguage(nextLang);
+                    setImportCountry(DEFAULT_COUNTRY_BY_LANG[nextLang] || '');
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                >
+                  {SUPPORTED_BLOG_LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {BLOG_LANGUAGE_META[lang].flag} {BLOG_LANGUAGE_META[lang].label} — {BLOG_LANGUAGE_META[lang].urlPrefix}/
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="autoblog-import-country" className="block font-bold text-[#1B2432] mb-1">
+                  Target Country / Market
+                </label>
+                <input
+                  id="autoblog-import-country"
+                  type="text"
+                  list="autoblog-country-presets"
+                  value={importCountry}
+                  onChange={(e) => setImportCountry(e.target.value)}
+                  placeholder="e.g., Ireland, Germany, Spain, UAE"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[#1B2432] font-medium focus:outline-none focus:border-[#F97316]"
+                />
+                <datalist id="autoblog-country-presets">
+                  {TARGET_COUNTRY_PRESETS.map((country) => (
+                    <option key={country} value={country} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label htmlFor="autoblog-import-cluster" className="block font-bold text-[#1B2432] mb-1">
+                  Campaign / Cluster Label (Optional)
+                </label>
+                <input
+                  id="autoblog-import-cluster"
+                  type="text"
+                  value={importClusterName}
+                  onChange={(e) => setImportClusterName(e.target.value)}
+                  placeholder="e.g., Ireland CAO, Germany BWL, Spain TFG"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[#1B2432] focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+            </div>
+
             <textarea
               rows={4}
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
-              placeholder={`focusKeyword,shortTail,longTail,semanticLsi,clusterName,targetServiceUrl,priority\nhow to write a literature review,literature review guide,"step by step literature review, apa 7th synthesis","peer reviewed sources, thematic matrix, academic writing",Academic Writing,/services/essay-reference-checks,10`}
+              placeholder={`Paste 1 keyword per line OR full CSV with optional language & targetCountry columns.\nExample (uses Campaign Language above unless CSV has a language column):\nhow to write a literature review for irish universities`}
               className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#F97316] focus:bg-white"
             />
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[11px] text-slate-500">
-                Supports comma-separated CSV (quoted commas allowed) or tab-separated spreadsheets. Up to 500 rows per batch.
+                Each campaign writes 100% natively into{' '}
+                <code className="px-1 py-0.5 rounded bg-slate-100 text-[#1B2432] font-mono">
+                  {BLOG_LANGUAGE_META[importLanguage].urlPrefix}/:slug
+                </code>
+                {importCountry ? ` tailored for ${importCountry}` : ''}. CSV <code className="font-mono">language</code> / <code className="font-mono">targetCountry</code> columns override defaults per row.
               </span>
               <button
                 type="button"
@@ -1573,43 +1761,90 @@ export default function AdminAutoBlogPanel({
 
       {/* Queue Filters & Search Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['ALL', 'PENDING', 'GENERATING', 'PUBLISHED', 'DRAFT_READY', 'FAILED'] as StatusFilter[]).map((st) => {
-              const active = statusFilter === st;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    active
-                      ? 'bg-[#1B2432] text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <span>{st.replace('_', ' ')}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded text-[10px] ${
-                      active ? 'bg-[#F97316] text-white' : 'bg-white text-slate-600'
+        <div className="p-4 border-b border-slate-100 space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['ALL', 'PENDING', 'GENERATING', 'PUBLISHED', 'DRAFT_READY', 'FAILED'] as StatusFilter[]).map((st) => {
+                const active = statusFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-[#1B2432] text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {counts[st]}
+                    <span>{st.replace('_', ' ')}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[10px] ${
+                        active ? 'bg-[#F97316] text-white' : 'bg-white text-slate-600'
+                      }`}
+                    >
+                      {counts[st]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full md:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter keyword, country, cluster..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-[#F97316]"
+              />
+            </div>
+          </div>
+
+          {/* Language Campaign Filter Strip */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 mr-1">
+              <Globe className="w-3.5 h-3.5 text-[#F97316]" />
+              Campaigns:
+            </span>
+            <button
+              type="button"
+              onClick={() => setLanguageFilter('ALL')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                languageFilter === 'ALL'
+                  ? 'bg-[#F97316] text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              All ({languageCounts.ALL})
+            </button>
+            {SUPPORTED_BLOG_LANGUAGES.map((lang) => {
+              const active = languageFilter === lang;
+              const meta = BLOG_LANGUAGE_META[lang];
+              const count = languageCounts[lang] || 0;
+              return (
+                <button
+                  key={lang}
+                  type="button"
+                  onClick={() => setLanguageFilter(lang)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                    active
+                      ? 'bg-[#1B2432] text-white'
+                      : count > 0
+                        ? 'bg-orange-50/70 text-[#1B2432] border border-orange-200/70 hover:bg-orange-100/70'
+                        : 'bg-slate-50 text-slate-500 border border-slate-200/70 hover:bg-slate-100'
+                  }`}
+                  title={`${meta.label} (${meta.urlPrefix}/)`}
+                >
+                  <span>{meta.flag}</span>
+                  <span>{lang.toUpperCase()}</span>
+                  <span className={`text-[10px] ${active ? 'text-orange-300' : 'text-slate-500'}`}>
+                    ({count})
                   </span>
                 </button>
               );
             })}
-          </div>
-
-          <div className="relative w-full md:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter keyword, cluster, URL..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-[#F97316]"
-            />
           </div>
         </div>
 
@@ -1641,7 +1876,11 @@ export default function AdminAutoBlogPanel({
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredItems.map((item) => {
                   const isRowGenerating = generatingRowId === item.id || item.status === 'GENERATING';
-                  const blogHref = item.blogSlug ? `/blog/${encodeURIComponent(item.blogSlug)}` : null;
+                  const itemLang = normalizeBlogLanguage(item.language);
+                  const langMeta = BLOG_LANGUAGE_META[itemLang];
+                  const blogHref = item.blogSlug
+                    ? `${langMeta.urlPrefix}/${encodeURIComponent(item.blogSlug)}`
+                    : null;
 
                   return (
                     <tr key={item.id} className="hover:bg-orange-50/25 transition-colors align-top">
@@ -1670,16 +1909,35 @@ export default function AdminAutoBlogPanel({
                       </td>
 
                       <td className="py-3 px-4 max-w-md">
-                        <div className="font-bold text-[#1B2432] break-words">{item.focusKeyword}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#1B2432] text-white text-[10px] font-bold">
+                            <span>{langMeta.flag}</span>
+                            <span>{itemLang.toUpperCase()}</span>
+                          </span>
+                          {item.targetCountry && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-orange-50 border border-orange-200 text-orange-800 text-[10px] font-semibold">
+                              {item.targetCountry}
+                            </span>
+                          )}
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {langMeta.urlPrefix}/
+                          </span>
+                        </div>
+                        <div
+                          dir={langMeta.dir}
+                          className="font-bold text-[#1B2432] break-words"
+                        >
+                          {item.focusKeyword}
+                        </div>
                         {(item.shortTail || item.longTail) && (
-                          <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                          <div dir={langMeta.dir} className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
                             {item.shortTail && <span className="font-semibold text-slate-600">{item.shortTail}</span>}
                             {item.shortTail && item.longTail ? ' • ' : ''}
                             {item.longTail}
                           </div>
                         )}
                         {item.semanticLsi && (
-                          <div className="text-[10px] text-slate-400 mt-0.5 truncate" title={item.semanticLsi}>
+                          <div dir={langMeta.dir} className="text-[10px] text-slate-400 mt-0.5 truncate" title={item.semanticLsi}>
                             LSI: {item.semanticLsi}
                           </div>
                         )}
@@ -1831,6 +2089,33 @@ export default function AdminAutoBlogPanel({
                   required
                   value={editForm.focusKeyword}
                   onChange={(e) => setEditForm((f) => ({ ...f, focusKeyword: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Campaign Language</label>
+                <select
+                  value={editForm.language}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, language: normalizeBlogLanguage(e.target.value) }))
+                  }
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-[#F97316]"
+                >
+                  {SUPPORTED_BLOG_LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {BLOG_LANGUAGE_META[lang].flag} {BLOG_LANGUAGE_META[lang].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Country / Market</label>
+                <input
+                  type="text"
+                  list="autoblog-country-presets"
+                  placeholder="e.g., Ireland, Germany, Spain"
+                  value={editForm.targetCountry}
+                  onChange={(e) => setEditForm((f) => ({ ...f, targetCountry: e.target.value }))}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#F97316]"
                 />
               </div>

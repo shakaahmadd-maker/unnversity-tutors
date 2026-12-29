@@ -100,6 +100,8 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
       "long_tail" text,
       "semantic_lsi" text,
       "cluster_name" text,
+      "language" text NOT NULL DEFAULT 'en',
+      "target_country" text,
       "target_service_url" text,
       "priority" integer NOT NULL DEFAULT 0,
       "status" text NOT NULL DEFAULT 'PENDING',
@@ -109,8 +111,12 @@ async function ensurePerformanceTablesAndIndexes(): Promise<void> {
       "created_at" text NOT NULL,
       "updated_at" text NOT NULL
     );`,
+    `ALTER TABLE "blog_keyword_queue" ADD COLUMN IF NOT EXISTS "language" text NOT NULL DEFAULT 'en';`,
+    `ALTER TABLE "blog_keyword_queue" ADD COLUMN IF NOT EXISTS "target_country" text;`,
+    `UPDATE "blog_keyword_queue" SET "language" = 'en' WHERE "language" IS NULL;`,
     `CREATE UNIQUE INDEX IF NOT EXISTS "idx_blog_keyword_queue_focus_keyword" ON "blog_keyword_queue" ("focus_keyword");`,
     `CREATE INDEX IF NOT EXISTS "idx_blog_keyword_queue_status_priority" ON "blog_keyword_queue" ("status", "priority");`,
+    `CREATE INDEX IF NOT EXISTS "idx_blog_keyword_queue_language" ON "blog_keyword_queue" ("language");`,
     `CREATE INDEX IF NOT EXISTS "idx_blog_keyword_queue_created_at" ON "blog_keyword_queue" ("created_at");`,
     `CREATE TABLE IF NOT EXISTS "auto_blog_settings" (
       "id" text PRIMARY KEY NOT NULL,

@@ -177,7 +177,7 @@ export interface Payment {
   createdAt: string;
 }
 
-export type BlogLanguage = 'en' | 'de' | 'fr' | 'ar';
+export type BlogLanguage = 'en' | 'de' | 'fr' | 'ar' | 'es' | 'it' | 'pt' | 'ga';
 export type BlogStatus = 'DRAFT' | 'PUBLISHED';
 
 export interface Blog {

@@ -107,6 +107,10 @@ const DYNAMIC_DETAIL_PREFIXES = [
   '/de/blog/',
   '/fr/blog/',
   '/ar/blog/',
+  '/es/blog/',
+  '/it/blog/',
+  '/pt/blog/',
+  '/ga/blog/',
 ];
 const NATIVE_SERVICE_DETAIL_RE = /^\/(de|fr|ar|es|it)\/services\/(1-on-1-live-tutoring|assignment-guidance|coursework-track|essay-reference-checks)$/i;
 const SAFE_SLUG_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9_-]{0,160}$/i;

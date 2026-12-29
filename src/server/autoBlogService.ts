@@ -13,7 +13,13 @@ import { SPECIALIZED_SERVICE_PAGES_MAP } from '../data/specializedTutoringServic
 import { TOOLS_SEO_META_LIST } from '../data/toolsSeoMeta';
 import { UNIVERSITIES_DATA } from '../data/universities54';
 import { COUNTRY_ONLINE_TUTORING_PAGES } from '../data/countryOnlineTutoringData';
-import { getBlogCanonicalPath } from '../utils/blogSlug';
+import {
+  BLOG_LANGUAGE_META,
+  getBlogCanonicalPath,
+  normalizeBlogLanguage,
+  SUPPORTED_BLOG_LANGUAGES,
+} from '../utils/blogSlug';
+import type { BlogLanguage } from '../types';
 import { queueIndexNowSubmission } from './indexNow';
 import {
   enqueueSyndicationForBlog,
@@ -39,6 +45,8 @@ export interface BlogKeywordQueueItem {
   longTail: string | null;
   semanticLsi: string | null;
   clusterName: string | null;
+  language: BlogLanguage;
+  targetCountry: string | null;
   targetServiceUrl: string | null;
   priority: number;
   status: QueueStatus;
@@ -67,6 +75,7 @@ export interface AutoBlogEditorialRules {
   customInstructions: string;
   autoScheduleEnabled: boolean;
   scheduleIntervalMinutes: number;
+  languageRotationEnabled: boolean;
 }
 
 export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
@@ -84,6 +93,7 @@ export const DEFAULT_EDITORIAL_RULES: AutoBlogEditorialRules = {
   customInstructions: '',
   autoScheduleEnabled: true,
   scheduleIntervalMinutes: 60,
+  languageRotationEnabled: true,
 };
 
 export interface AutoBlogSchedulerStatus {
@@ -115,6 +125,8 @@ export interface KeywordImportInputRow {
   longTail?: string;
   semanticLsi?: string;
   clusterName?: string;
+  language?: string;
+  targetCountry?: string;
   targetServiceUrl?: string;
   priority?: number | string;
 }
@@ -136,6 +148,7 @@ export interface AutoBlogGenerationResult {
     seoTitle: string;
     slug: string;
     canonicalPath: string;
+    language: BlogLanguage;
     status: AutoBlogMode;
     image: string;
   };
@@ -275,6 +288,10 @@ export function normalizeEditorialRules(raw?: unknown): AutoBlogEditorialRules {
     customInstructions,
     autoScheduleEnabled: parseBool(obj.autoScheduleEnabled, DEFAULT_EDITORIAL_RULES.autoScheduleEnabled),
     scheduleIntervalMinutes,
+    languageRotationEnabled: parseBool(
+      obj.languageRotationEnabled,
+      DEFAULT_EDITORIAL_RULES.languageRotationEnabled
+    ),
   };
 }
 
@@ -453,7 +470,14 @@ function parseCsvLine(line: string, delimiter: string): string[] {
   return cells;
 }
 
-export function parseBulkKeywordText(rawText: string): KeywordImportInputRow[] {
+export function parseBulkKeywordText(
+  rawText: string,
+  defaults?: {
+    language?: string;
+    targetCountry?: string;
+    clusterName?: string;
+  }
+): KeywordImportInputRow[] {
   const normalized = String(rawText || '')
     .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
@@ -480,7 +504,9 @@ export function parseBulkKeywordText(rawText: string): KeywordImportInputRow[] {
     headerCells.includes('longtail') ||
     headerCells.includes('semanticlsi') ||
     headerCells.includes('clustername') ||
-    headerCells.includes('targetserviceurl');
+    headerCells.includes('targetserviceurl') ||
+    headerCells.includes('language') ||
+    headerCells.includes('targetcountry');
 
   // Map column indexes dynamically if header exists, otherwise use positional order
   const colIndex = {
@@ -491,6 +517,8 @@ export function parseBulkKeywordText(rawText: string): KeywordImportInputRow[] {
     clusterName: 4,
     targetServiceUrl: 5,
     priority: 6,
+    language: 7,
+    targetCountry: 8,
   };
 
   if (looksLikeHeader) {
@@ -500,28 +528,43 @@ export function parseBulkKeywordText(rawText: string): KeywordImportInputRow[] {
       return found >= 0 ? found : fallback;
     };
     colIndex.focusKeyword = findIdx(['focuskeyword', 'keyword', 'primarykeyword', 'topic'], 0);
-    colIndex.shortTail = findIdx(['shorttail', 'shorttailkeyword', 'shorttailkeywords'], 1);
-    colIndex.longTail = findIdx(['longtail', 'longtailkeyword', 'longtailkeywords'], 2);
-    colIndex.semanticLsi = findIdx(['semanticlsi', 'lsi', 'lsikeywords', 'nlp', 'semantic'], 3);
-    colIndex.clusterName = findIdx(['clustername', 'cluster', 'category', 'pillar'], 4);
-    colIndex.targetServiceUrl = findIdx(['targetserviceurl', 'serviceurl', 'targeturl', 'url'], 5);
-    colIndex.priority = findIdx(['priority', 'rank', 'weight'], 6);
+    colIndex.shortTail = findIdx(['shorttail', 'shorttailkeyword', 'shorttailkeywords'], -1);
+    colIndex.longTail = findIdx(['longtail', 'longtailkeyword', 'longtailkeywords'], -1);
+    colIndex.semanticLsi = findIdx(['semanticlsi', 'lsi', 'lsikeywords', 'nlp', 'semantic'], -1);
+    colIndex.clusterName = findIdx(['clustername', 'cluster', 'category', 'pillar', 'campaign'], -1);
+    colIndex.targetServiceUrl = findIdx(['targetserviceurl', 'serviceurl', 'targeturl', 'url'], -1);
+    colIndex.priority = findIdx(['priority', 'rank', 'weight'], -1);
+    colIndex.language = findIdx(['language', 'lang', 'locale'], -1);
+    colIndex.targetCountry = findIdx(['targetcountry', 'country', 'region', 'market', 'geo'], -1);
   }
+
+  const fallbackLanguage = defaults?.language ? normalizeBlogLanguage(defaults.language) : undefined;
+  const fallbackCountry = defaults?.targetCountry ? defaults.targetCountry.trim() : undefined;
+  const fallbackCluster = defaults?.clusterName ? defaults.clusterName.trim() : undefined;
+
+  const readCell = (cells: string[], idx: number): string | undefined => {
+    if (idx < 0 || idx >= cells.length) return undefined;
+    const val = (cells[idx] || '').trim();
+    return val || undefined;
+  };
 
   const parsedRows: KeywordImportInputRow[] = [];
   for (let i = startIndex; i < lines.length; i++) {
     const cells = parseCsvLine(lines[i], delimiter);
-    const focusKeyword = (cells[colIndex.focusKeyword] || '').trim();
+    const focusKeyword = readCell(cells, colIndex.focusKeyword);
     if (!focusKeyword) continue;
 
+    const rawLang = readCell(cells, colIndex.language);
     parsedRows.push({
       focusKeyword,
-      shortTail: cells[colIndex.shortTail] || undefined,
-      longTail: cells[colIndex.longTail] || undefined,
-      semanticLsi: cells[colIndex.semanticLsi] || undefined,
-      clusterName: cells[colIndex.clusterName] || undefined,
-      targetServiceUrl: cells[colIndex.targetServiceUrl] || undefined,
-      priority: cells[colIndex.priority] || undefined,
+      shortTail: readCell(cells, colIndex.shortTail),
+      longTail: readCell(cells, colIndex.longTail),
+      semanticLsi: readCell(cells, colIndex.semanticLsi),
+      clusterName: readCell(cells, colIndex.clusterName) || fallbackCluster,
+      targetServiceUrl: readCell(cells, colIndex.targetServiceUrl),
+      priority: readCell(cells, colIndex.priority),
+      language: rawLang ? normalizeBlogLanguage(rawLang) : fallbackLanguage,
+      targetCountry: readCell(cells, colIndex.targetCountry) || fallbackCountry,
     });
   }
 
@@ -822,6 +865,8 @@ export async function listKeywordQueue(
         longTail: r.longTail,
         semanticLsi: r.semanticLsi,
         clusterName: r.clusterName,
+        language: normalizeBlogLanguage((r as any).language),
+        targetCountry: (r as any).targetCountry || null,
         targetServiceUrl: r.targetServiceUrl,
         priority: r.priority,
         status: normalizeQueueStatus(r.status),
@@ -838,9 +883,14 @@ export async function listKeywordQueue(
   }
 
   const fallback = readFallbackStore(uploadsDir);
+  const normalizedQueue = fallback.queue.map((r) => ({
+    ...r,
+    language: normalizeBlogLanguage((r as any).language),
+    targetCountry: (r as any).targetCountry || null,
+  }));
   const filtered = normalizedFilter
-    ? fallback.queue.filter((r) => r.status === normalizedFilter)
-    : fallback.queue;
+    ? normalizedQueue.filter((r) => r.status === normalizedFilter)
+    : normalizedQueue;
   const sorted = [...filtered].sort(
     (a, b) => b.priority - a.priority || a.createdAt.localeCompare(b.createdAt)
   );
@@ -884,6 +934,8 @@ export async function importKeywordQueueRows(
       longTail: cleanOptionalText(raw.longTail, 600),
       semanticLsi: cleanOptionalText(raw.semanticLsi, 600),
       clusterName: cleanOptionalText(raw.clusterName, 140),
+      language: normalizeBlogLanguage(raw.language),
+      targetCountry: cleanOptionalText(raw.targetCountry, 80),
       targetServiceUrl: sanitizeInternalPath(raw.targetServiceUrl),
       priority: normalizePriority(raw.priority),
       status: 'PENDING',
@@ -930,6 +982,8 @@ export async function importKeywordQueueRows(
                 longTail: item.longTail,
                 semanticLsi: item.semanticLsi,
                 clusterName: item.clusterName,
+                language: item.language,
+                targetCountry: item.targetCountry,
                 targetServiceUrl: item.targetServiceUrl,
                 priority: item.priority,
                 status: item.status,
@@ -984,6 +1038,8 @@ export async function updateKeywordQueueRow(
     longTail: string | null;
     semanticLsi: string | null;
     clusterName: string | null;
+    language: string;
+    targetCountry: string | null;
     targetServiceUrl: string | null;
     priority: number | string;
     status: QueueStatus;
@@ -1001,6 +1057,8 @@ export async function updateKeywordQueueRow(
   if (patch.longTail !== undefined) updates.longTail = cleanOptionalText(patch.longTail, 600);
   if (patch.semanticLsi !== undefined) updates.semanticLsi = cleanOptionalText(patch.semanticLsi, 600);
   if (patch.clusterName !== undefined) updates.clusterName = cleanOptionalText(patch.clusterName, 140);
+  if (patch.language !== undefined) updates.language = normalizeBlogLanguage(patch.language);
+  if (patch.targetCountry !== undefined) updates.targetCountry = cleanOptionalText(patch.targetCountry, 80);
   if (patch.targetServiceUrl !== undefined) {
     updates.targetServiceUrl = sanitizeInternalPath(patch.targetServiceUrl);
   }
@@ -1032,6 +1090,8 @@ export async function updateKeywordQueueRow(
         longTail: r.longTail,
         semanticLsi: r.semanticLsi,
         clusterName: r.clusterName,
+        language: normalizeBlogLanguage((r as any).language),
+        targetCountry: (r as any).targetCountry || null,
         targetServiceUrl: r.targetServiceUrl,
         priority: r.priority,
         status: normalizeQueueStatus(r.status),
@@ -1109,7 +1169,7 @@ const STOP_WORDS = new Set([
 ]);
 
 function buildTopicTokens(item: BlogKeywordQueueItem): string[] {
-  const raw = `${item.focusKeyword} ${item.clusterName || ''} ${item.shortTail || ''} ${item.longTail || ''} ${item.semanticLsi || ''}`
+  const raw = `${item.focusKeyword} ${item.clusterName || ''} ${item.targetCountry || ''} ${item.shortTail || ''} ${item.longTail || ''} ${item.semanticLsi || ''}`
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
@@ -1240,18 +1300,38 @@ async function getVerifiedInternalLinks(
     }
   }
 
-  // 5. Match Country Online Tutoring Page when geo-relevant
+  // 5. Match Country Online Tutoring Page when geo-relevant (uses targetCountry & language hints too)
   if (rules.linkCountryPages) {
+    const langDefaultCountry: Record<BlogLanguage, string> = {
+      en: '',
+      de: 'germany',
+      fr: 'france',
+      ar: 'saudi arabia uae',
+      es: 'spain',
+      it: 'italy',
+      pt: 'portugal brazil',
+      ga: 'ireland',
+    };
+    const geoTokens = Array.from(
+      new Set([
+        ...tokens,
+        ...`${item.targetCountry || ''} ${langDefaultCountry[normalizeBlogLanguage(item.language)] || ''}`
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length >= 2),
+      ])
+    );
     const rankedCountries = Object.values(COUNTRY_ONLINE_TUTORING_PAGES)
       .map((country) => {
         const hay = `${country.countryName} ${country.slug} ${(country.citiesList || []).join(' ')}`;
-        const score = scoreTextRelevance(hay, tokens);
+        const score = scoreTextRelevance(hay, geoTokens, item.targetCountry || undefined);
         return { country, score };
       })
-      .filter((entry) => entry.score >= 2)
+      .filter((entry) => entry.score >= 1)
       .sort((a, b) => b.score - a.score);
 
-    for (const entry of rankedCountries.slice(0, 1)) {
+    for (const entry of rankedCountries.slice(0, 2)) {
       pushLink(
         entry.country.path || `/online-tutoring-${entry.country.slug}`,
         `Online University Tutoring in ${entry.country.countryName}`,
@@ -1260,9 +1340,17 @@ async function getVerifiedInternalLinks(
     }
   }
 
-  // 6. Query real published blogs from PostgreSQL (or memoryStore fallback)
+  // 6. Query real published blogs from PostgreSQL (or memoryStore fallback) — prefer same-language posts
   if (rules.linkRelatedBlogs) {
-    let liveBlogs: Array<{ id: string; title: string; slug?: string | null; category?: string | null; status?: string | null }> = [];
+    const targetLang = normalizeBlogLanguage(item.language);
+    let liveBlogs: Array<{
+      id: string;
+      title: string;
+      slug?: string | null;
+      category?: string | null;
+      status?: string | null;
+      language?: string | null;
+    }> = [];
     if (isDbConnected() && db) {
       try {
         const dbRows = await withDbTimeout(
@@ -1273,11 +1361,12 @@ async function getVerifiedInternalLinks(
               slug: blogs.slug,
               category: blogs.category,
               status: blogs.status,
+              language: blogs.language,
             })
             .from(blogs)
             .where(eq(blogs.status, 'PUBLISHED'))
             .orderBy(desc(blogs.publishedAt))
-            .limit(50),
+            .limit(80),
           8000,
           'Query verified published blog URLs'
         );
@@ -1293,8 +1382,10 @@ async function getVerifiedInternalLinks(
     }
 
     const rankedBlogs = [...liveBlogs].sort((a, b) => {
-      const scoreA = scoreTextRelevance(`${a.title} ${a.category || ''}`, tokens, clusterPhrase);
-      const scoreB = scoreTextRelevance(`${b.title} ${b.category || ''}`, tokens, clusterPhrase);
+      const sameLangA = normalizeBlogLanguage(a.language) === targetLang ? 8 : 0;
+      const sameLangB = normalizeBlogLanguage(b.language) === targetLang ? 8 : 0;
+      const scoreA = sameLangA + scoreTextRelevance(`${a.title} ${a.category || ''}`, tokens, clusterPhrase);
+      const scoreB = sameLangB + scoreTextRelevance(`${b.title} ${b.category || ''}`, tokens, clusterPhrase);
       return scoreB - scoreA;
     });
 
@@ -1984,10 +2075,30 @@ async function generateArticleWithGemini(
   const wordMin = Math.max(700, rules.targetWordCount - 200);
   const wordMax = rules.targetWordCount + 250;
 
+  const targetLang = normalizeBlogLanguage(item.language);
+  const langMeta = BLOG_LANGUAGE_META[targetLang];
+  const LANGUAGE_ACADEMIC_GUIDES: Record<BlogLanguage, string> = {
+    en: 'Write in clear, natural international academic English suitable for university students (adapt spelling/examples to the Target Country if specified, e.g., US/UK/Ireland/Canada/Australia).',
+    de: 'Write 100% natively in natural academic German (Deutsch) tailored to DACH universities (Hausarbeit, Bachelorarbeit, Masterarbeit, Klausur, ECTS, Zitierregeln). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural German (never English). Keep `slug` as clean ASCII lowercase German words (ae/oe/ue/ss).',
+    fr: 'Write 100% natively in natural academic French (Français) tailored to French/Francophone universities (Licence, Master, Mémoire, Dissertation, Examen partiel/final, normes bibliographiques). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural French. Keep `slug` as clean ASCII lowercase hyphenated French words.',
+    ar: 'Write 100% natively in modern standard academic Arabic (العربية الفصحى المبسطة) tailored to Gulf/MENA university students (الواجبات الجامعية، الأبحاث الأكاديمية، الاختبارات النصفية والنهائية، التوثيق الأكاديمي APA). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural Arabic. ONLY `slug` MUST be clean lowercase hyphenated English/Latin transliteration (e.g. "arabic-university-assignment-guide") for clean `/ar/blog/:slug` URLs.',
+    es: 'Write 100% natively in natural academic Spanish (Español) tailored to university students in Spain and Latin America (TFG, TFM, ensayo universitario, exámenes parciales y finales, normas APA). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural Spanish. Keep `slug` as clean ASCII lowercase hyphenated Spanish words.',
+    it: 'Write 100% natively in natural academic Italian (Italiano) tailored to Italian universities (Laurea Triennale/Magistrale, Tesi di Laurea, Esami universitari, CFU, bibliografia accademica). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural Italian. Keep `slug` as clean ASCII lowercase hyphenated Italian words.',
+    pt: 'Write 100% natively in natural academic Portuguese (Português) tailored to university students in Portugal and Brazil (TCC, Monografia, Dissertação, Normas ABNT / APA, Provas e Exames). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural Portuguese. Keep `slug` as clean ASCII lowercase hyphenated Portuguese words.',
+    ga: 'Write 100% natively in natural, idiomatic academic Irish (Gaeilge) tailored to university students in Ireland (Ollscoil, Aistí Acadúla, Scrúduithe, Obair Chúrsa, Tagairtí APA/Harvard, NQAI/QQI). Every field — title, seoTitle, metaDescription, excerpt, category, headings, callout titles, body, FAQ, and 4-box keywords — MUST be in natural Irish (Gaeilge). Keep `slug` as clean ASCII lowercase hyphenated words (strip fada accents in slug) for clean `/ga/blog/:slug` URLs.',
+  };
+
   const systemInstruction = [
-    'You are a senior academic SEO content strategist and university writing editor for University-Tutors.com.',
+    'You are a senior multilingual academic SEO content strategist and university writing editor for University-Tutors.com.',
     'Write authoritative, original, practical, student-focused educational guides that strictly uphold academic integrity (1-on-1 tutoring, rubric analysis, study strategy, writing mentorship — NEVER ghostwriting or cheating).',
     'Output MUST strictly match the requested JSON schema.',
+    '',
+    `NATIVE LANGUAGE & REGIONAL CAMPAIGN REQUIREMENT (${langMeta.label}):`,
+    `- ${LANGUAGE_ACADEMIC_GUIDES[targetLang]}`,
+    item.targetCountry
+      ? `- Target Country / Market: ${item.targetCountry} — weave locally relevant university expectations, terminology, and study examples for students in ${item.targetCountry}.`
+      : '',
+    '- Keep the Markdown callout markers `[!IMPORTANT]`, `[!TIP]`, `[!NOTE]` in exact uppercase ASCII syntax so our Blog Studio renderer styles them cleanly, while writing the callout title and body natively in the target language.',
     '',
     'EXACT BLOG STUDIO STRUCTURE & FORMATTING RULES (must match University-Tutors.com blog posts):',
     '- Do NOT start `content` with a `#` H1 heading (the article `title` is already rendered as the sole page H1).',
@@ -2002,18 +2113,18 @@ async function generateArticleWithGemini(
     'SITE-WIDE INTERNAL LINKING RULES (CRITICAL):',
     `- Weave ${rules.minInternalLinks} to ${rules.maxInternalLinks} natural Markdown internal links \`[Descriptive Anchor Text](/exact-path)\` distributed evenly across different sections (intro, middle how-to sections, tool/university recommendation, and closing CTA).`,
     '- Use EXCLUSIVELY exact URLs from the VERIFIED SITE PAGES list below. NEVER invent, shorten, modify, or guess any other URL.',
-    '- Use natural, descriptive anchor text matching the sentence flow (NEVER generic "click here" or bare URLs).',
-    '- Link a balanced mix of site page types when provided (primary target service page, relevant free student tool, university hub/guide, and related published blog article).',
+    '- Write the anchor text natively in the target language matching the sentence flow (NEVER generic "click here" or bare URLs).',
+    '- Link a balanced mix of site page types when provided (primary target service page, relevant free student tool, country/university hub, and related published blog article).',
     '- Never stack multiple links in one sentence or dump all links in a single list unless adding a brief resource callout.',
     '',
     'SEO METADATA & 4-BOX ACADEMIC KEYWORD REFERENCE RULES (REQUIRED AT END OF EVERY POST):',
     '- seoTitle MUST be strictly 60 characters or fewer and include the focus keyword naturally.',
     '- metaDescription MUST be between 140 and 160 characters with a clear student benefit and soft CTA.',
-    '- slug MUST be clean lowercase hyphenated English (no slashes, no punctuation).',
-    '- shortTailKeywords: 5 to 6 concise, high-relevance primary & short-tail keywords for this exact topic (e.g. course code, subject name, study guide phrase).',
-    '- longTailKeywords: 3 to 5 realistic long-tail student search queries (how-to / milestone / GPA / exam-prep queries students actually type into Google).',
-    '- lsiKeywords: 6 to 8 semantic / LSI academic concepts closely tied to this article (e.g. grading rubric alignment, APA 7th citations, weekly discussion posts, practice assessments).',
-    '- nlpEntities: 6 to 8 proper academic NLP entities (specific university/course names if relevant, discipline names, Higher Education, Grading Rubric, Academic Integrity, Grade Point Average (GPA), Distance Education, etc.).',
+    '- slug MUST be clean lowercase hyphenated ASCII characters (a-z, 0-9, hyphens only — no slashes, accents, or non-Latin characters).',
+    '- shortTailKeywords: 5 to 6 concise, high-relevance primary & short-tail keywords in the article language.',
+    '- longTailKeywords: 3 to 5 realistic long-tail student search queries in the article language.',
+    '- lsiKeywords: 6 to 8 semantic / LSI academic concepts in the article language.',
+    '- nlpEntities: 6 to 8 proper academic NLP entities relevant to the article language and target country.',
     rules.customInstructions
       ? `\nADDITIONAL EDITORIAL RULES FROM SITE ADMIN:\n${rules.customInstructions}`
       : '',
@@ -2022,12 +2133,14 @@ async function generateArticleWithGemini(
     .join('\n');
 
   const userPrompt = [
-    'Generate a complete, well-organized University-Tutors.com blog article following our Blog Studio format for this keyword profile:',
+    `Generate a complete, well-organized University-Tutors.com blog article in ${langMeta.label} (${langMeta.code}) following our Blog Studio format for this campaign keyword profile:`,
+    `- Target Language: ${langMeta.label} (${langMeta.code}) — publish path prefix: ${langMeta.urlPrefix}/`,
+    item.targetCountry ? `- Target Country / Regional Campaign: ${item.targetCountry}` : null,
     `- Focus Keyword: ${item.focusKeyword}`,
     item.shortTail ? `- Short-Tail Keywords: ${item.shortTail}` : null,
     item.longTail ? `- Long-Tail Keywords (weave naturally into H2/H3 subheadings & body): ${item.longTail}` : null,
     item.semanticLsi ? `- Semantic / NLP LSI Terms: ${item.semanticLsi}` : null,
-    item.clusterName ? `- Content Cluster / Pillar: ${item.clusterName}` : null,
+    item.clusterName ? `- Content Cluster / Campaign: ${item.clusterName}` : null,
     item.targetServiceUrl
       ? `- Primary Conversion URL (MUST be linked naturally in the body or conclusion CTA): ${item.targetServiceUrl}`
       : null,
@@ -2035,7 +2148,7 @@ async function generateArticleWithGemini(
     'VERIFIED SITE PAGES FOR INTERNAL LINKING (ONLY use exact URLs from this list):',
     linksListText,
     '',
-    `Target length: ${wordMin.toLocaleString()} to ${wordMax.toLocaleString()} words of well-organized, practical university guidance.`,
+    `Target length: ${wordMin.toLocaleString()} to ${wordMax.toLocaleString()} words of well-organized, practical university guidance written natively in ${langMeta.label}.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -2290,9 +2403,30 @@ async function ensureUniqueBlogSlug(baseSlug: string): Promise<string> {
   return `${candidate}-${counter}`;
 }
 
+function pickBalancedNextPending<T extends { language?: string | null; priority: number; createdAt: string }>(
+  pendingSorted: T[],
+  lastGeneratedLanguage: BlogLanguage | null,
+  languageRotationEnabled: boolean
+): T | null {
+  if (pendingSorted.length === 0) return null;
+  if (!languageRotationEnabled || !lastGeneratedLanguage) {
+    return pendingSorted[0];
+  }
+  const activeLangs = SUPPORTED_BLOG_LANGUAGES.filter((lang) =>
+    pendingSorted.some((row) => normalizeBlogLanguage(row.language) === lang)
+  );
+  if (activeLangs.length <= 1) {
+    return pendingSorted[0];
+  }
+  const lastIdx = activeLangs.indexOf(lastGeneratedLanguage);
+  const nextLang = activeLangs[(lastIdx + 1) % activeLangs.length];
+  return pendingSorted.find((row) => normalizeBlogLanguage(row.language) === nextLang) || pendingSorted[0];
+}
+
 async function lockNextPendingQueueItem(
   uploadsDir: string,
-  specificQueueId?: string
+  specificQueueId?: string,
+  languageRotationEnabled = true
 ): Promise<BlogKeywordQueueItem | null> {
   const now = new Date().toISOString();
   const staleCutoffIso = new Date(Date.now() - STALE_GENERATING_MS).toISOString();
@@ -2314,25 +2448,51 @@ async function lockNextPendingQueueItem(
         'Recover stale GENERATING rows'
       );
 
-      const candidates = await withDbTimeout(
-        specificQueueId
-          ? db
-              .select()
+      let target: any | null = null;
+      if (specificQueueId) {
+        const candidates = await withDbTimeout(
+          db
+            .select()
+            .from(blogKeywordQueue)
+            .where(eq(blogKeywordQueue.id, specificQueueId))
+            .limit(1),
+          8000,
+          'Select specific keyword row'
+        );
+        target = candidates[0] || null;
+      } else {
+        const pendingRows = await withDbTimeout(
+          db
+            .select()
+            .from(blogKeywordQueue)
+            .where(eq(blogKeywordQueue.status, 'PENDING'))
+            .orderBy(desc(blogKeywordQueue.priority), asc(blogKeywordQueue.createdAt))
+            .limit(100),
+          8000,
+          'Select PENDING keyword rows'
+        );
+        let lastLang: BlogLanguage | null = null;
+        if (languageRotationEnabled && pendingRows.length > 1) {
+          const recentDone = await withDbTimeout(
+            db
+              .select({ language: blogKeywordQueue.language, status: blogKeywordQueue.status })
               .from(blogKeywordQueue)
-              .where(eq(blogKeywordQueue.id, specificQueueId))
-              .limit(1)
-          : db
-              .select()
-              .from(blogKeywordQueue)
-              .where(eq(blogKeywordQueue.status, 'PENDING'))
-              .orderBy(desc(blogKeywordQueue.priority), asc(blogKeywordQueue.createdAt))
-              .limit(1),
-        8000,
-        'Select next PENDING keyword row'
-      );
+              .orderBy(desc(blogKeywordQueue.updatedAt))
+              .limit(10),
+            6000,
+            'Read last generated language for rotation'
+          );
+          const lastGenerated = recentDone.find(
+            (r) => r.status === 'PUBLISHED' || r.status === 'DRAFT_READY'
+          );
+          if (lastGenerated) {
+            lastLang = normalizeBlogLanguage(lastGenerated.language);
+          }
+        }
+        target = pickBalancedNextPending(pendingRows, lastLang, languageRotationEnabled);
+      }
 
-      if (candidates.length === 0) return null;
-      const target = candidates[0];
+      if (!target) return null;
       if (target.status === 'GENERATING') {
         throw new Error('Selected keyword row is already generating.');
       }
@@ -2356,6 +2516,8 @@ async function lockNextPendingQueueItem(
         longTail: r.longTail,
         semanticLsi: r.semanticLsi,
         clusterName: r.clusterName,
+        language: normalizeBlogLanguage((r as any).language),
+        targetCountry: (r as any).targetCountry || null,
         targetServiceUrl: r.targetServiceUrl,
         priority: r.priority,
         status: 'GENERATING',
@@ -2379,14 +2541,21 @@ async function lockNextPendingQueueItem(
       row.updatedAt = now;
     }
   }
-  const candidates = specificQueueId
-    ? fallback.queue.filter((r) => r.id === specificQueueId)
-    : fallback.queue
-        .filter((r) => r.status === 'PENDING')
-        .sort((a, b) => b.priority - a.priority || a.createdAt.localeCompare(b.createdAt));
+  let chosen: BlogKeywordQueueItem | null = null;
+  if (specificQueueId) {
+    chosen = fallback.queue.find((r) => r.id === specificQueueId) || null;
+  } else {
+    const pendingSorted = fallback.queue
+      .filter((r) => r.status === 'PENDING')
+      .sort((a, b) => b.priority - a.priority || a.createdAt.localeCompare(b.createdAt));
+    const lastGenerated = [...fallback.queue]
+      .filter((r) => r.status === 'PUBLISHED' || r.status === 'DRAFT_READY')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const lastLang = lastGenerated ? normalizeBlogLanguage((lastGenerated as any).language) : null;
+    chosen = pickBalancedNextPending(pendingSorted, lastLang, languageRotationEnabled);
+  }
 
-  if (candidates.length === 0) return null;
-  const chosen = candidates[0];
+  if (!chosen) return null;
   if (chosen.status === 'GENERATING') {
     throw new Error('Selected keyword row is already generating.');
   }
@@ -2394,7 +2563,11 @@ async function lockNextPendingQueueItem(
   chosen.errorLog = null;
   chosen.updatedAt = now;
   writeFallbackStore(uploadsDir, fallback);
-  return { ...chosen };
+  return {
+    ...chosen,
+    language: normalizeBlogLanguage((chosen as any).language),
+    targetCountry: (chosen as any).targetCountry || null,
+  };
 }
 
 async function finalizeQueueItem(
@@ -2442,6 +2615,8 @@ async function finalizeQueueItem(
           longTail: r.longTail,
           semanticLsi: r.semanticLsi,
           clusterName: r.clusterName,
+          language: normalizeBlogLanguage((r as any).language),
+          targetCountry: (r as any).targetCountry || null,
           targetServiceUrl: r.targetServiceUrl,
           priority: r.priority,
           status: normalizeQueueStatus(r.status),
@@ -2493,7 +2668,11 @@ export async function runAutoBlogJob(
     };
   }
 
-  const lockedItem = await lockNextPendingQueueItem(hooks.uploadsDir, options?.queueId);
+  const lockedItem = await lockNextPendingQueueItem(
+    hooks.uploadsDir,
+    options?.queueId,
+    settings.editorialRules.languageRotationEnabled
+  );
   if (!lockedItem) {
     return {
       success: true,
@@ -2506,6 +2685,7 @@ export async function runAutoBlogJob(
 
   try {
     const rules = settings.editorialRules;
+    const articleLanguage: BlogLanguage = normalizeBlogLanguage(lockedItem.language);
     const verifiedLinks = await getVerifiedInternalLinks(lockedItem, rules);
     const article = await generateArticleWithGemini(lockedItem, verifiedLinks, rules);
     const uniqueSlug = await ensureUniqueBlogSlug(article.slug);
@@ -2541,7 +2721,7 @@ export async function runAutoBlogJob(
       readTime: article.readTime,
       featured: false,
       status: blogStatus,
-      language: 'en',
+      language: articleLanguage,
       translationGroupId: null,
       metaDescription: article.metaDescription,
       focusKeyword: lockedItem.focusKeyword,
@@ -2626,7 +2806,7 @@ export async function runAutoBlogJob(
       try {
         await hooks.logAudit(
           'AUTO_BLOG_GENERATE',
-          `${blogStatus === 'PUBLISHED' ? 'Published' : 'Drafted'} auto-blog "${newBlog.title}" (${canonicalPath}) for keyword "${lockedItem.focusKeyword}"${
+          `${blogStatus === 'PUBLISHED' ? 'Published' : 'Drafted'} [${articleLanguage.toUpperCase()}] auto-blog "${newBlog.title}" (${canonicalPath}) for keyword "${lockedItem.focusKeyword}"${
             syndicationQueuedCount > 0 ? ` • queued for ${syndicationQueuedCount} external platform(s)` : ''
           }`
         );
@@ -2646,6 +2826,7 @@ export async function runAutoBlogJob(
         seoTitle: newBlog.seoTitle,
         slug: uniqueSlug,
         canonicalPath,
+        language: articleLanguage,
         status: blogStatus,
         image: coverImageUrl,
       },
@@ -2738,6 +2919,7 @@ export async function loadBlogRecordForSyndication(blogId: string): Promise<Synd
       longTailKeywords: mem.longTailKeywords || null,
       lsiKeywords: mem.lsiKeywords || null,
       nlpEntities: mem.nlpEntities || null,
+      language: normalizeBlogLanguage(mem.language),
       status: mem.status || null,
     };
   }
@@ -2772,6 +2954,7 @@ export async function loadBlogRecordForSyndication(blogId: string): Promise<Synd
           longTailKeywords: b.longTailKeywords || null,
           lsiKeywords: b.lsiKeywords || null,
           nlpEntities: b.nlpEntities || null,
+          language: normalizeBlogLanguage(b.language),
           status: b.status || null,
         };
       }
